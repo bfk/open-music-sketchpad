@@ -27,9 +27,10 @@ const drawPreview = () => {
 };
 const newDraft = () => {
   const fx = SHAPES[draftOptions.shape].fields;
-  $('h-scale').disabled = !!fx;
-  $('h-scale').options[0].textContent = fx || 'Surprise me';
-  $('h-scale').value = fx ? 'any' : draftOptions.scale;
+  /* A story brings its own pitches, so there's nothing to choose */
+  $('h-scale').hidden = !!fx;
+  $('h-fixed').hidden = !fx;
+  $('h-fixed').textContent = fx ? fx + '. Set by the story.' : '';
   $('h-about').textContent = SHAPES[draftOptions.shape].about || '';
   $('h-about').hidden = !SHAPES[draftOptions.shape].about;
   $('h-title').placeholder = SHAPES[draftOptions.shape].story ? SHAPES[draftOptions.shape].n : 'Untitled';
