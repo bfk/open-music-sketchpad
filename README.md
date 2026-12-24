@@ -6,9 +6,15 @@ This project isn't affiliated with CoMA.
 
 ## Run it
 
-There's no build step. Open `app/index.html` in a browser. Your sketch saves in that browser; use **Piece → Backup file** to keep a copy.
+There's no build step. Open `app/index.html` in a browser. PDF export loads jsPDF from a CDN, so it needs a connection.
 
-PDF export loads jsPDF from a CDN, so it needs a connection.
+## Start, save and undo
+
+The first screen drafts a piece for you: choose a shape, length, pitches and fullness, and keep trying others until one is worth arguing with. Or start blank. Inside a piece, any section can generate material for its empty parts. **Try another** replaces only what was generated, never what you drew or changed.
+
+Pieces save as you work, in the browser. **Piece → Save to a file** makes a copy you can move or commit, and **Open a saved file** on the first screen brings it back. You can also save named versions of a piece and go back to them.
+
+Undo keeps up to 200 steps while a piece is open, and the most recent 40 or so after you close it.
 
 ## What you can put on the page
 
@@ -32,11 +38,11 @@ A loop can also build up or thin out note by note. The app works out when the gr
 
 ## Staves and parts
 
-The default is four pitched parts in treble and bass clef, with percussion, keyboard, voice and electronics added separately. Split any part into sub-parts, and add, remove or reorder staves as you go. The score is always at concert pitch.
+The default is four pitched parts in treble and bass clef, with percussion, keyboard, voice and electronics added separately. Rename any part and list its instruments. Split any part into sub-parts, and add, remove or reorder staves as you go. The score is always at concert pitch.
 
 You edit one continuous strip. The app breaks it into lines and pages when you make a PDF, and can leave out staves that rest for a whole line. There are no page layout controls.
 
-Parts export as written, in treble, bass or alto clef, or transposed for B♭, E♭, F and G instruments.
+Parts export as written, in treble, bass or alto clef, or transposed for B♭, E♭, F and G instruments. If you list a part's instruments, such as `Clarinet, Alto sax, Viola`, the export makes one copy for each key and clef they need.
 
 Staff notation has limits: no key signatures, no grace notes, one voice per staff, and accidentals are written out. Notes are spaced by time so that every staff lines up. The ABC support is a small subset, with a quaver as the unit.
 

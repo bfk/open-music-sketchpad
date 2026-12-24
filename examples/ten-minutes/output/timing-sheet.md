@@ -4,14 +4,14 @@ Duration 10:00
 
 ## Parts
 
-- **Part 1**: High treble instruments, 6 players, treble clef, G4 to E6
-- **Part 2**: Treble instruments, 5 players, treble clef, A3 to F5
-- **Part 3**: Tenor-range instruments, 4 players, bass clef, A2 to F4
-- **Part 4**: Bass instruments, 3 players, bass clef, C2 to A3
+- **Part 1**: Flute, Oboe, Violin, 6 players, treble clef, G4 to E6
+- **Part 2**: Clarinet, Alto sax, Violin, 5 players, treble clef, A3 to F5
+- **Part 3**: Viola, Tenor sax, Horn, 4 players, bass clef, A2 to F4
+- **Part 4**: Cello, Bassoon, Bass clarinet, 3 players, bass clef, C2 to A3
 - **Percussion**: Skin, wood, metal: any, 2 players
-- **Keyboard**: Piano, harp, mallets, 1 player, treble clef, C3 to D6
-- **Voice**: Speaker or whole group, 1 player
-- **Electronics**: Samples, sound design
+- **Keyboard**: Piano, 1 player, treble clef, C3 to D6
+- **Voice**: Speaker, 1 player
+- **Electronics**: Laptop
 
 ## Breath (0:00 to 1:40)
 

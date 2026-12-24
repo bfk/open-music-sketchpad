@@ -163,6 +163,25 @@
     return { dm: r.dm + 12 * k, ds: r.ds + 7 * k, clef, oct: k };
   };
 
-  const api = { natural, plain, meter, parse, write, layout, midi, shift, READ, reading };
+  /* Which reading each named instrument needs. Order matters: the first match wins. */
+  const KEYS = [
+    ['eb', /\b(e ?(♭|b|flat) clarinet|alto sax|bari(tone)?\.? sax|e ?(♭|b|flat) horn|tenor horn)/i],
+    ['bb', /\b(clarinet|trumpet|cornet|flugel|soprano sax|tenor sax|bass sax)/i],
+    ['g', /\balto flute/i],
+    ['f', /\b(horn|cor anglais|basset|cor)\b/i],
+    ['ca', /\bviola\b/i],
+    ['cb', /\b(cello|violoncello|bassoon|contrabassoon|trombone|tuba|euphonium|(double|electric|string|upright) bass|bass guitar|contrabass)\b/i],
+    ['ct', /\b(piccolo|flute|oboe|violin|fiddle|recorder|whistle|guitar|mandolin|vibraphone|glockenspiel|melodica|soprano|harmonica|xylophone)/i]];
+  const instruments = text => {
+    const out = [];
+    for (const w of String(text || '').split(/[,;\n]| and |&/).map(s => s.trim()).filter(Boolean)) {
+      const id = (KEYS.find(k => k[1].test(w)) || [''])[0];
+      const hit = out.find(q => q.id === id);
+      if (hit) hit.names.push(w); else out.push({ id, names: [w] });
+    }
+    return out;
+  };
+
+  const api = { instruments, natural, plain, meter, parse, write, layout, midi, shift, READ, reading };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Notation = api;
 })(typeof self !== 'undefined' ? self : this);

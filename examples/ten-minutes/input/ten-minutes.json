@@ -1,85 +1,84 @@
 {
  "v": 1,
- "example": true,
  "title": "Example: ten minutes",
  "by": "",
  "seed": 1,
- "updated": 0,
+ "updated": 1798110856626,
  "lanes": [
   {
-   "id": "hi",
-   "players": 6,
+   "id": "p1",
    "name": "Part 1",
-   "who": "High treble instruments",
+   "who": "Flute, Oboe, Violin",
    "kind": "pitch",
    "clef": "treble",
    "lo": 67,
-   "hi": 88
+   "hi": 88,
+   "players": 6
   },
   {
-   "id": "mi",
-   "players": 5,
+   "id": "p2",
    "name": "Part 2",
-   "who": "Treble instruments",
+   "who": "Clarinet, Alto sax, Violin",
    "kind": "pitch",
    "clef": "treble",
    "lo": 57,
-   "hi": 77
+   "hi": 77,
+   "players": 5
   },
   {
    "id": "p3",
-   "players": 4,
    "name": "Part 3",
-   "who": "Tenor-range instruments",
+   "who": "Viola, Tenor sax, Horn",
    "kind": "pitch",
    "clef": "bass",
    "lo": 45,
-   "hi": 65
+   "hi": 65,
+   "players": 4
   },
   {
-   "id": "lo",
-   "players": 3,
+   "id": "p4",
    "name": "Part 4",
-   "who": "Bass instruments",
+   "who": "Cello, Bassoon, Bass clarinet",
    "kind": "pitch",
    "clef": "bass",
    "lo": 36,
-   "hi": 57
+   "hi": 57,
+   "players": 3
   },
   {
    "id": "pe",
-   "players": 2,
    "name": "Percussion",
    "who": "Skin, wood, metal: any",
    "kind": "perc",
    "clef": "",
    "lo": 40,
-   "hi": 90
+   "hi": 90,
+   "players": 2
   },
   {
    "id": "ke",
-   "players": 1,
    "name": "Keyboard",
-   "who": "Piano, harp, mallets",
+   "who": "Piano",
    "kind": "keys",
    "clef": "treble",
    "lo": 48,
-   "hi": 86
+   "hi": 86,
+   "players": 1
   },
   {
    "id": "vo",
-   "players": 1,
    "name": "Voice",
-   "who": "Speaker or whole group",
+   "who": "Speaker",
    "kind": "voice",
    "clef": "",
    "lo": 48,
-   "hi": 72
+   "hi": 72,
+   "players": 1
   },
   {
    "id": "el",
    "name": "Electronics",
-   "who": "Samples, sound design",
+   "who": "Laptop",
    "kind": "tape",
    "clef": "",
    "lo": 40,
@@ -177,7 +176,7 @@
   {
    "id": "ev2",
    "type": "hold",
-   "lane": "lo",
+   "lane": "p4",
    "t": 14,
    "d": 60,
    "y": 0.75,
@@ -186,7 +185,7 @@
   {
    "id": "ev3",
    "type": "hold",
-   "lane": "mi",
+   "lane": "p2",
    "t": 34,
    "d": 56,
    "y": 0.6,
@@ -203,7 +202,7 @@
   {
    "id": "ev5",
    "type": "line",
-   "lane": "hi",
+   "lane": "p1",
    "t": 62,
    "d": 46,
    "pts": [
@@ -244,7 +243,7 @@
   {
    "id": "ev7",
    "type": "cell",
-   "lane": "mi",
+   "lane": "p2",
    "t": 106,
    "d": 48,
    "notes": [
@@ -260,7 +259,7 @@
   {
    "id": "ev8",
    "type": "cell",
-   "lane": "hi",
+   "lane": "p1",
    "t": 124,
    "d": 56,
    "notes": [
@@ -275,7 +274,7 @@
   {
    "id": "ev9",
    "type": "line",
-   "lane": "lo",
+   "lane": "p4",
    "t": 112,
    "d": 78,
    "pts": [
@@ -351,7 +350,7 @@
   {
    "id": "ev15",
    "type": "cloud",
-   "lane": "hi",
+   "lane": "p1",
    "t": 222,
    "d": 84,
    "y0": 0.1,
@@ -373,7 +372,7 @@
   {
    "id": "ev17",
    "type": "line",
-   "lane": "mi",
+   "lane": "p2",
    "t": 236,
    "d": 70,
    "pts": [
@@ -410,7 +409,7 @@
   {
    "id": "ev18",
    "type": "cell",
-   "lane": "lo",
+   "lane": "p4",
    "t": 250,
    "d": 60,
    "notes": [
@@ -442,7 +441,7 @@
   {
    "id": "ev21",
    "type": "pulse",
-   "lane": "mi",
+   "lane": "p2",
    "t": 332,
    "d": 92.7,
    "steps": 8,
@@ -499,7 +498,7 @@
   {
    "id": "ev23",
    "type": "pulse",
-   "lane": "hi",
+   "lane": "p1",
    "t": 372,
    "d": 82,
    "steps": 8,
@@ -531,7 +530,7 @@
   {
    "id": "ev24",
    "type": "hold",
-   "lane": "lo",
+   "lane": "p4",
    "t": 332,
    "d": 68,
    "y": 0.55,
@@ -540,7 +539,7 @@
   {
    "id": "ev25",
    "type": "hold",
-   "lane": "lo",
+   "lane": "p4",
    "t": 406,
    "d": 52,
    "y": 0.8,
@@ -565,7 +564,7 @@
   {
    "id": "ev28",
    "type": "line",
-   "lane": "hi",
+   "lane": "p1",
    "t": 466,
    "d": 50,
    "pts": [
@@ -601,7 +600,7 @@
   {
    "id": "ev30",
    "type": "hold",
-   "lane": "lo",
+   "lane": "p4",
    "t": 470,
    "d": 54,
    "y": 0.8,
@@ -610,7 +609,7 @@
   {
    "id": "ev31",
    "type": "pulse",
-   "lane": "mi",
+   "lane": "p2",
    "t": 468,
    "d": 49.1,
    "steps": 8,
@@ -727,26 +726,24 @@
   {
    "id": "ev37",
    "type": "staff",
-   "lane": "hi",
+   "lane": "p1",
    "t": 530,
    "d": 20,
    "abc": "!pp!d6 e2 | f4 e2 d2 | e8 | d4 c4 | (A3 B c2 A2 | A8)",
    "meter": "4/4",
    "bpm": 72,
-   "bars": 6,
-   "fill": 6
+   "bars": 6
   },
   {
    "id": "ev38",
    "type": "staff",
-   "lane": "mi",
+   "lane": "p2",
    "t": 530,
    "d": 20,
    "abc": "!pp!A8 | A4 G2 F2 | G8 | F4 E4 | E8- | E8",
    "meter": "4/4",
    "bpm": 72,
-   "bars": 6,
-   "fill": 6
+   "bars": 6
   },
   {
    "id": "ev39",
@@ -757,20 +754,18 @@
    "abc": "!pp!F,4 E,4 | D,4 C,4 | C,8 | D,4 A,,4 | C,8- | C,8",
    "meter": "4/4",
    "bpm": 72,
-   "bars": 6,
-   "fill": 6
+   "bars": 6
   },
   {
    "id": "ev40",
    "type": "staff",
-   "lane": "lo",
+   "lane": "p4",
    "t": 530,
    "d": 20,
    "abc": "!pp!D,,8 | D,,4 F,,4 | C,,8 | D,,4 A,,4 | A,,8- | A,,8",
    "meter": "4/4",
    "bpm": 72,
-   "bars": 6,
-   "fill": 6
+   "bars": 6
   },
   {
    "id": "ev41",

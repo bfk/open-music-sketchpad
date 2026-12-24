@@ -31,3 +31,8 @@ test('the octave moves only when a part would not fit the clef', () => {
   assert.ok(N.reading('bb', { clef: 'bass', lo: 36, hi: 57 }).oct > 0);
   assert.equal(N.reading('eb', { clef: 'treble', lo: 67, hi: 88 }).oct, -1);
 });
+test('instruments are grouped by the key they read in', () => {
+  assert.deepEqual(N.instruments('Clarinet, Alto sax, Violin, Flute, Trumpet').map(q => [q.id, q.names.length]), [['bb', 2], ['eb', 1], ['ct', 2]]);
+  const id = s => N.instruments(s)[0].id;
+  assert.deepEqual(['Alto flute', 'French horn', 'Viola', 'Bass clarinet', 'E♭ clarinet', 'Double bass', 'Theremin', 'Tenor sax', 'Cor anglais'].map(id), ['g', 'f', 'ca', 'bb', 'eb', 'cb', '', 'bb', 'f']);
+});

@@ -1,13 +1,14 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Open music sketchpad</title>
-<meta name="claude:search" content="A sketchpad for composing semi-graphic, flexible-instrumentation concert music on a timeline. Draw lines, held tones, clouds, boxed note cells, phasing pulse patterns, spoken text, samples and conductor cues and metred notes on staves, across four pitched parts, percussion, keyboard, voice and electronics, hear a rough realisation, and export a PDF score or parts transposed for B flat, E flat, F and G instruments. White paper with bold coloured section bands. Also: graphic score editor, open score, aleatoric notation, composition timeline.">
+<meta name="claude:search" content="A sketchpad for composing semi-graphic, flexible-instrumentation concert music on a timeline. Start from a generated draft or a blank page, then draw lines, held tones, clouds, boxed note cells, phasing pulse patterns, spoken text, samples and conductor cues and metred notes on staves, across four pitched parts, percussion, keyboard, voice and electronics, hear a rough realisation, and export a PDF score or parts transposed for B flat, E flat, F and G instruments. White paper with bold coloured section bands. Also: graphic score editor, open score, aleatoric notation, composition timeline.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
 </head><body>
 
 <header>
+  <button id="back"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 4-6 6 6 6"/></svg><span>Pieces</span></button>
   <h1 id="ttl"></h1>
   <button id="play">Play</button>
   <span id="clock"></span>
@@ -27,6 +28,31 @@
 
 <aside id="side" hidden></aside>
 <footer id="tools" role="toolbar" aria-label="Drawing tools"></footer>
+<section id="home" hidden>
+  <div class="new">
+    <h2>Open music sketchpad</h2>
+    <div class="pre"><svg id="h-pre" class="art" role="img" aria-label="Preview of the draft"></svg></div>
+    <div class="bar"><p id="h-say"></p><button id="h-again">Try another</button><button id="h-go" class="go">Open this draft</button></div>
+    <h3>Start from</h3>
+    <div id="h-shapes" class="shapes"></div>
+    <div class="four">
+      <div><label for="h-title">Title</label><input id="h-title" placeholder="Untitled"></div>
+      <div><label for="h-min">Minutes</label><input id="h-min" inputmode="decimal"></div>
+      <div><label for="h-scale">Pitches</label><select id="h-scale"></select></div>
+      <div><label for="h-root">Centre</label><select id="h-root"></select></div>
+    </div>
+    <label for="h-den">Fullness</label><input type="range" id="h-den" min="0" max="1" step=".05">
+    <h3>Parts</h3>
+    <p>Rename them, and list instruments if you know them. You can change all of this later.</p>
+    <div id="h-parts" class="hparts"></div>
+  </div>
+  <div class="lib">
+    <h3>Your pieces</h3>
+    <ul id="h-list" class="rows"></ul>
+    <label for="h-file">Open a saved file</label><input type="file" id="h-file" accept=".json">
+    <button id="h-ex">Look at the worked example</button>
+  </div>
+</section>
 <div id="msg" role="status" hidden></div>
 
 <script src="glyphs.js"></script>
