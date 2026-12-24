@@ -12,13 +12,24 @@ This project isn't affiliated with CoMA.
 
 There's no build step. Open `app/index.html` in a browser, or serve the folder (`python3 -m http.server`) to see the pieces in the repo too.
 
-The app is plain JavaScript in `app/`. The six drafts with a story are in [app/stories.js](app/stories.js). To add one, write its sections and what each part does in them.
+The app is plain JavaScript, loaded in the order listed in `app/index.html`. The files share one set of names, so there are no imports. Each starts with a line saying what it's for. Good places to begin:
+
+| File | For |
+|---|---|
+| `piece.js` | The piece being worked on, and undo |
+| `timing.js`, `timemap.js`, `tempo.js` | When things happen, and where that falls on the page |
+| `draw.js`, `engrave.js` | Drawing events and notation |
+| `panel.js`, `input.js`, `screen.js` | Editing |
+| `saving.js`, `repo.js` | GitHub |
+| `stories.js` | The six drafts with a story. To add one, write its sections and what each part does in them |
+
+`format.js`, `notation.js`, `phase.js`, `repo.js`, `tempo.js` and `timemap.js` have no screen code and run in Node too.
 
 ## Pieces in the repo
 
 Pieces live beside the app that reads them. The start screen lists everything in `pieces/` and `examples/`, and a web address ending in `#name` opens that piece directly. The manual covers [saving to the repo](docs/manual.md#saving-and-sharing).
 
-One-tap saving commits to `main` with a GitHub token kept in the browser. Any page on the same `github.io` address could read it, so keep it limited to this repo, with Contents: read and write and nothing else, and a short expiry.
+GitHub is the only place a piece is kept. The browser holds the token, and a copy of the work open in the current tab so that a reload doesn't lose it. One-tap saving commits to `main` with that token. Any page on the same `github.io` address could read it, so keep it limited to this repo, with Contents: read and write and nothing else, and a short expiry.
 
 `node tools/pieces.js` checks and tidies pieces edited by hand.
 
@@ -36,12 +47,16 @@ app/          the sketchpad. No build step
 pieces/       real pieces, one folder each
 examples/     a made-up piece, laid out the same way
 docs/         the manual
-tools/        pieces.js checks and tidies pieces, render.js prints them
-tests/        phasing, notation, transposition, saving, and every piece in the repo
+tools/        pieces.js checks and tidies pieces, render.js prints them, chrome.js runs Chrome for the printer and the tests
+tests/        see below
 references/   links to scores worth studying
 ```
 
-To run the tests: `node --test tests/*.js`
+## Tests
+
+`node --test tests/*.test.js 'tests/browser/*.test.js'`
+
+The first set needs only Node 22. The browser set also needs Chrome. It works the real app, with a stand-in for GitHub: editing, touch, saving, drafts and printing. There's nothing to install for either.
 
 ## Branches
 

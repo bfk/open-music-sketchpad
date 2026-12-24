@@ -2,14 +2,19 @@
    When VERSION goes up, upgrade.js holds the one step from the version before. */
 (function (root) {
   const VERSION = 2;
-  const num = x => typeof x === 'number' && Number.isFinite(x), str = x => typeof x === 'string';
-  const midi = x => Number.isInteger(x) && x >= 0 && x <= 127, unit = x => num(x) && x >= 0 && x <= 1;
+  const num = x => typeof x === 'number' && Number.isFinite(x),
+    str = x => typeof x === 'string';
+  const midi = x => Number.isInteger(x) && x >= 0 && x <= 127,
+    unit = x => num(x) && x >= 0 && x <= 1;
   const list = (x, f) => Array.isArray(x) && x.length > 0 && x.every(f);
   /* A list of notes in turn. Each is a pitch, or a list of pitches to play together. */
   const turn = x => list(x, n => midi(n) || list(n, midi));
   const bpm = x => x === null || (num(x) && x >= 20 && x <= 240);
-  const maybe = f => x => x === undefined || f(x), LINES = x => [1, 2, 3, 5].includes(x);
-  const KINDS = ['pitch', 'keys', 'perc', 'voice', 'tape'], CLEFS = ['treble', 'alto', 'bass', ''], SHAPES = ['swell', 'cresc', 'dim', 'flat'];
+  const maybe = f => x => x === undefined || f(x),
+    LINES = x => [1, 2, 3, 5].includes(x);
+  const KINDS = ['pitch', 'keys', 'perc', 'voice', 'tape'],
+    CLEFS = ['treble', 'alto', 'bass', ''],
+    SHAPES = ['swell', 'cresc', 'dim', 'flat'];
 
   /* What each kind of event must carry, besides id, type, lane, t and d */
   const EVENTS = {
@@ -19,11 +24,26 @@
     chord: { notes: x => list(x, midi), text: str, shape: x => SHAPES.includes(x) },
     cell: { notes: turn, speed: x => num(x) && x > 0, text: str },
     loop: {
-      steps: x => Number.isInteger(x) && x > 1, on: x => list(x, Number.isInteger), notes: turn,
-      groups: x => [1, 2, 3, 4].includes(x), mode: x => ['shift', 'length'].includes(x), every: x => num(x) && x > 0,
-      lens: x => list(x, n => n > 0), unfold: x => ['none', 'build', 'thin', 'arch'].includes(x) },
-    staff: { abc: str, meter: x => /^\d+\/(2|4|8|16)$/.test(x), bars: x => Number.isInteger(x) && x > 0, lines: maybe(LINES), heads: maybe(x => x === 'x') },
-    poem: { text: str }, sample: { text: str, gain: unit }, cue: { text: str }, note: { text: str }
+      steps: x => Number.isInteger(x) && x > 1,
+      on: x => list(x, Number.isInteger),
+      notes: turn,
+      groups: x => [1, 2, 3, 4].includes(x),
+      mode: x => ['shift', 'length'].includes(x),
+      every: x => num(x) && x > 0,
+      lens: x => list(x, n => n > 0),
+      unfold: x => ['none', 'build', 'thin', 'arch'].includes(x),
+    },
+    staff: {
+      abc: str,
+      meter: x => /^\d+\/(2|4|8|16)$/.test(x),
+      bars: x => Number.isInteger(x) && x > 0,
+      lines: maybe(LINES),
+      heads: maybe(x => x === 'x'),
+    },
+    poem: { text: str },
+    sample: { text: str, gain: unit },
+    cue: { text: str },
+    note: { text: str },
   };
 
   /* Everything wrong with a piece, in words. Empty means it will open. */
@@ -36,7 +56,12 @@
     if (!Array.isArray(p.sections) || !p.sections.length) o.push('No sections.');
     if (!Array.isArray(p.ev)) o.push('No list of events.');
     if (o.length) return o;
-    const ids = new Set(), once = (id, what) => { if (!str(id) || !id) o.push(`${what} has no id.`); else if (ids.has(id)) o.push(`The id ${id} is used twice.`); ids.add(id); };
+    const ids = new Set(),
+      once = (id, what) => {
+        if (!str(id) || !id) o.push(`${what} has no id.`);
+        else if (ids.has(id)) o.push(`The id ${id} is used twice.`);
+        ids.add(id);
+      };
     for (const l of p.lanes) {
       once(l.id, `Part ${l.name}`);
       if (!str(l.name)) o.push(`Part ${l.id} has no name.`);
@@ -48,17 +73,29 @@
     for (const s of p.sections) {
       once(s.id, `Section ${s.name}`);
       if (!num(s.d) || s.d <= 0) o.push(`Section ${s.name}: length.`);
-      if (!list(s.pulse, q => num(q?.at) && bpm(q.bpm)) || s.pulse[0].at !== 0 || s.pulse.some((q, i) => q.at >= s.d || (i && q.at <= s.pulse[i - 1].at))) o.push(`Section ${s.name}: pulse.`);
+      if (
+        !list(s.pulse, q => num(q?.at) && bpm(q.bpm)) ||
+        s.pulse[0].at !== 0 ||
+        s.pulse.some((q, i) => q.at >= s.d || (i && q.at <= s.pulse[i - 1].at))
+      )
+        o.push(`Section ${s.name}: pulse.`);
       if (!maybe(x => typeof x === 'boolean')(s.open)) o.push(`Section ${s.name}: open.`);
-      if (!maybe(x => x && typeof x === 'object' && Object.values(x).every(num))(s.starts)) o.push(`Section ${s.name}: starts.`);
-      if (!Array.isArray(s.pcs) || !s.pcs.every(x => Number.isInteger(x) && x >= 0 && x < 12)) o.push(`Section ${s.name}: pitches.`);
+      if (!maybe(x => x && typeof x === 'object' && Object.values(x).every(num))(s.starts))
+        o.push(`Section ${s.name}: starts.`);
+      if (!Array.isArray(s.pcs) || !s.pcs.every(x => Number.isInteger(x) && x >= 0 && x < 12))
+        o.push(`Section ${s.name}: pitches.`);
       if (!Number.isInteger(s.col) || s.col < 0 || s.col > 7) o.push(`Section ${s.name}: colour.`);
     }
-    const lanes = new Set(p.lanes.map(l => l.id)), T = p.sections.reduce((a, s) => a + s.d, 0);
+    const lanes = new Set(p.lanes.map(l => l.id)),
+      T = p.sections.reduce((a, s) => a + s.d, 0);
     for (const e of p.ev) {
-      const at = `${e.type} at ${e.t}s`, need = EVENTS[e.type];
+      const at = `${e.type} at ${e.t}s`,
+        need = EVENTS[e.type];
       once(e.id, at);
-      if (!need) { o.push(`${at}: unknown kind of event.`); continue; }
+      if (!need) {
+        o.push(`${at}: unknown kind of event.`);
+        continue;
+      }
       if (e.type !== 'cue' && !lanes.has(e.lane)) o.push(`${at}: no part called ${e.lane}.`);
       if (!num(e.t) || e.t < 0 || e.t > T + 0.5) o.push(`${at}: outside the piece.`);
       if (!num(e.d) || e.d < 0) o.push(`${at}: length.`);
@@ -70,12 +107,16 @@
   /* One part, section or event per line, in time order, so that a change to a piece reads clearly in a pull request */
   const text = p => {
     const { v, title, by, seed, updated, lanes, sections, ev, ...rest } = p;
-    const rows = a => a.length ? '[\n' + a.map(x => '  ' + JSON.stringify(x)).join(',\n') + '\n ]' : '[]';
+    const rows = a => (a.length ? '[\n' + a.map(x => '  ' + JSON.stringify(x)).join(',\n') + '\n ]' : '[]');
     const sorted = [...ev].sort((a, b) => a.t - b.t || (a.id < b.id ? -1 : 1));
-    const head = Object.entries({ v, title, by: by || '', seed, ...rest }).filter(q => q[1] !== undefined).map(([k, x]) => ` ${JSON.stringify(k)}: ${JSON.stringify(x)},`).join('\n');
+    const head = Object.entries({ v, title, by: by || '', seed, ...rest })
+      .filter(q => q[1] !== undefined)
+      .map(([k, x]) => ` ${JSON.stringify(k)}: ${JSON.stringify(x)},`)
+      .join('\n');
     return `{\n${head}\n "lanes": ${rows(lanes)},\n "sections": ${rows(sections)},\n "ev": ${rows(sorted)}\n}\n`;
   };
 
   const api = { VERSION, EVENTS, problems, text };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Format = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Format = api;
 })(typeof self !== 'undefined' ? self : this);

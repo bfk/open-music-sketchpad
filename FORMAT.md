@@ -27,11 +27,11 @@ Pitches are concert pitch. In lines, held tones and clouds, height runs from 0 a
 
 ## Changing the format
 
-The app reads this format, and converts the one before it with [app/upgrade.js](app/upgrade.js), so that work saved only in a browser isn't lost. That file holds one step and is replaced each time. A breaking change is one pull request that:
+The app reads this format, and converts the one before it with [app/upgrade.js](app/upgrade.js), so that pieces saved to a file still open. That file holds one step and is replaced each time. A breaking change is one pull request that:
 
 1. raises `VERSION` in `app/format.js` and updates the rules, the app and this page
 2. replaces the step in `app/upgrade.js`, adds a script that applies it, `tools/to-<number>.js`, and runs it on every piece in `pieces/` and `examples/`
 3. runs `node tools/pieces.js`, then the tests
 4. opens every converted piece in the app and compares its exported score with the one before
 
-The tests fail while any piece in the repo is still in the old format. A piece in someone's browser is converted when they open it. If they skip a format, it won't open.
+The tests fail while any piece in the repo is still in the old format. A piece saved to a file is converted when it's opened. If it's more than one format behind, it won't open.

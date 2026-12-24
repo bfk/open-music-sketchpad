@@ -1,7 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Open music sketchpad</title>
-<meta name="claude:search" content="A sketchpad for composing semi-graphic, flexible-instrumentation concert music on a timeline. Start from a generated draft or a blank page, then draw lines, held tones, clouds, boxed note cells, phasing loops, chords, spoken text, samples and conductor cues and notation on staves, across four pitched parts, percussion, keyboard, voice and electronics, hear a rough realisation, and export a PDF score or parts transposed for B flat, E flat, F and G instruments. White paper with bold coloured section bands. Also: graphic score editor, open score, aleatoric notation, composition timeline.">
 <script>if(/\.github\.io$/.test(location.hostname)){const m=document.createElement('meta');m.httpEquiv='Content-Security-Policy';m.content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'";document.head.append(m)}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
@@ -17,6 +16,7 @@
   <button class="ic" id="redo" aria-label="Redo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 4 4.500 4.500L12 13M16 8.500H8a4.500 4.500 0 0 0 0 9h3"/></svg></button>
   <div id="views" role="group" aria-label="Zoom"><button data-lv="whole">Whole</button><button data-lv="section">Section</button><button data-lv="notes">Notes</button></div>
   <button id="piece">Piece</button>
+  <button id="save">Save</button>
 </header>
 
 <div id="scroll"><div id="inner">
@@ -50,14 +50,14 @@
     <div id="h-parts" class="hparts"></div>
   </div>
   <div class="lib">
-    <h3>Your pieces</h3>
-    <ul id="h-list" class="rows"></ul>
-    <div id="h-shelf" hidden><h3>In the repo</h3><p>Opening one makes your own copy to work on.</p><ul id="h-repo" class="rows"></ul></div>
-    <label for="h-file">Open a saved file</label><input type="file" id="h-file" accept=".json">
-    <button id="h-ex">Look at the worked example</button>
+    <h3>Pieces in the repo</h3>
+    <ul id="h-repo" class="rows"></ul>
+    <div id="h-left" hidden><h3>Left in this browser</h3><p>An earlier version of the app kept these here, and the browser could lose them at any time. Open the ones you want and save them to the repo.</p><ul id="h-list" class="rows"></ul></div>
+    <label for="h-file">Open a file</label><input type="file" id="h-file" accept=".json">
   </div>
 </section>
 <div id="msg" role="status" hidden></div>
+<dialog id="leaving"><form method="dialog"><p><b>This isn't saved.</b> If you leave now, your changes are lost.</p><div class="acts"><button value="save" id="leave-save" class="go">Save</button><button value="leave">Leave without saving</button><button value="stay">Stay here</button></div></form></dialog>
 
 <script src="glyphs.js"></script>
 <script src="format.js"></script>
@@ -69,5 +69,21 @@
 <script src="engrave.js"></script>
 <script src="notation.js"></script>
 <script src="stories.js"></script>
-<script src="app.js"></script>
+<script src="helpers.js"></script>
+<script src="piece.js"></script>
+<script src="symbols.js"></script>
+<script src="timing.js"></script>
+<script src="draw.js"></script>
+<script src="screen.js"></script>
+<script src="input.js"></script>
+<script src="panel.js"></script>
+<script src="note-editor.js"></script>
+<script src="generate.js"></script>
+<script src="check.js"></script>
+<script src="print.js"></script>
+<script src="sound.js"></script>
+<script src="drafts.js"></script>
+<script src="saving.js"></script>
+<script src="home.js"></script>
+<script src="start.js"></script>
 </body></html>
