@@ -170,7 +170,7 @@ const staffArt=(e,p,C,x0,bot,L,k,opt={})=>{const g=opt.g||GS,M=mt(e),tp=bpt(e),o
   if(z.tieTo&&nx)z.ys.forEach(y=>{const Y=bot+y*g+dy*g*.55;o+=bow(z.x+g*.75,Y,nx.x-g*.75,Y,dy*g*.9,g,k)});
   if(z.dyn)o+=gl(z.dyn,z.x-g*.6,Math.max(bot,bot+z.low*g)+g*2.200,g/250,k);
   for(let q=0;q<(z.s0||0);q++)slur.push(i);for(let q=0;q<(z.s1||0);q++){const a=slur.pop();if(a!==undefined&&a<i){const y=bot+Math.min(...all.slice(a,i+1).map(w=>w.top))*g-g*.5;o+=bow(all[a].x,y,z.x,y,-g*1.500,g,k)}}});
- return o+cap(Math.min(top,head)-g*(head<top?.6:1.300))};
+ return o+cap(Math.min(top,head)-g*(head<top?1:1.300))};
 /* A pulse: the written pattern in a box, then one line per group. Lines join when the groups are in sync and part as they drift. */
 const pulseArt=(e,p,C,b,L,k)=>{const st=Phase.stepSec(e),mid=b.y+b.h/2,cw=14,need=(L.clef?44:14)+e.steps*cw+8,cap=`${e.bpm} bpm`,box=b.w>=need+90;let o='',bx=0;
  const Y=(g,t)=>mid+(g-(e.groups-1)/2)*(4+Phase.offset(e,g,t)*(e.groups>2?26:58))+(g?0:(e.groups-1)*Phase.offset(e,1,t)*-6);
