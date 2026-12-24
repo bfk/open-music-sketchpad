@@ -26,3 +26,33 @@ test('building starts with fewer notes than it ends with', () => {
 });
 test('no note falls outside the event', () => assert.ok(P.notes(base).every(x => x.t >= 0 && x.t < base.d)));
 test('one group still plays, and is always together', () => { assert.ok(P.notes({ ...base, groups: 1 }).length); assert.deepEqual(P.meetings({ ...base, groups: 1 }), [0]); });
+
+/* Filling in and emptying, line by line */
+const four = { ...base, on: [0, 3, 4, 6], groups: 1 };
+test('filling in turns one rest into a note on each line', () => {
+  const q = P.lines({ ...four, unfold: 'build' });
+  assert.deepEqual(q.on, [[0], [0, 6], [0, 3, 6], [0, 3, 4, 6]]); assert.ok(q.each);
+  assert.deepEqual(P.lines({ ...four, unfold: 'thin' }).on, [...q.on].reverse()); assert.equal(P.lines(four), null);
+});
+test('a loop too short for every line takes bigger steps, and still ends on the whole rhythm', () => {
+  const q = P.lines({ ...four, unfold: 'build', d: 4.1 }); assert.equal(q.on.length, 2); assert.deepEqual(q.on.at(-1), four.on); assert.equal(q.each, false);
+  assert.match(P.words({ ...four, unfold: 'build', d: 4.1 }).join(' '), /some rests into notes/); assert.equal(P.lines({ ...four, unfold: 'build', d: 2 }), null);
+});
+test('players go down the lines, and back up when the rhythm empties again', () => {
+  const walk = (e, n) => { const q = P.lines(e); return [q, Array.from({ length: n }, (_, c) => P.lineAt(q, c))]; };
+  const [a, down] = walk({ ...four, unfold: 'build' }, 30); assert.equal(down.at(-1), 3); assert.equal(down.filter(x => x === 0).length, a.times);
+  const [b, both] = walk({ ...four, unfold: 'arch' }, 30); assert.deepEqual([...new Set(both.map((x, i) => (x !== both[i - 1] ? i : -1)).filter(i => i >= 0))].map(i => both[i]), [0, 1, 2, 3, 2, 1, 0]);
+  assert.equal(both.filter(x => x === 3).length, b.middle);
+});
+test('playback plays exactly the notes on the printed line', () => {
+  for (const unfold of ['build', 'thin', 'arch']) for (const d of [9, 31, 60, 200]) {
+    const e = { ...four, unfold, d }, q = P.lines(e), long = 8 * P.stepSec(e), notes = P.notes(e);
+    if (q) for (let c = 0; (c + 1) * long <= d; c++) assert.deepEqual(notes.filter(n => n.t >= c * long - 1e-6 && n.t < (c + 1) * long - 1e-6).map(n => Math.round((n.t - c * long) / P.stepSec(e))), q.on[P.lineAt(q, c)], `${unfold}, ${d} s, time ${c + 1}`);
+  }
+});
+test('the words say the loop keeps its length, and who decides when to move on', () => {
+  const say = x => P.words({ ...four, unfold: 'build', ...x }).at(-1);
+  assert.match(say(), /^Fill in the rhythm\. Play each line \d+ times, then go to the next\. Each line turns one rest into a note\. Keep counting through the rests\.$/);
+  assert.match(say({ next: 'free' }), /when you like, but stay within one line/); assert.match(say({ next: 'cue' }), /conductor signals/); assert.match(say({ unfold: 'thin' }), /one note into a rest/); assert.match(say({ unfold: 'arch' }), /back up/);
+  assert.match(P.words({ ...base, mode: 'length', lens: [8, 9] })[1], /rest for 1 eighth note at the end/); assert.match(P.words({ ...base, mode: 'length', lens: [8, 7] })[1], /leave off the last eighth note/);
+});

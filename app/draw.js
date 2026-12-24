@@ -379,6 +379,39 @@ const drawStaff = (e, p, C, x0, bot, L, k, opt = {}) => {
   });
   return o + cap(Math.min(top, head) - g * (head < top ? 1 : 1.3));
 };
+/* The notes and rests of a loop on its staff. shown leaves out notes that are resting, and ringed picks out new ones. */
+const rhythmNotes = (e, L, { x0, bot, g, cw, base, top, high, C, k, shown = e.on, ringed = [], rest = C.mute }) => {
+  const on = [...e.on].sort((a, q) => a - q),
+    count = L.clef ? 0 : linesOf(L),
+    pitches = i => asList(e.notes[i % e.notes.length]),
+    lineY = m => bot - 2 * g + ((count - 1) / 2 - lineOfPitch(m, count)) * 2 * g,
+    noteY = (i, f = Math.max) =>
+      L.clef ? bot - ((f(...pitches(i).map(stepOf)) - BOTTOM_LINE[base]) * g) / 2 : lineY(f(...pitches(i))),
+    stemTop = Math.max(top, Math.min(high, ...on.map((_, i) => noteY(i) - 2.5 * g)));
+  let o = '';
+  on.forEach((s, i) => {
+    if (!shown.includes(s)) return;
+    const x = x0 + s * cw,
+      stem = stemX(x, 1, g);
+    o +=
+      (L.clef
+        ? noteStack(e.notes[i % e.notes.length], x, bot, g, base, C, k)
+        : [...new Set(pitches(i).map(lineY))].map(y => noteheadAt(24, x, y, g, k)).join('')) +
+      `<path d="M${round1(stem)} ${round1(noteY(i, Math.min) - 1)}V${round1(stemTop)}" stroke="${k}"/>`;
+    if (shown.includes(s + 1))
+      o += `<path d="M${round1(stem - 0.4)} ${round1(stemTop + g / 4)}h${round1(cw + 0.8)}" stroke="${k}" stroke-width="${g / 2}"/>`;
+    else if (!shown.includes(s - 1)) o += symbolAt('flag8up', stem - 0.4, stemTop, (g * 0.85) / 250, k);
+    if (ringed.includes(s)) {
+      const a = noteY(i) - 1.3 * g,
+        z = noteY(i, Math.min) + 1.3 * g,
+        left = L.clef && pitches(i).some(accOf) ? 1.1 * g : 0;
+      o += `<rect x="${round1(x - 1.3 * g - left)}" y="${round1(a)}" width="${round1(2.6 * g + left)}" height="${round1(z - a)}" rx="${round1(1.3 * g)}" fill="none" stroke="${k}" stroke-width="1.8"/>`;
+    }
+  });
+  for (let s = 0; s < e.steps; s++)
+    if (!shown.includes(s)) o += symbolCentred('rest8', x0 + s * cw, bot - 2 * g, g * 0.9, rest);
+  return o;
+};
 /* A loop: the written pattern in a box, then one line per group. Lines join when the groups are in sync and part as they drift. */
 const drawLoop = (e, p, C, b, L, k) => {
   const { z, real, nom } = steadyLoop(e),
@@ -407,28 +440,7 @@ const drawLoop = (e, p, C, b, L, k) => {
     } else
       for (const m of LINE_PITCHES[linesOf(L)])
         o += `<path d="M${round1(b.x + 5)} ${bot - 12 + ((linesOf(L) - 1) / 2 - lineOfPitch(m, linesOf(L))) * 12}H${round1(b.x + need - 5)}" stroke="${C.staff}"/>`;
-    const on = [...e.on].sort((a, q) => a - q),
-      at = i => asList(e.notes[i % e.notes.length]).map(stepOf),
-      ny = (i, f = Math.max) =>
-        L.clef ? bot - ((f(...at(i)) - BOTTOM_LINE[base]) * g) / 2 : hy(f(...asList(e.notes[i % e.notes.length]))),
-      nl = L.clef ? 0 : linesOf(L),
-      hy = m => bot - 12 + ((nl - 1) / 2 - lineOfPitch(m, nl)) * 12,
-      top = Math.min(b.y + 16, ...on.map((_, i) => ny(i) - 15)),
-      ty = Math.max(b.y + 4, top);
-    on.forEach((s, i) => {
-      const x = x0 + s * cw,
-        y = ny(i, Math.min);
-      o +=
-        (L.clef
-          ? noteStack(e.notes[i % e.notes.length], x, bot, g, base, C, k)
-          : [...new Set(asList(e.notes[i % e.notes.length]).map(hy))].map(y => noteheadAt(24, x, y, g, k)).join('')) +
-        `<path d="M${round1(stemX(x, 1, g))} ${round1(y - 1)}V${round1(ty)}" stroke="${k}"/>`;
-      if (on.includes(s + 1))
-        o += `<path d="M${round1(stemX(x, 1, g) - 0.4)} ${round1(ty + 1.5)}h${cw + 0.8}" stroke="${k}" stroke-width="3"/>`;
-      else if (!on.includes(s - 1)) o += symbolAt('flag8up', stemX(x, 1, g) - 0.4, ty, (g * 0.85) / 250, k);
-    });
-    for (let s = 0; s < e.steps; s++)
-      if (!on.includes(s)) o += symbolCentred('rest8', x0 + s * cw, bot - 2 * g, g * 0.9, C.mute);
+    o += rhythmNotes(e, L, { x0, bot, g, cw, base, top: b.y + 4, high: b.y + 16, C, k });
   }
   const from = nom(Math.max(0, p.t(b.x + bx) - e.t)),
     D = z.d,
@@ -453,6 +465,10 @@ const drawLoop = (e, p, C, b, L, k) => {
       }
     o += `<path d="${d}" fill="${k}"/>`;
   }
+  const stages = box && Phase.lines(z),
+    title = stages ? loopTitle(e, stages) : '';
+  if (title && b.w - bx > title.length * 7.5 + 16)
+    o += textAt(b.x + bx + 8, b.y + 12, title, 'font-size="13" font-weight="700" fill="' + k + '"');
   for (const t of Phase.meetings(z))
     if (t >= from && X(t) - b.x >= bx + 5)
       o += `<circle cx="${round1(X(t))}" cy="${mid}" r="6.500" fill="${C.bg}" stroke="${k}" stroke-width="2.500"/>`;

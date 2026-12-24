@@ -103,3 +103,4 @@ header .ic{min-width:46px;display:grid;place-items:center}#piece,#play,#back{min
 #home #h-fixed{min-height:44px;display:flex;align-items:center;line-height:1.3}#home #h-fixed[hidden],#h-scale[hidden]{display:none}
 @media(max-width:1100px){.four{grid-template-columns:minmax(0,1fr) 84px}}
 @media(max-width:560px){.four{grid-template-columns:minmax(0,1fr) 76px;column-gap:8px}#home .four select{padding-inline:4px}}
+.loop-rows{display:block;width:100%;height:auto;background:#fff;border-radius:4px;margin-top:8px}

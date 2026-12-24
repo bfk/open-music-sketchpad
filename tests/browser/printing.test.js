@@ -20,3 +20,18 @@ test('downloads have a name and a type', async () => {
   const p = await app.page({ before: "window.made=[];const u=URL.createObjectURL;URL.createObjectURL=f=>{made.push([f.name,f.type,f.size>1000]);return u(f)};HTMLAnchorElement.prototype.click=function(){}" }); await show(p, 'pieces/river.json'); await p.click('#piece'); for (const b of ['#p-json', '#p-svg', '#p-pdf']) await p.click(b); await p.until('made.length===3', 'the PDF');
   assert.deepEqual(await p.ask('made'), [['A River.json', 'application/json', true], ['A River.svg', 'image/svg+xml', true], ['A River.pdf', 'application/pdf', true]]); await p.fine(); await p.close();
 });
+test('every loop in a part is written out, however many there are', async () => {
+  const p = await app.page();
+  for (const f of ['pieces/river.json', 'pieces/rhythm-2.json']) {
+    const got = await p.ask(`(()=>withPiece(JSON.parse(args[0]),()=>partGroups().map(g=>{const ids=g.ls.map(l=>l.id),want=piece.ev.filter(e=>e.type==='loop'&&ids.includes(e.lane)).map(e=>clockTime(e.t)),text=pagesFor(g.id,'auto').join('');return[g.name,want.length,want.filter(t=>!text.includes('>'+t))]})))()`, text(f));
+    assert.ok(got.some(q => q[1] > 1)); for (const [name, , missing] of got) assert.deepEqual(missing, [], f + ' ' + name);
+  }
+  await p.close();
+});
+test('loop pages stay on the page, and transpose', async () => {
+  const p = await app.page();
+  const bad = await p.ask(`(()=>withPiece(JSON.parse(args[0]),()=>{const out=[],host=document.createElement('div');host.style.cssText='position:absolute;left:0;top:0;width:1800px';document.body.append(host);for(const g of partGroups())for(const read of['','bb'])withParts(g.ls.map(l=>l.id),()=>loopPages(l=>read&&l.clef?Notation.reading(read,l,'auto'):null).forEach((q,i)=>{host.innerHTML='<svg width="1800" height="1273" viewBox="0 0 1800 1273">'+q+'</svg>';const o=host.getBoundingClientRect();for(const e of host.querySelectorAll('text,path,rect:not(:first-child)')){const r=e.getBoundingClientRect();if(r.left<o.left+20||r.right>o.left+1780||r.bottom>o.top+1235||r.top<o.top+20)out.push([g.name,i,e.tagName,e.textContent,Math.round(r.left),Math.round(r.top)])}}));host.remove();return out.slice(0,5)}))()`, text('pieces/rhythm-2.json'));
+  assert.deepEqual(bad, []);
+  const [c, b] = await p.ask(`(()=>withPiece(JSON.parse(args[0]),()=>{const g=partGroups().find(g=>g.ls[0].clef&&piece.ev.some(e=>e.type==='loop'&&e.lane===g.ls[0].id));return withParts([g.ls[0].id],()=>['','bb'].map(r=>loopPages(l=>r?Notation.reading(r,l,'auto'):null).join('')))}))()`, text('pieces/river.json'));
+  assert.notEqual(c, b); await p.fine(); await p.close();
+});
