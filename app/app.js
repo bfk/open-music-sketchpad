@@ -287,6 +287,8 @@ const LV=['whole','section','notes'];
 const setLevel=(n,t,x)=>{const mid=room()/2;if(t===undefined){const e=sel?.k==='ev'&&evs(sel.id),o=sel?.k==='sec'&&secs().find(q=>q.s.id===sel.id);if(e)t=e.t,x=room()*.25;else if(o&&lv==='whole')t=o.t,x=0;else if(lv==='whole'&&PZ)t=pos,x=room()*.1;else t=PZ?PZ.t(sc.scrollLeft+mid):0,x=mid}
  lv=n;t=clamp(t,0,total()-.01);viewT=t;draw();if(n==='section'){const o=secAt(t);sc.scrollLeft=PZ.x(o.t)}else sc.scrollLeft=n==='whole'?0:PZ.edge(t)-(x??mid);viewT=clamp(PZ.t(sc.scrollLeft+room()*.3),0,total()-.01);paint()};
 const setFocus=g=>{const t=PZ?PZ.t(sc.scrollLeft+room()*.3):0;focus=g;setLevel(lv,t,room()*.3);sc.scrollTop=0;if(g)say('Working on one part. All parts brings the rest back')};
+/* the score refills the space when the side panel opens or closes, or the screen turns */
+let wide=0;new ResizeObserver(()=>{const w=sc.clientWidth;if(w===wide)return;wide=w;if(!atHome&&!drag&&!pinch&&PZ)setTimeout(()=>{if(!atHome&&!drag&&!pinch){draw();if(lv==='section')sc.scrollLeft=PZ.x(secAt(viewT).t)}})}).observe(sc);
 $('views').onclick=e=>{const b=e.target.closest('button');if(b)setLevel(b.dataset.lv)};
 $('corner').onclick=e=>{if(e.target.closest('#allparts'))setFocus('')};
 let sq=0;sc.addEventListener('scroll',()=>{if(atHome||!PZ||sq)return;sq=requestAnimationFrame(()=>{sq=0;if(!pinch)viewT=clamp(PZ.t(sc.scrollLeft+room()*.3),0,total()-.01);const a=PZ.t(sc.scrollLeft),b=PZ.t(sc.scrollLeft+room());if(a<win[0]||b>win[1])paint()})},{passive:true});
