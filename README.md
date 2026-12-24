@@ -12,7 +12,16 @@ There's no build step. Open `app/index.html` in a browser, or serve the folder (
 
 The first screen drafts a piece for you: choose a shape, length, pitches and fullness, and keep trying others until one is worth arguing with. Or start blank.
 
-**River** is a shape with a story: a splash, whole-tone rivulets, channels that break off with loops of their own, a wide Dorian current moving in parallel, and a lake that ripples and settles. Whole tone and Dorian on the same centre share three pitches, and the channels narrow to those while the mode changes.
+Six drafts have a story, and each comes out differently every time:
+
+- **River:** a splash, whole-tone rivulets, channels that break off with loops of their own, a wide Dorian current moving in parallel, and a lake that ripples and settles. Whole tone and Dorian on the same centre share three pitches, and the channels narrow to those while the mode changes.
+- **Zoo:** one tune for walking between the cages, half as long each time it returns. Every animal comes back at feeding time, an open section with the conductor as keeper.
+- **Everest:** the pitches climb a ladder of fifths as the music thins, up to a summit the conductor can hold. Base camp returns with the same loops, minus one part.
+- **AI Apocalypse:** a simple tune is copied, perfected, then sped up until nobody could conduct it. After a power cut it returns, slower, without its last note.
+- **Murmuration:** no pulse anywhere. Each part follows its neighbour's curve a moment later.
+- **Clock shop:** one beat a second, a loop of a different length in each part, and all of them come round together at noon.
+
+They're in [app/stories.js](app/stories.js). To add one, write its sections and what each part does in them. Sounds for the electronics are only named, and the voice is left empty.
 
 Inside a piece, any section can generate material for its empty parts. **Try another** replaces only what was generated, never what you drew or changed.
 
