@@ -5,7 +5,7 @@ const mid = s => N.parse(s).flatMap(n => n.p.map(N.midi));
 test('ABC pitches: C is middle C, c the octave above', () => assert.deepEqual(mid("C c C, c' ^F _B"), [60, 72, 48, 84, 66, 70]));
 test('accidentals last until the barline', () => assert.deepEqual(mid('^F F F F F F F F F'), [66, 66, 66, 66, 66, 66, 66, 66, 65]));
 test('lengths, in ticks', () => assert.deepEqual(N.parse('A A2 A/ A3 A3/2 z4').map(n => n.len), [12, 24, 6, 36, 18, 48]));
-test('triplets fill one crotchet', () => assert.equal(N.parse('(3ABc').reduce((a, n) => a + n.len, 0), 24));
+test('triplets fill one quarter note', () => assert.equal(N.parse('(3ABc').reduce((a, n) => a + n.len, 0), 24));
 test('text survives a round trip', () => {
   for (const s of ['!p!A2 B c | d4', '(3ABc d2 z4', "^F =F _B, c'/ [CEG]2- [CEG]2", '(A B) .c A3/2 B/']) {
     const a = N.parse(s), b = N.parse(N.write(a)); assert.deepEqual([...b], [...a], s);
@@ -15,7 +15,7 @@ test('a note over a barline is split and tied', () => {
   const l = N.layout(N.parse('A6 B4'), N.meter('4/4'));
   assert.deepEqual(l.map(n => [n.t, n.len, n.tieTo]), [[0, 72, false], [72, 24, true], [96, 24, false]]);
 });
-test('quavers beam in twos in 4/4 and threes in 6/8', () => {
+test('eighth notes beam in twos in 4/4 and threes in 6/8', () => {
   const g = (s, m) => N.layout(N.parse(s, N.meter(m).bar), N.meter(m)).map(n => n.beam?.length);
   assert.deepEqual(g('ABcd', '4/4'), [2, 2, 2, 2]); assert.deepEqual(g('ABcdef', '6/8'), Array(6).fill(3));
 });
@@ -44,4 +44,10 @@ test('transposed passages show every accidental they need', () => {
 test('unfinished bars are filled with rests', () => {
   const mt = N.meter('4/4'), f = N.fill(N.parse('A2 B'), mt, 2);
   assert.equal(f.reduce((a, n) => a + n.len, 0), 192); assert.ok(f.slice(2).every(n => n.auto && !n.p.length)); assert.equal(f.at(-1).len, 96);
+});
+
+test('chords and words survive a round trip, sorted from the bottom', () => {
+  const n = N.parse('"^Pick one"[GCE]4 [_Bd]2 "sing" z2');
+  assert.deepEqual(n[0].p.map(N.midi), [60, 64, 67]); assert.equal(n[0].text, 'Pick one'); assert.equal(n[2].text, 'sing');
+  assert.equal(N.write(n), '"^Pick one"[CEG]4 [_Bd]2 "^sing"z2 |');
 });
