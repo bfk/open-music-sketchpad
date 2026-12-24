@@ -19,6 +19,7 @@ The app is plain JavaScript, loaded in the order listed in `app/index.html`. The
 | `piece.js` | The piece being worked on, and undo |
 | `timing.js`, `timemap.js`, `tempo.js` | When things happen, and where that falls on the page |
 | `draw.js`, `engrave.js` | Drawing events and notation |
+| `loop-pages.js` | The pages that write out a player's loops, line by line |
 | `panel.js`, `input.js`, `screen.js` | Editing |
 | `saving.js`, `repo.js` | GitHub |
 | `stories.js` | The six drafts with a story. To add one, write its sections and what each part does in them |
