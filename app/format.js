@@ -1,10 +1,13 @@
 /* The piece format, in one place. FORMAT.md describes it for people.
-   There is no code here for reading old versions: when VERSION goes up, the pieces in the repo are converted in the same change. */
+   When VERSION goes up, upgrade.js holds the one step from the version before. */
 (function (root) {
-  const VERSION = 1;
+  const VERSION = 2;
   const num = x => typeof x === 'number' && Number.isFinite(x), str = x => typeof x === 'string';
   const midi = x => Number.isInteger(x) && x >= 0 && x <= 127, unit = x => num(x) && x >= 0 && x <= 1;
   const list = (x, f) => Array.isArray(x) && x.length > 0 && x.every(f);
+  /* A list of notes in turn. Each is a pitch, or a list of pitches to play together. */
+  const turn = x => list(x, n => midi(n) || list(n, midi));
+  const bpm = x => x === null || (num(x) && x >= 20 && x <= 240);
   const KINDS = ['pitch', 'keys', 'perc', 'voice', 'tape'], CLEFS = ['treble', 'alto', 'bass', ''], SHAPES = ['swell', 'cresc', 'dim', 'flat'];
 
   /* What each kind of event must carry, besides id, type, lane, t and d */
@@ -12,12 +15,13 @@
     line: { pts: x => list(x, p => Array.isArray(p) && p.length === 2 && p.every(num)) && x.length > 1 },
     hold: { y: unit, shape: x => SHAPES.includes(x) },
     cloud: { y0: unit, y1: unit, dens: x => num(x) && x > 0, mark: x => ['dot', 'dash', 'x'].includes(x) },
-    cell: { notes: x => list(x, midi), speed: x => num(x) && x > 0, text: str },
-    pulse: {
-      steps: x => Number.isInteger(x) && x > 1, on: x => list(x, Number.isInteger), notes: x => list(x, midi), bpm: x => num(x) && x > 0,
-      groups: x => [1, 2, 3, 4].includes(x), mode: x => ['shift', 'length', 'tempo'].includes(x), every: x => num(x) && x > 0,
-      lens: x => list(x, n => n > 0), pct: num, unfold: x => ['none', 'build', 'thin', 'arch'].includes(x) },
-    staff: { abc: str, meter: x => /^\d+\/(2|4|8|16)$/.test(x), bpm: x => num(x) && x > 0, bars: x => Number.isInteger(x) && x > 0 },
+    chord: { notes: x => list(x, midi), text: str, shape: x => SHAPES.includes(x) },
+    cell: { notes: turn, speed: x => num(x) && x > 0, text: str },
+    loop: {
+      steps: x => Number.isInteger(x) && x > 1, on: x => list(x, Number.isInteger), notes: turn,
+      groups: x => [1, 2, 3, 4].includes(x), mode: x => ['shift', 'length'].includes(x), every: x => num(x) && x > 0,
+      lens: x => list(x, n => n > 0), unfold: x => ['none', 'build', 'thin', 'arch'].includes(x) },
+    staff: { abc: str, meter: x => /^\d+\/(2|4|8|16)$/.test(x), bars: x => Number.isInteger(x) && x > 0 },
     poem: { text: str }, sample: { text: str, gain: unit }, cue: { text: str }, note: { text: str }
   };
 
@@ -42,6 +46,7 @@
     for (const s of p.sections) {
       once(s.id, `Section ${s.name}`);
       if (!num(s.d) || s.d <= 0) o.push(`Section ${s.name}: length.`);
+      if (!list(s.pulse, q => num(q?.at) && bpm(q.bpm)) || s.pulse[0].at !== 0 || s.pulse.some((q, i) => q.at >= s.d || (i && q.at <= s.pulse[i - 1].at))) o.push(`Section ${s.name}: pulse.`);
       if (!Array.isArray(s.pcs) || !s.pcs.every(x => Number.isInteger(x) && x >= 0 && x < 12)) o.push(`Section ${s.name}: pitches.`);
       if (!Number.isInteger(s.col) || s.col < 0 || s.col > 7) o.push(`Section ${s.name}: colour.`);
     }

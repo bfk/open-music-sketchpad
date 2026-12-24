@@ -1,5 +1,5 @@
 /* Staff notation: reads a small subset of ABC and works out bars, ties, beams and spelling.
-   Pure functions, no DOM. A quaver is 12 ticks, so ABC's "A" is a quaver and "A2" a crotchet. */
+   Pure functions, no DOM. An eighth note is 12 ticks, so ABC's "A" is an eighth note and "A2" a quarter. */
 (function (root) {
   const NAT = [0, 2, 4, 5, 7, 9, 11], LET = 'CDEFGAB';
   const natural = st => NAT[((st % 7) + 7) % 7] + 12 * (Math.floor(st / 7) + 1); // step 28 is middle C
@@ -17,10 +17,10 @@
     return { n, d: +q[2], bar, beats };
   };
 
-  /* Text to notes: {p:[{st,ac}] (empty for a rest), len ticks, trip, tie, stac, dyn, s0, s1} */
+  /* Text to notes: {p:[{st,ac}] (empty for a rest), len ticks, trip, tie, stac, dyn, text, s0, s1} */
   const parse = (text, bar = 96) => {
     const out = [], bad = [];
-    let i = 0, tick = 0, acc = {}, barNo = 0, trip = 0, dyn = '', stac = false, s0 = 0;
+    let i = 0, tick = 0, acc = {}, barNo = 0, trip = 0, dyn = '', words = '', stac = false, s0 = 0;
     const src = String(text || '');
     const pitch = () => {
       const q = /^(\^\^|__|[_^=])?([A-Ga-g])([,']*)/.exec(src.slice(i));
@@ -37,6 +37,8 @@
       const c = src[i];
       const deco = /^!([a-z>]+)!/.exec(src.slice(i));
       if (deco) { if (/^(p{1,3}|m[pf]|f{1,3})$/.test(deco[1])) dyn = deco[1]; i += deco[0].length; continue; }
+      const say = /^"([^"]*)"/.exec(src.slice(i)); // ABC's annotation: words above the next note
+      if (say) { words = say[1].replace(/^[\^_<>@]/, '').trim(); i += say[0].length; continue; }
       if (/^\(3/.test(src.slice(i))) { trip = 3; i += 2; continue; }
       if (c === '(') { s0++; i++; continue; }
       if (c === ')') { if (out.length) out.at(-1).s1 = (out.at(-1).s1 || 0) + 1; i++; continue; }
@@ -44,7 +46,7 @@
       if (c === '-') { if (out.length) out.at(-1).tie = true; i++; continue; }
       let p = null;
       if (/[zx]/.test(c)) { p = []; i++; }
-      else if (c === '[' && /[_^=A-Ga-g]/.test(src[i + 1] || '')) { p = []; i++; let q; while (src[i] !== ']' && (q = pitch())) p.push(q); if (src[i] === ']') i++; }
+      else if (c === '[' && /[_^=A-Ga-g]/.test(src[i + 1] || '')) { p = []; i++; let q; while (src[i] !== ']' && (q = pitch())) p.push(q); if (src[i] === ']') i++; p = p.sort((a, b) => a.st - b.st).filter((q, k) => !k || q.st !== p[k - 1].st); }
       else { const q = pitch(); if (q) p = [q]; }
       if (!p) { if (!/[\s|:\]]/.test(c)) bad.push(c); i++; continue; }
       const l = /^(\d*)(\/*)(\d*)/.exec(src.slice(i));
@@ -56,6 +58,7 @@
       const n = { p, len };
       if (trip) { n.trip = trip === 3 ? 1 : 2; trip--; }
       if (dyn) { n.dyn = dyn; dyn = ''; }
+      if (words) { n.text = words; words = ''; }
       if (stac) { n.stac = true; stac = false; }
       if (s0) { n.s0 = s0; s0 = 0; }
       out.push(n);
@@ -71,6 +74,7 @@
     let s = '', tick = 0, acc = {}, barNo = 0;
     for (const n of notes) {
       if (n.trip === 1) s += '(3';
+      if (n.text) s += `"^${n.text.replace(/"/g, '')}"`;
       if (n.dyn) s += `!${n.dyn}!`;
       s += '('.repeat(n.s0 || 0);
       if (n.stac) s += '.';
@@ -101,11 +105,11 @@
       if (n.trip) { out.push({ ...n, i, t, nom: (n.len * 3) / 2, first: true, tieTo: !!n.tie }); t += n.len; return; }
       while (left > 0) {
         const room = mt.bar - (t % mt.bar), z = Math.min(left, room), sz = SIZES.find(q => q <= z) || z;
-        out.push({ p: n.p, i, t, len: sz, nom: sz, first, auto: n.auto, dyn: first ? n.dyn : '', stac: n.stac && first, s0: first ? n.s0 : 0, s1: left === sz ? n.s1 : 0, tieTo: n.p.length > 0 && (left > sz || !!n.tie) });
+        out.push({ p: n.p, i, t, len: sz, nom: sz, first, auto: n.auto, dyn: first ? n.dyn : '', text: first ? n.text : '', stac: n.stac && first, s0: first ? n.s0 : 0, s1: left === sz ? n.s1 : 0, tieTo: n.p.length > 0 && (left > sz || !!n.tie) });
         t += sz; left -= sz; first = false;
       }
     });
-    // beams: runs of quavers and shorter inside one beat
+    // beams: runs of eighth notes and shorter inside one beat
     let run = [];
     const flush = () => { if (run.length > 1) run.forEach(n => (n.beam = run)); run = []; };
     let key = '';
@@ -154,7 +158,7 @@
     { id: 'ca', label: 'Concert pitch, alto clef (viola)', dm: 0, ds: 0, clef: 'alto' },
     { id: 'bb', label: 'B♭: clarinet, trumpet, soprano or tenor sax', dm: 2, ds: 1, clef: 'treble' },
     { id: 'eb', label: 'E♭: alto or baritone sax', dm: 9, ds: 5, clef: 'treble' },
-    { id: 'f', label: 'F: horn, cor anglais', dm: 7, ds: 4, clef: 'treble' },
+    { id: 'f', label: 'F: horn, English horn', dm: 7, ds: 4, clef: 'treble' },
     { id: 'g', label: 'G: alto flute', dm: 5, ds: 3, clef: 'treble' }];
   const FITS = { treble: [55, 91, 71], alto: [47, 79, 60], bass: [35, 65, 50] };
 

@@ -17,7 +17,7 @@ Duration 10:00
 
 Hardly there. Enter one at a time.
 
-Pitch field: D E A B
+Pulse: no pulse. Pitch field: D E A B
 
 | Time | Length | Part | Event |
 |---|---|---|---|
@@ -28,12 +28,13 @@ Pitch field: D E A B
 | 0:34 | 56 s | Part 2 | Held tone |
 | 0:48 | 20 s | Voice | Poem line: Someone has left / a light on |
 | 1:02 | 46 s | Part 1 | Line |
+| 1:32 | 17 s | Part 3 | Chord: D3 A3 B3 E4, Pick one |
 
 ## Gathering (1:40 to 3:30)
 
 Follow nobody.
 
-Pitch field: D E F A B
+Pulse: no pulse. Pitch field: D E F A B
 
 | Time | Length | Part | Event |
 |---|---|---|---|
@@ -50,7 +51,7 @@ Pitch field: D E F A B
 
 Dense, quiet, quick.
 
-Pitch field: C C♯ E♭ F♯ G B♭
+Pulse: no pulse. Pitch field: C C♯ E♭ F♯ G B♭
 
 | Time | Length | Part | Event |
 |---|---|---|---|
@@ -67,16 +68,17 @@ Pitch field: C C♯ E♭ F♯ G B♭
 
 Count your own loop. Drift apart, then meet.
 
-Pitch field: C D F G A
+Pulse: 88 a minute (quarter notes). Pitch field: C D F G A
 
 | Time | Length | Part | Event |
 |---|---|---|---|
+| 5:30 | 14 s | Keyboard | Chord: D3 A3 D4 F4 A4 |
 | 5:30 |  | Conductor | Conductor cue: All together |
-| 5:32 | 93 s | Part 2 | Pulse: 8-quaver loop on 1 4 7, 88 bpm, D4 F4 A4. Group 1: repeat the pattern without changing. Group 2: after every 2 times through, wait 1 extra quaver. Start with one note of the pattern and add the others gradually. |
 | 5:32 | 68 s | Part 4 | Held tone |
-| 5:45 | 98 s | Percussion | Pulse: 8-quaver loop on 1 3 6, 88 bpm, C4. Group 1: loop of 8 quavers. Group 2: loop of 9 quavers (the pattern, then 1 silent). Group 3: loop of 12 quavers (the pattern, then 4 silent) |
-| 5:52 | 93 s | Part 3 | Pulse: 8-quaver loop on 1 5 7, 88 bpm, D3 A3 F3. Group 1: repeat the pattern without changing. Group 2: after every 2 times through, wait 1 extra quaver. Start with one note, build to the whole pattern, then thin out again. |
-| 6:12 | 82 s | Part 1 | Pulse: 8-quaver loop on 1 3 5 8, 88 bpm, D5 G5 A5 F5. Group 1: repeat the pattern without changing. Group 2: after every 4 times through, wait 1 extra quaver. Start with one note, build to the whole pattern, then thin out again. |
+| 5:32 | 93 s | Part 2 | Loop: 8 eighth notes, playing on 1 4 7, D4 F4 A4. Group 1: repeat the pattern without changing. Group 2: after every 2 times through, wait 1 extra eighth note. Start with one note of the pattern and add the others gradually. |
+| 5:45 | 98 s | Percussion | Loop: 8 eighth notes, playing on 1 3 6, C4. Group 1: loop of 8 eighth notes. Group 2: loop of 9 eighth notes (the pattern, then 1 silent). Group 3: loop of 12 eighth notes (the pattern, then 4 silent) |
+| 5:52 | 93 s | Part 3 | Loop: 8 eighth notes, playing on 1 5 7, D3 A3 F3. Group 1: repeat the pattern without changing. Group 2: after every 2 times through, wait 1 extra eighth note. Start with one note, build to the whole pattern, then thin out again. |
+| 6:12 | 82 s | Part 1 | Loop: 8 eighth notes, playing on 1 3 5 8, D5 G5 A5 F5. Group 1: repeat the pattern without changing. Group 2: after every 4 times through, wait 1 extra eighth note. Start with one note, build to the whole pattern, then thin out again. |
 | 6:46 | 52 s | Part 4 | Held tone |
 | 7:22 | 14 s | Voice | Poem line: Say it again, / but slower |
 
@@ -84,19 +86,19 @@ Pitch field: C D F G A
 
 Leave when your line is done.
 
-Pitch field: D E A
+Pulse: 88 a minute; from 1:10 in, 72 a minute (quarter notes). Pitch field: D E A
 
 | Time | Length | Part | Event |
 |---|---|---|---|
 | 7:40 |  | Conductor | Conductor cue |
 | 7:46 | 50 s | Part 1 | Line |
-| 7:48 | 49 s | Part 2 | Pulse: 8-quaver loop on 1 4 7, 88 bpm, E4 D4 A4. Group 1: loop of 8 quavers. Group 2: loop of 9 quavers (the pattern, then 1 silent). Drop notes gradually until one is left. |
+| 7:48 | 49 s | Part 2 | Loop: 8 eighth notes, playing on 1 4 7, E4 D4 A4. Group 1: loop of 8 eighth notes. Group 2: loop of 9 eighth notes (the pattern, then 1 silent). Drop notes gradually until one is left. |
 | 7:50 | 54 s | Part 4 | Held tone |
 | 8:00 | 90 s | Keyboard | Cloud |
 | 8:40 | 76 s | Electronics | Sample: Room tone returns |
 | 8:50 |  | Conductor | Conductor cue: In time |
-| 8:50 | 20 s | Part 1 | Notes on a staff: 4/4, 72 bpm, 6 bars. ABC (L:1/8): !pp!d6 e2 \| f4 e2 d2 \| e8 \| d4 c4 \| (A3 B c2 A2 \| A8) |
-| 8:50 | 20 s | Part 2 | Notes on a staff: 4/4, 72 bpm, 6 bars. ABC (L:1/8): !pp!A8 \| A4 G2 F2 \| G8 \| F4 E4 \| E8- \| E8 |
-| 8:50 | 20 s | Part 3 | Notes on a staff: 4/4, 72 bpm, 6 bars. ABC (L:1/8): !pp!F,4 E,4 \| D,4 C,4 \| C,8 \| D,4 A,,4 \| C,8- \| C,8 |
-| 8:50 | 20 s | Part 4 | Notes on a staff: 4/4, 72 bpm, 6 bars. ABC (L:1/8): !pp!D,,8 \| D,,4 F,,4 \| C,,8 \| D,,4 A,,4 \| A,,8- \| A,,8 |
+| 8:50 | 20 s | Part 1 | Notes on a staff: 4/4, 6 measures. ABC (L:1/8): !pp!d6 e2 \| f4 e2 d2 \| e8 \| d4 c4 \| (A3 B c2 A2 \| A8) |
+| 8:50 | 20 s | Part 2 | Notes on a staff: 4/4, 6 measures. ABC (L:1/8): !pp!A8 \| A4 G2 F2 \| G8 \| F4 E4 \| E8- \| E8 |
+| 8:50 | 20 s | Part 3 | Notes on a staff: 4/4, 6 measures. ABC (L:1/8): !pp!F,4 E,4 \| D,4 C,4 \| C,8 \| D,4 A,,4 \| C,8- \| C,8 |
+| 8:50 | 20 s | Part 4 | Notes on a staff: 4/4, 6 measures. ABC (L:1/8): !pp!D,,8 \| D,,4 F,,4 \| C,,8 \| D,,4 A,,4 \| A,,8- \| A,,8 |
 | 9:16 | 26 s | Voice | Poem line: Leave the light on |

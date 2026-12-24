@@ -91,3 +91,4 @@ header .ic{min-width:46px;display:grid;place-items:center}#piece,#play,#back{min
 #inner{will-change:auto}footer button{min-width:62px}
 @media(max-width:560px){#views{order:1;flex:1}#views button{flex:1;min-width:0;padding:0 6px}#clock{order:0}}
 @media(max-width:560px){#clock small{display:none}#clock{margin-right:0;padding:0 2px}#views{margin-left:auto;flex:1 1 200px}#views button{font-size:15px}header .ic{padding:0 4px}}
+#corner span{position:absolute;left:8px;bottom:10px}#ruler [data-pulse]{cursor:pointer}

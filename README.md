@@ -28,17 +28,24 @@ Undo keeps up to 200 steps while a piece is open, and the most recent 40 or so a
 | Held | One tone. Thickness is loudness. |
 | Cloud | Scattered short notes, brushed notes or noises. |
 | Cell | Boxed notes, repeated as instructed until the arrow ends. |
-| Pulse | A quaver loop played by one to four groups that drift apart and meet again. |
-| Notes | Metred notation on a staff: notes, rests, ties, triplets, slurs, dynamics. Tap it in, or type ABC. |
+| Chord | Stacked notes, held. Everyone plays them all, or players follow an instruction such as *Pick one*. |
+| Loop | A pattern in eighth notes, repeated by one to four groups that drift apart and meet again. |
+| Notes | Notation on a staff: notes, chords, rests, ties, triplets, slurs, dynamics and words above a note. Tap it in, or type ABC. |
 | Poem, Sample, Note, Cue | Words, sound files, instructions, conductor cues. |
 
-### How a pulse drifts
+### The pulse
 
-- **Slip:** every so often a group waits extra quavers. Everyone shares one beat.
-- **Unequal loops:** groups repeat loops of different lengths. Everyone shares one beat.
-- **Different speeds:** each group is slightly faster than the last. A conductor can't beat this, so each group needs a leader.
+The whole score shares one pulse, shown in the strip under the timings. Any stretch of the timeline either has a pulse, in quarter notes a minute, or has none. Tap the strip to change it, or to add a change partway through a section.
 
-A loop can also build up or thin out note by note. The app works out when the groups meet, and can end the passage there.
+- **With a pulse:** loops and staves start on a beat, and follow any change of speed. Parts can still use different time signatures at the same time.
+- **Without one:** the conductor works from the timings and a stopwatch. Staves are in free time: the notes share the seconds you give them. Loops need a pulse, so the app flags any that have none.
+
+### How loops drift
+
+- **Slip:** every so often a group waits extra eighth notes.
+- **Unequal loops:** groups repeat loops of different lengths.
+
+Both keep to the shared pulse. In loops and cells, join notes with `+` to play them together, such as `C4+E4+G4`.
 
 ## Staves and parts
 
@@ -52,7 +59,7 @@ You edit one continuous strip. The app breaks it into lines and pages when you m
 
 Parts export as written, in treble, bass or alto clef, or transposed for B♭, E♭, F and G instruments. If you list a part's instruments, such as `Clarinet, Alto sax, Viola`, the export makes one copy for each key and clef they need.
 
-Staves are engraved by VexFlow and spaced for reading, so the ruler's seconds are uneven where there are notes. Barlines and beats line up across all staves. There are no key signatures or grace notes yet, and one voice per staff. The ABC support is a small subset, with a quaver as the unit.
+Staves are engraved by VexFlow and spaced for reading, so the ruler's seconds are uneven where there are notes. Barlines and beats line up across all staves. There are no key signatures or grace notes yet, and one voice per staff. The ABC support is a small subset, with an eighth note as the unit.
 
 ## Pieces in the repo
 

@@ -6,7 +6,7 @@
   /* k onsets spread as evenly as possible over n steps, starting on step 0 */
   const euclid = (k, n) => Array.from({ length: k }, (_, i) => Math.floor((i * n) / k));
 
-  const stepSec = e => 30 / e.bpm; // one step is a quaver
+  const stepSec = e => 30 / e.bpm; // one step is an eighth note. The app passes in the speed and bends the result to the score's pulse
 
   /* Length of group g's loop, in steps */
   const loopLen = (e, g) => (e.mode === 'length' ? Math.max(1, e.lens[g] ?? e.steps + g) : e.steps);
@@ -14,7 +14,6 @@
   /* Start of group g's loop number c, in shared steps */
   const loopStart = (e, g, c) =>
     e.mode === 'shift' ? c * e.steps + g * Math.floor(c / e.every)
-    : e.mode === 'tempo' ? (c * e.steps) / (1 + (g * e.pct) / 100)
     : c * loopLen(e, g);
 
   /* How far group g's loop is from group 0's at time t: 0 together, 0.5 opposite */
@@ -22,7 +21,6 @@
     const s = t / stepSec(e);
     let f;
     if (e.mode === 'length') f = s / loopLen(e, g) - s / loopLen(e, 0);
-    else if (e.mode === 'tempo') f = (g * e.pct * s) / 100 / e.steps;
     else {
       const period = e.every * e.steps + g; // steps per slip, for this group
       f = (g * Math.floor(s / period + 1e-9)) / e.steps;
@@ -35,12 +33,6 @@
   const meetings = (e, limit = e.d) => {
     const st = stepSec(e), out = [];
     if (e.groups < 2) return [0];
-    if (e.mode === 'tempo') {
-      if (!(e.pct > 0)) return [0];
-      const T = (e.steps * st * 100) / e.pct; // group 1 has gained one whole loop
-      for (let t = 0; t <= limit + 0.01; t += T) out.push(t);
-      return out;
-    }
     const max = limit / st + 0.01, sets = [];
     let was = false;
     for (let g = 1; g < e.groups; g++) {
@@ -76,13 +68,13 @@
   const notes = e => {
     const st = stepSec(e), rank = order(e.on), sorted = [...e.on].sort((a, b) => a - b), out = [];
     for (let g = 0; g < e.groups; g++) {
-      const L = loopLen(e, g), rate = e.mode === 'tempo' ? 1 + (g * e.pct) / 100 : 1;
+      const L = loopLen(e, g);
       for (let c = 0; c < 4000; c++) {
         const s0 = loopStart(e, g, c);
         if (s0 * st >= e.d) break;
         sorted.forEach((p, i) => {
           if (p >= L) return;
-          const t = (s0 + p / rate) * st;
+          const t = (s0 + p) * st;
           if (t >= e.d - 1e-6) return;
           if (rank.indexOf(p) < Math.max(1, Math.ceil(fullness(e.unfold, t / e.d) * rank.length))) out.push({ t, g, n: i % e.notes.length, first: i === 0 });
         });
@@ -96,9 +88,8 @@
     const o = [];
     for (let g = 0; g < e.groups; g++) {
       const L = loopLen(e, g);
-      o.push(`Group ${g + 1}: ` + (e.mode === 'length' ? `loop of ${L} quavers` + (L > e.steps ? ` (the pattern, then ${L - e.steps} silent)` : L < e.steps ? ` (stop the pattern after ${L})` : '')
-        : g === 0 ? 'repeat the pattern without changing' : e.mode === 'shift' ? `after every ${e.every} times through, wait ${g} extra quaver${g > 1 ? 's' : ''}`
-        : `play about ${Math.round(g * e.pct * 10) / 10}% faster than group 1`));
+      o.push(`Group ${g + 1}: ` + (e.mode === 'length' ? `loop of ${L} eighth notes` + (L > e.steps ? ` (the pattern, then ${L - e.steps} silent)` : L < e.steps ? ` (stop the pattern after ${L})` : '')
+        : g === 0 ? 'repeat the pattern without changing' : `after ${e.every > 1 ? `every ${e.every} times` : 'each time'} through, wait ${g} extra eighth note${g > 1 ? 's' : ''}`));
     }
     const u = { build: 'Start with one note of the pattern and add the others gradually.', thin: 'Drop notes gradually until one is left.', arch: 'Start with one note, build to the whole pattern, then thin out again.' }[e.unfold];
     if (u) o.push(u);
