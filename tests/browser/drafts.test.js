@@ -39,7 +39,7 @@ test('Pitches: a list for shapes and for stories with choices, and text for the 
 test('Every choice of pitches can be read in full, on a tablet and a phone', async () => {
   for (const width of [1180, 1024, 820, 390]) {
     const q = await app.page({ width });
-    const cut = await q.ask("(()=>{const e=document.querySelector('#h-scale'),c=document.createElement('canvas').getContext('2d'),out=[];for(const k of Object.keys(SHAPES)){if(SHAPES[k].story&&!SHAPES[k].choices)continue;document.querySelector(`[data-shape=${k}]`).click();c.font=getComputedStyle(e).font;for(const o of e.options)if(c.measureText(o.textContent).width>e.clientWidth-44)out.push(o.textContent)}return out})()");
+    const cut = await q.ask("(()=>{const e=document.querySelector('#h-scale'),c=document.createElement('canvas').getContext('2d'),out=[];for(const k of Object.keys(SHAPES)){if(SHAPES[k].story&&!SHAPES[k].choices)continue;document.querySelector(`[data-shape=${k}]`).click();c.font=getComputedStyle(e).font;for(const o of e.options)if(c.measureText(o.textContent).width>e.clientWidth-24-parseFloat(getComputedStyle(e).paddingLeft)*2)out.push(o.textContent)}return out})()");
     assert.deepEqual(cut, [], 'at ' + width); await q.close();
   }
 });
