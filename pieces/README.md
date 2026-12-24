@@ -9,6 +9,16 @@ pieces/my-piece/
   private/   ignored by git: drafts, samples, anything you can't share
 ```
 
-**Rights.** Unless a piece's own folder says otherwise, music and text here belong to their composer and authors, all rights reserved. The repository's MIT licence does not apply to them.
+## Rights
 
-Before committing a poem or a sample, check you have permission to publish it as well as to perform it.
+Music written for this repository is open: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Anyone may copy, perform, record and adapt it if they credit the composer.
+
+That covers the composer's own work only. Poems, samples and anything else by other people keep their own terms, so give each piece a `RIGHTS.md`:
+
+| Item | Author | Terms | Permission to perform | Permission to publish here |
+|---|---|---|---|---|
+| Score | | CC BY 4.0 | yes | yes |
+| Poem: *title* | | | | |
+| Sample: *file* | | | | |
+
+If something can't be published here, keep it in `private/`. Check exports too: a score PDF, timing sheet or backup file contains the full words of any poem line.

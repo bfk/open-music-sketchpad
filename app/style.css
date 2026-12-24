@@ -55,3 +55,7 @@ footer svg{width:28px;height:20px}
 #msg{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:6px;z-index:9;max-width:calc(100vw - 32px);font-size:15px}
 @media(max-width:899px){#side{grid-column:1/-1;width:auto;border-left:0;border-top:2px solid var(--ink);max-height:44vh}body{grid-template:auto minmax(0,1fr) auto auto/minmax(0,1fr)}header,footer{grid-column:1}}
 .steps{grid-template-columns:repeat(8,minmax(0,1fr))}
+.strip{overflow-x:auto;border:1px solid var(--staff);border-radius:6px}#ed{cursor:crosshair}
+.keys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:8px}.keys button{padding:0 2px;border:1px solid var(--staff);font-size:15px;display:grid;place-items:center}.keys [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#labels button{position:relative}#labels button svg{position:absolute;right:4px;bottom:2px;color:var(--mute)}#labels #addlane{color:var(--hot);height:48px}
+#side .tick{display:flex;gap:10px;align-items:center;min-height:44px}.tick input{width:22px;height:22px;accent-color:var(--hot)}
