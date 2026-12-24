@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Open score sketchpad</title>
+<meta name="claude:search" content="A sketchpad for composing semi-graphic, flexible-instrumentation concert music on a timeline. Draw lines, held tones, clouds, boxed note cells, phasing pulse patterns, spoken text, samples and conductor cues across high, middle, low, percussion, keyboard, voice and electronics parts, hear a rough realisation, and export a PDF score or separate parts. White paper with bold coloured section bands. Also: graphic score editor, open score, aleatoric notation, composition timeline.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+
+<header>
+  <h1 id="ttl"></h1>
+  <button id="play">Play</button>
+  <span id="clock"></span>
+  <button class="ic" id="undo" aria-label="Undo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 4 3.500 8.500 8 13M4 8.500h8a4.500 4.500 0 0 1 0 9H9"/></svg></button>
+  <button class="ic" id="redo" aria-label="Redo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 4 4.500 4.500L12 13M16 8.500H8a4.500 4.500 0 0 0 0 9h3"/></svg></button>
+  <button class="ic" id="zout" aria-label="Zoom out"><svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="2"><path d="M4 10h12"/></svg></button>
+  <button class="ic" id="zin" aria-label="Zoom in"><svg viewBox="0 0 20 20" stroke="currentColor" stroke-width="2"><path d="M4 10h12M10 4v12"/></svg></button>
+  <button id="zfit">Fit</button>
+  <button id="piece">Piece</button>
+</header>
+
+<div id="scroll"><div id="inner">
+  <div id="top"><div id="corner"></div><svg id="ruler" class="art" height="62"></svg></div>
+  <div id="mid"><div id="labels"></div><svg id="score" class="art"><g id="art" pointer-events="none"></g><g id="hits"></g><path id="ghost" fill="none" stroke="var(--hot)" stroke-width="3" pointer-events="none"/></svg></div>
+  <div id="head"></div>
+</div></div>
+
+<aside id="side" hidden></aside>
+<footer id="tools" role="toolbar" aria-label="Drawing tools"></footer>
+<div id="msg" role="status" hidden></div>
+
+<script src="glyphs.js"></script>
+<script src="phase.js"></script>
+<script src="app.js"></script>
+</body></html>
