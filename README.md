@@ -10,7 +10,11 @@ There's no build step. Open `app/index.html` in a browser. PDF export loads jsPD
 
 ## Start, save and undo
 
-The first screen drafts a piece for you: choose a shape, length, pitches and fullness, and keep trying others until one is worth arguing with. Or start blank. Inside a piece, any section can generate material for its empty parts. **Try another** replaces only what was generated, never what you drew or changed.
+The first screen drafts a piece for you: choose a shape, length, pitches and fullness, and keep trying others until one is worth arguing with. Or start blank.
+
+**River** is a shape with a story: a splash, whole-tone rivulets, channels that break off with loops of their own, a wide Dorian current moving in parallel, and a lake that ripples and settles. Whole tone and Dorian on the same centre share three pitches, and the channels narrow to those while the mode changes.
+
+Inside a piece, any section can generate material for its empty parts. **Try another** replaces only what was generated, never what you drew or changed.
 
 Pieces save as you work, in the browser. **Piece → Save to a file** makes a copy you can move or commit, and **Open a saved file** on the first screen brings it back. You can also save named versions of a piece and go back to them.
 
