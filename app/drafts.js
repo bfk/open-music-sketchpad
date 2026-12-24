@@ -61,7 +61,7 @@ const SHAPES = {
 };
 const randomInt = n => Math.floor(Math.random() * n);
 /* What the stories in stories.js are written with. S is the draft while this is in use. */
-const storyKit = (D, h, T, root) => {
+const storyKit = (D, h, T, root, choice) => {
   const R = Math.random,
     rnd = (a, b) => a + R() * (b - a),
     full = 0.5 + h.den,
@@ -205,6 +205,7 @@ const storyKit = (D, h, T, root) => {
     full,
     free,
     root,
+    choice,
     uid,
     P: kind('pitch'),
     pe: kind('perc')[0],
@@ -275,7 +276,7 @@ const makeDraft = h => {
   if (st.story) {
     if (!h.title) D.title = st.n;
     withPiece(D, () => {
-      st.make(storyKit(D, h, T, root));
+      st.make(storyKit(D, h, T, root, st.choices?.[h.choice[h.shape] || 0]));
       for (const e of D.ev) if (e.type !== 'cue' && reachesSectionEnd(e)) e.go = true;
     });
     return D;
