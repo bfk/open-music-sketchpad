@@ -79,3 +79,5 @@ footer svg{width:28px;height:20px}
 @media(max-width:860px){#home{grid-template-columns:minmax(0,1fr)}.lib{border-left:0;border-top:2px solid var(--ink);padding-inline:clamp(16px,3vw,40px)}.four{grid-template-columns:repeat(2,minmax(0,1fr))}.shapes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.bar p{flex-basis:100%}.bar button{flex:1}}
 #home .rows [data-repo]{border-color:transparent;padding-left:0}.lib #h-shelf h3{margin-top:26px!important}
+#side .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:6px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:500}#side a:not(.btn){color:inherit}#side summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:500}#side p b{color:var(--ink)}
+.acts .go:hover,#home .go:hover,#play:hover,footer button[aria-pressed=true]:hover,[aria-pressed=true]:hover{filter:brightness(.88)}.acts .go:hover{background:var(--ink)}#home .go:hover,#play:hover{background:var(--hot)}#side [aria-pressed=true]:hover,#home [aria-pressed=true]:hover,footer [aria-pressed=true]:hover{background:var(--ink)}

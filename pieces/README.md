@@ -9,8 +9,6 @@ pieces/my-piece/
   private/   ignored by git: drafts, samples, anything you can't share
 ```
 
-The app lists every piece from `index.json`, which `node tools/pieces.js` builds. Don't edit it by hand.
-
 ## Rights
 
 Music written for this repository is open: [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). Anyone may copy, perform, record and adapt it if they credit the composer.

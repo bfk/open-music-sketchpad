@@ -24,4 +24,4 @@ The app reads one format only, with no code for old ones. A breaking change is o
 3. runs `node tools/pieces.js`, then the tests
 4. opens every converted piece in the app and compares its exported score with the one before
 
-The tests fail while any piece in the repo is still in the old format. Pieces that exist only in someone's browser aren't converted, so commit anything you want to keep before the change is merged.
+The tests fail while any piece in the repo is still in the old format. Pieces that exist only in someone's browser aren't converted, so save anything you want to keep to the repo before the change is merged.

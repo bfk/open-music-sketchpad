@@ -6,7 +6,7 @@ This project isn't affiliated with CoMA.
 
 ## Run it
 
-There's no build step. Open `app/index.html` in a browser, or serve the folder (`python3 -m http.server`) to see the pieces in the repo too. PDF export loads jsPDF from a CDN, so it needs a connection.
+There's no build step. Open `app/index.html` in a browser, or serve the folder (`python3 -m http.server`) to see the pieces in the repo too. 
 
 ## Start, save and undo
 
@@ -54,12 +54,14 @@ Staff notation has limits: no key signatures, no grace notes, one voice per staf
 
 Pieces live beside the app that reads them. The start screen lists everything in `pieces/` and `examples/`, and opening one makes your own copy to work on. A web address ending in `#name` opens that piece directly.
 
-To add or update a piece:
+To save a piece, use **Piece → Save to the repo**. There are two ways:
 
-1. In the app, **Piece → Save to a file**.
-2. Put it at `pieces/<name>/input/<name>.json`.
-3. Run `node tools/pieces.js`, which tidies it and rebuilds the list.
-4. Open a pull request. The tests check that it opens in the current app.
+- **Copy and open GitHub** copies the piece and opens the right file on GitHub. Paste, then commit. Nothing to set up.
+- **Save to repo** commits to `main` in one tap. It needs a GitHub fine-grained token, limited to this repo, with Contents: read and write and nothing else. The token stays in that browser, where any page on the same `github.io` address could read it, so keep it narrow and short-lived.
+
+If someone else has saved a newer version, the one-tap save stops and asks. A saved piece can take a minute or so to appear on the web page.
+
+`node tools/pieces.js` checks and tidies pieces edited by hand.
 
 Files hold one event per line, so a pull request shows what changed in the music. See [FORMAT.md](FORMAT.md) for the format, and how to change it.
 
@@ -70,8 +72,8 @@ index.html    forwards to the app, for GitHub Pages
 app/          the sketchpad. No build step
 pieces/       real pieces, one folder each, with input/ and output/
 examples/     a made-up piece, laid out the same way
-tools/        pieces.js tidies pieces and rebuilds the list
-tests/        phasing, notation, transposition, and every piece in the repo
+tools/        pieces.js checks and tidies pieces
+tests/        phasing, notation, transposition, saving, and every piece in the repo
 references/   links to scores worth studying
 ```
 
@@ -79,4 +81,4 @@ To run the tests: `node --test tests/*.js`
 
 ## Licence
 
-The code and `examples/` are [MIT](LICENSE). Music in `pieces/` is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) unless its folder says otherwise. Poems and samples may have their own terms: see [pieces/README.md](pieces/README.md). Clef, accidental and rest outlines come from Noto Music, under the [SIL Open Font License](licenses/noto-music-OFL.txt).
+The code and `examples/` are [MIT](LICENSE). Music in `pieces/` is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) unless its folder says otherwise. Poems and samples may have their own terms: see [pieces/README.md](pieces/README.md). Clef, accidental and rest outlines come from Noto Music, under the [SIL Open Font License](licenses/noto-music-OFL.txt). PDF export uses [jsPDF](https://github.com/parallax/jsPDF), under the [MIT licence](licenses/jspdf-MIT.txt).
