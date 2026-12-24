@@ -19,20 +19,6 @@ const buildHome = () => {
   $('h-title').value = draftOptions.title;
   $('h-min').value = draftOptions.min;
   $('h-den').value = draftOptions.den;
-  $('h-scale').innerHTML = [
-    ['any', 'Surprise me'],
-    ['dorian', 'Dorian'],
-    ['aeolian', 'Aeolian (minor)'],
-    ['mixolydian', 'Mixolydian'],
-    ['lydian', 'Lydian'],
-    ['pentatonic', 'Pentatonic'],
-    ['in', 'In scale (Japanese)'],
-    ['whole', 'Whole tone'],
-    ['octatonic', 'Octatonic'],
-    ['chromatic', 'Chromatic'],
-  ]
-    .map(q => `<option value="${q[0]}" ${q[0] === draftOptions.scale ? 'selected' : ''}>${q[1]}</option>`)
-    .join('');
   $('h-root').innerHTML = [['any', 'Any'], ...PITCH_NAMES.map((n, i) => [i, n])]
     .map(
       q => `<option value="${q[0]}" ${String(q[0]) === String(draftOptions.root) ? 'selected' : ''}>${q[1]}</option>`,
@@ -70,7 +56,8 @@ const buildHome = () => {
     newDraft();
   };
   $('h-scale').onchange = e => {
-    draftOptions.scale = e.target.value;
+    if (SHAPES[draftOptions.shape].choices) draftOptions.choice[draftOptions.shape] = +e.target.value;
+    else draftOptions.scale = e.target.value;
     newDraft();
   };
   $('h-root').onchange = e => {

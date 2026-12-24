@@ -1,5 +1,27 @@
 /* The first screen, and opening pieces. */
-const draftOptions = { title: '', min: 10, shape: 'river', scale: 'any', root: 'any', den: 0.5, parts: defaultParts() };
+const SCALE_NAMES = {
+  any: 'Surprise me',
+  dorian: 'Dorian',
+  aeolian: 'Aeolian (minor)',
+  mixolydian: 'Mixolydian',
+  lydian: 'Lydian',
+  pentatonic: 'Pentatonic',
+  in: 'In scale (Japanese)',
+  whole: 'Whole tone',
+  octatonic: 'Octatonic',
+  chromatic: 'Chromatic',
+};
+/* scale is for the shapes. choice holds which pitches were picked for each story. */
+const draftOptions = {
+  title: '',
+  min: 10,
+  shape: 'river',
+  choice: {},
+  scale: 'any',
+  root: 'any',
+  den: 0.5,
+  parts: defaultParts(),
+};
 let currentDraft = null;
 const drawPreview = () => {
   const v = $('h-pre');
@@ -25,14 +47,26 @@ const drawPreview = () => {
             `${piece.sections.length} sections, ${piece.ev.filter(e => e.type !== 'cue').length} ideas, ${totalLabel()}`,
         );
 };
+/* Shapes offer scales. Some stories offer a few choices, and the rest have pitches of their own. */
+const showPitchChoices = () => {
+  const { story, choices, fields, about } = SHAPES[draftOptions.shape],
+    picked = draftOptions.choice[draftOptions.shape] || 0,
+    list = choices ? choices.map((q, i) => [i, q.n]) : Object.entries(SCALE_NAMES),
+    on = choices ? picked : draftOptions.scale,
+    fixed = story && !choices;
+  $('h-scale').hidden = fixed;
+  $('h-fixed').hidden = !fixed;
+  $('h-fixed').textContent = fixed ? fields + '. Set by the story.' : '';
+  if ($('h-scale').dataset.shape !== draftOptions.shape) {
+    $('h-scale').dataset.shape = draftOptions.shape;
+    $('h-scale').innerHTML = list.map(([v, n]) => `<option value="${v}">${n}</option>`).join('');
+    $('h-scale').value = on;
+  }
+  $('h-about').textContent = [about, choices?.[picked].about].filter(Boolean).join(' ');
+  $('h-about').hidden = !$('h-about').textContent;
+};
 const newDraft = () => {
-  const fx = SHAPES[draftOptions.shape].fields;
-  /* A story brings its own pitches, so there's nothing to choose */
-  $('h-scale').hidden = !!fx;
-  $('h-fixed').hidden = !fx;
-  $('h-fixed').textContent = fx ? fx + '. Set by the story.' : '';
-  $('h-about').textContent = SHAPES[draftOptions.shape].about || '';
-  $('h-about').hidden = !SHAPES[draftOptions.shape].about;
+  showPitchChoices();
   $('h-title').placeholder = SHAPES[draftOptions.shape].story ? SHAPES[draftOptions.shape].n : 'Untitled';
   for (let i = 0; i < 8; i++) {
     currentDraft = makeDraft(draftOptions);

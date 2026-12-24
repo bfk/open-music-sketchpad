@@ -33,7 +33,7 @@ Open music sketchpad is for sketching music that mixes drawing with ordinary not
 
 To start with nothing on the page, choose **Blank**.
 
-The stories choose their own pitches, so you can only set their centre. For the shapes you can also choose the scale. Every story has an idea behind it, explained under the buttons when you pick it. They leave the voice part empty, and the electronics are only names for sounds you'd need to find.
+Under **Pitches**, a shape lets you choose any scale. River and Murmuration offer a short list: one mode throughout, or one shift to a second mode that shares some notes with the first. The other stories have pitches of their own. You can set the **Centre** for all of them. Every story has an idea behind it, explained under the buttons when you pick it. They leave the voice part empty, and the electronics are only names for sounds you'd need to find.
 
 ## Finding your way around
 

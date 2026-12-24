@@ -1,16 +1,54 @@
 /* Drafts with a story. Each has a reason for its order, and make() turns that into music with the kit from app.js (storyKit).
-   They're different every time, but the argument stays the same. Electronics are placeholders for sounds to find; the voice is left for a poet. */
+   They're different every time, but the argument stays the same.
+   A story can offer a few choices of pitches: one mode throughout, or one shift between two modes that share some notes. The shared notes are heard alone in between.
+   Electronics are placeholders for sounds to find; the voice is left for a poet. */
 const Stories = (() => {
   const all = {};
 
   all.river = {
     n: 'River',
     p: 'A splash, rivulets, channels breaking off, one wide current, then a lake',
-    fields: 'Whole tone, then Dorian',
-    about:
-      'Whole tone and Dorian on the same centre share three pitches. The channels narrow to those three, so the mode can change underneath them.',
+    choices: [
+      {
+        n: 'Whole tone, then Dorian',
+        about:
+          'Whole tone and Dorian on the same centre share three pitches. The channels narrow to those three, so the mode can change underneath them.',
+        first: [0, 2, 4, 6, 8, 10],
+        shared: [0, 2, 10],
+        then: [0, 2, 3, 5, 7, 9, 10],
+        rest: [0, 2, 7, 9],
+      },
+      {
+        n: 'Whole tone, then Lydian',
+        about:
+          'Whole tone and Lydian on the same centre share their first four pitches. The channels narrow to those four, and the wide river opens out brighter.',
+        first: [0, 2, 4, 6, 8, 10],
+        shared: [0, 2, 4, 6],
+        then: [0, 2, 4, 6, 7, 9, 11],
+        rest: [0, 2, 7, 9],
+      },
+      {
+        n: 'Whole tone, then Aeolian',
+        about:
+          'Whole tone and Aeolian on the same centre share four pitches. The channels narrow to those four, and the wide river comes out darker.',
+        first: [0, 2, 4, 6, 8, 10],
+        shared: [0, 2, 8, 10],
+        then: [0, 2, 3, 5, 7, 8, 10],
+        rest: [0, 2, 7, 10],
+      },
+      {
+        n: 'Dorian throughout',
+        about:
+          'No change of mode. The channels narrow to three pitches of the Dorian scale, and the wide river gives the other four back.',
+        first: [0, 2, 3, 5, 7, 9, 10],
+        shared: [0, 2, 10],
+        then: [0, 2, 3, 5, 7, 9, 10],
+        rest: [0, 2, 7, 9],
+      },
+    ],
     make(k) {
       const {
+        choice,
         D,
         R,
         rnd,
@@ -43,18 +81,18 @@ const Stories = (() => {
         return k.curve(a);
       };
       const [sp, rv, ch, wd, lk] = plan([
-        ['Splash', 0.03, [0, 2, 4, 6, 8, 10], 2, 'Everyone at once, loud, then let it scatter.'],
+        ['Splash', 0.03, choice.first, 2, 'Everyone at once, loud, then let it scatter.'],
         [
           'Rivulets',
           0.22,
-          [0, 2, 4, 6, 8, 10],
+          choice.first,
           6,
           'Organised chaos. Chase the falling line, then find your own way down.',
           104,
         ],
-        ['Channels', 0.225, [0, 2, 10], 3, 'Break off one at a time. Keep your own loop, calmer than before.', 72],
-        ['Wide river', 0.275, [0, 2, 3, 5, 7, 9, 10], 7, 'Slow, broad, side by side. Move as one current.', 54],
-        ['Lake', 0.25, [0, 2, 7, 9], 4, 'One still surface. Small disturbances pass and it closes over them.', 54],
+        ['Channels', 0.225, choice.shared, 3, 'Break off one at a time. Keep your own loop, calmer than before.', 72],
+        ['Wide river', 0.275, choice.then, 7, 'Slow, broad, side by side. Move as one current.', 54],
+        ['Lake', 0.25, choice.rest, 4, 'One still surface. Small disturbances pass and it closes over them.', 54],
       ]);
       for (const [o, text] of [
         [sp, 'Splash'],
@@ -1156,11 +1194,48 @@ const Stories = (() => {
   all.murmuration = {
     n: 'Murmuration',
     p: 'Starlings at dusk. No pulse anywhere: follow your neighbour, not the conductor',
-    fields: 'One six-note scale',
     about:
       'No starling leads. Each part draws the same curve as its neighbour, a moment later, so the shape belongs to everyone and to nobody. There is no pulse from beginning to end. The hawk breaks it once, and at the roost every part settles and the conductor lets them go quiet.',
+    /* Dorian and major, both without their fourth, so they share all but two of their six pitches */
+    choices: [
+      {
+        n: 'Dorian throughout',
+        about: 'One scale from dusk to dark: Dorian without its fourth.',
+        first: [0, 2, 3, 7, 9, 10],
+        shared: [0, 2, 3, 7, 9, 10],
+        then: [0, 2, 3, 7, 9, 10],
+        rest: [0, 3, 7, 10],
+      },
+      {
+        n: 'Dorian, then major',
+        about:
+          'The hawk scatters the flock onto the four pitches that Dorian and major share. When it closes up again, the light has changed.',
+        first: [0, 2, 3, 7, 9, 10],
+        shared: [0, 2, 7, 9],
+        then: [0, 2, 4, 7, 9, 11],
+        rest: [0, 4, 7, 11],
+      },
+      {
+        n: 'Major, then Dorian',
+        about:
+          'The hawk scatters the flock onto the four pitches that major and Dorian share. When it closes up again, it is darker.',
+        first: [0, 2, 4, 7, 9, 11],
+        shared: [0, 2, 7, 9],
+        then: [0, 2, 3, 7, 9, 10],
+        rest: [0, 3, 7, 10],
+      },
+      {
+        n: 'Major throughout',
+        about: 'One scale from dusk to dark: major without its fourth.',
+        first: [0, 2, 4, 7, 9, 11],
+        shared: [0, 2, 4, 7, 9, 11],
+        then: [0, 2, 4, 7, 9, 11],
+        rest: [0, 4, 7, 11],
+      },
+    ],
     make(k) {
       const {
+        choice,
         R,
         rnd,
         ri,
@@ -1185,23 +1260,22 @@ const Stories = (() => {
         late,
         shuffle,
       } = k;
-      const scale = [0, 2, 3, 7, 9, 10],
-        [first, flock, turns, hawk, again, roost] = plan([
-          ['Gathering', 0.18, scale, 5, 'A few at first. Join when you hear somebody near you.'],
-          ['Flock', 0.26, scale, 4, 'Follow your neighbour, a moment behind. Never catch up.'],
-          ['Turns', 0.18, scale, 6, 'All together on the cue, as if you had always known.'],
-          ['Hawk', 0.06, scale, 0, 'Scatter. Then silence.'],
-          ['Closing up', 0.14, scale, 4, 'Find someone. Then find the rest.'],
-          [
-            'Roost',
-            0.18,
-            [0, 3, 7, 10],
-            2,
-            'Come down. Settle on a note you can already hear. The conductor lets the light go.',
-            null,
-            { open: true },
-          ],
-        ]);
+      const [first, flock, turns, hawk, again, roost] = plan([
+        ['Gathering', 0.18, choice.first, 5, 'A few at first. Join when you hear somebody near you.'],
+        ['Flock', 0.26, choice.first, 4, 'Follow your neighbour, a moment behind. Never catch up.'],
+        ['Turns', 0.18, choice.first, 6, 'All together on the cue, as if you had always known.'],
+        ['Hawk', 0.06, choice.shared, 0, 'Scatter. Then silence.'],
+        ['Closing up', 0.14, choice.then, 4, 'Find someone. Then find the rest.'],
+        [
+          'Roost',
+          0.18,
+          choice.rest,
+          2,
+          'Come down. Settle on a note you can already hear. The conductor lets the light go.',
+          null,
+          { open: true },
+        ],
+      ]);
       const L = o => o.s.d,
         shape = (n, lo = 0.12, hi = 0.88) => {
           let y = rnd(0.35, 0.65);
@@ -1340,9 +1414,9 @@ const Stories = (() => {
               [1, 0.7],
             ]),
           );
-          const z = (free[l.id] || a) + 0.5;
+          const z = Math.max(a, free[l.id] || 0) + 0.5;
           put('chord', l, roost, z, roost.e - z, {
-            notes: [...new Set([near(l, root, 0.3), near(l, root + 7, 0.3), near(l, root + 3, 0.3)])].sort(
+            notes: [...new Set([near(l, root, 0.3), near(l, root + 7, 0.3), near(l, root + choice.rest[1], 0.3)])].sort(
               (x, y) => x - y,
             ),
             text: 'Pick one you can hear',
