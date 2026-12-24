@@ -8,6 +8,7 @@
   /* A list of notes in turn. Each is a pitch, or a list of pitches to play together. */
   const turn = x => list(x, n => midi(n) || list(n, midi));
   const bpm = x => x === null || (num(x) && x >= 20 && x <= 240);
+  const maybe = f => x => x === undefined || f(x), LINES = x => [1, 2, 3, 5].includes(x);
   const KINDS = ['pitch', 'keys', 'perc', 'voice', 'tape'], CLEFS = ['treble', 'alto', 'bass', ''], SHAPES = ['swell', 'cresc', 'dim', 'flat'];
 
   /* What each kind of event must carry, besides id, type, lane, t and d */
@@ -21,7 +22,7 @@
       steps: x => Number.isInteger(x) && x > 1, on: x => list(x, Number.isInteger), notes: turn,
       groups: x => [1, 2, 3, 4].includes(x), mode: x => ['shift', 'length'].includes(x), every: x => num(x) && x > 0,
       lens: x => list(x, n => n > 0), unfold: x => ['none', 'build', 'thin', 'arch'].includes(x) },
-    staff: { abc: str, meter: x => /^\d+\/(2|4|8|16)$/.test(x), bars: x => Number.isInteger(x) && x > 0 },
+    staff: { abc: str, meter: x => /^\d+\/(2|4|8|16)$/.test(x), bars: x => Number.isInteger(x) && x > 0, lines: maybe(LINES), heads: maybe(x => x === 'x') },
     poem: { text: str }, sample: { text: str, gain: unit }, cue: { text: str }, note: { text: str }
   };
 
@@ -41,12 +42,15 @@
       if (!str(l.name)) o.push(`Part ${l.id} has no name.`);
       if (!KINDS.includes(l.kind)) o.push(`Part ${l.name}: kind ${l.kind}.`);
       if (!CLEFS.includes(l.clef)) o.push(`Part ${l.name}: clef ${l.clef}.`);
+      if (!maybe(LINES)(l.lines)) o.push(`Part ${l.name}: lines.`);
       if (!midi(l.lo) || !midi(l.hi) || l.lo >= l.hi) o.push(`Part ${l.name}: range.`);
     }
     for (const s of p.sections) {
       once(s.id, `Section ${s.name}`);
       if (!num(s.d) || s.d <= 0) o.push(`Section ${s.name}: length.`);
       if (!list(s.pulse, q => num(q?.at) && bpm(q.bpm)) || s.pulse[0].at !== 0 || s.pulse.some((q, i) => q.at >= s.d || (i && q.at <= s.pulse[i - 1].at))) o.push(`Section ${s.name}: pulse.`);
+      if (!maybe(x => typeof x === 'boolean')(s.open)) o.push(`Section ${s.name}: open.`);
+      if (!maybe(x => x && typeof x === 'object' && Object.values(x).every(num))(s.starts)) o.push(`Section ${s.name}: starts.`);
       if (!Array.isArray(s.pcs) || !s.pcs.every(x => Number.isInteger(x) && x >= 0 && x < 12)) o.push(`Section ${s.name}: pitches.`);
       if (!Number.isInteger(s.col) || s.col < 0 || s.col > 7) o.push(`Section ${s.name}: colour.`);
     }

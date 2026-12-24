@@ -1,5 +1,5 @@
 const test = require('node:test'), assert = require('node:assert');
-const T = require('../app/tempo.js'), U = require('../app/upgrade.js');
+const F = require('../app/format.js'), T = require('../app/tempo.js'), U = require('../app/upgrade.js');
 const near = (a, b, e = 1e-6) => assert.ok(Math.abs(a - b) < e, `${a} is not ${b}`);
 const S = (...a) => a.map(([d, ...p], i) => ({ id: 's' + i, d, pulse: p.map(([at, bpm]) => ({ at, bpm })) }));
 const sp = T.spans(S([10, [0, null]], [20, [0, 60], [12, 120]], [10, [0, 120]]));
@@ -17,4 +17,10 @@ test('format 1 speeds become one shared pulse', () => {
   assert.deepEqual(p.sections.map(s => s.pulse), [[{ at: 0, bpm: null }], [{ at: 0, bpm: 88 }, { at: 70, bpm: 72 }]]);
   assert.ok(p.ev.every(e => !('bpm' in e) && e.type !== 'pulse' && e.mode !== 'tempo'));
   assert.equal(p.v, 2); assert.equal(U.run(p), p);
+});
+
+test('open sections, staggered starts and line counts are checked', () => {
+  const p = () => ({ v: F.VERSION, title: 'x', lanes: [{ id: 'l', name: 'L', kind: 'perc', clef: '', lo: 1, hi: 9, lines: 2 }], sections: [{ id: 's', name: 'S', d: 9, pulse: [{ at: 0, bpm: null }], pcs: [], col: 0, open: true, starts: { l: -3 } }], ev: [] });
+  assert.deepEqual(F.problems(p()), []);
+  const q = p(); q.lanes[0].lines = 4; q.sections[0].open = 'yes'; q.sections[0].starts = { l: 'soon' }; assert.equal(F.problems(q).length, 3);
 });

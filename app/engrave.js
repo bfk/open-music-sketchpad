@@ -37,20 +37,22 @@ const Engrave = (() => {
 
   const DUR = { 96: 'w', 72: 'h', 48: 'h', 36: 'q', 24: 'q', 18: '8', 12: '8', 9: '16', 6: '16', 3: '32' }, DOT = [72, 36, 18, 9], ACC = { 1: '#', '-1': 'b', 0: 'n', 2: '##', '-2': 'bb' };
   const keyOf = q => 'cdefgab'[((q.st % 7) + 7) % 7] + '/' + Math.floor(q.st / 7);
-  /* One bar of one staff as VexFlow notes. items come from Notation.layout, already in the key being read. */
+  /* One bar of one staff as VexFlow notes. items come from Notation.layout, already in the key being read.
+     one is 0 for an ordinary staff, or the number of lines on a rough one. */
   const build = (items, clef, one, marked, hot) => {
     const beams = [], tuplets = [];
     const notes = items.map(n => {
       const rest = !n.p.length, dot = DOT.includes(n.nom), type = DUR[n.nom] || 'q';
-      const v = new VF.StaveNote({ keys: rest ? [clef === 'bass' ? 'd/3' : clef === 'alto' ? 'c/4' : 'b/4'] : one ? ['b/4'] : n.p.map(keyOf), duration: type + (rest ? 'r' : ''), dots: dot ? 1 : 0, clef: one ? 'treble' : clef, ...(one ? { stemDirection: 1 } : { autoStem: true }) });
+      const v = new VF.StaveNote({ keys: rest ? [clef === 'bass' ? 'd/3' : clef === 'alto' ? 'c/4' : 'b/4'] : n.p.map(q => keyOf(q) + (n.x ? '/' + (n.nom >= 96 ? 'x0' : n.nom >= 48 ? 'x1' : 'x2') : '')), duration: type + (rest ? 'r' : ''), dots: dot ? 1 : 0, clef: one ? 'treble' : clef, ...(one === 1 || one === 2 ? { stemDirection: 1 } : { autoStem: true }) });
       if (dot) VF.Dot.buildAndAttach([v], { all: true });
       if (!rest && !one) n.p.forEach((q, i) => { if (n.show[i]) v.addModifier(new VF.Accidental(ACC[q.ac] || 'n'), i); });
-      if (n.stac && !rest) v.addModifier(new VF.Articulation('a.').setPosition(v.getStemDirection() > 0 ? 4 : 3), 0);
+      if (!rest) for (const [k, a] of [['stac', 'a.'], ['ten', 'a-'], ['acc', 'a>']]) if (n[k]) v.addModifier(new VF.Articulation(a).setPosition(v.getStemDirection() > 0 ? 4 : 3), 0);
+      if (n.fer) v.addModifier(new VF.Articulation('a@a').setPosition(3), 0);
       if (n.i === marked && !n.auto) v.setStyle({ fillStyle: hot, strokeStyle: hot });
       return v;
     });
     const seen = new Set();
-    items.forEach((n, i) => { if (n.beam && !seen.has(n.beam)) { seen.add(n.beam); const g = n.beam.map(q => items.indexOf(q)).filter(q => q >= 0); if (g.length > 1) beams.push(new VF.Beam(g.map(q => notes[q]), !one)); } });
+    items.forEach((n, i) => { if (n.beam && !seen.has(n.beam)) { seen.add(n.beam); const g = n.beam.map(q => items.indexOf(q)).filter(q => q >= 0); if (g.length > 1) beams.push(new VF.Beam(g.map(q => notes[q]), !one || one === 3)); } });
     for (let i = 0; i < items.length; i++) if (items[i].trip === 1) { let j = i + 1; while (items[j]?.trip === 2) j++; if (j - i > 1) tuplets.push(new VF.Tuplet(notes.slice(i, j), { numNotes: 3, notesOccupied: 2 })); i = j - 1; }
     const voice = new VF.Voice({ numBeats: 4, beatValue: 4 }).setMode(VF.Voice.Mode?.SOFT ?? 2); voice.addTickables(notes);
     return { notes, beams, tuplets, voice };
@@ -59,11 +61,11 @@ const Engrave = (() => {
   const centre = v => (v.getNoteHeadBeginX() + v.getNoteHeadEndX()) / 2;
 
   const kept = new Map, keep = (k, f) => { if (!kept.has(k)) { if (kept.size > 4000) kept.clear(); kept.set(k, f()); } return kept.get(k); };
-  const sig = items => items.map(n => [n.p.map(q => q.st + '.' + q.ac).join('+'), n.show?.map(Number).join(''), n.nom, n.t, n.trip || 0, n.stac ? 1 : 0, n.dyn || '', n.beam ? n.beam[0].t : ''].join(':')).join(' ');
+  const sig = items => items.map(n => [n.p.map(q => q.st + '.' + q.ac).join('+'), n.show?.map(Number).join(''), n.nom, n.t, n.trip || 0, (n.stac ? 1 : 0) + (n.acc ? 2 : 0) + (n.ten ? 4 : 0) + (n.fer ? 8 : 0) + (n.x ? 16 : 0), n.dyn || '', n.beam ? n.beam[0].t : ''].join(':')).join(' ');
 
   /* How much room a bar needs, across all its staves together. staves: [{items, clef, one}].
      Gives, in staff spaces: at, the ticks where notes start; gap, the room from each to the next; before and after. */
-  const room = staves => keep('room|' + staves.map(s => s.clef + (s.one ? 1 : 0) + sig(s.items)).join('|'), () => {
+  const room = staves => keep('room|' + staves.map(s => s.clef + (s.one || 0) + sig(s.items)).join('|'), () => {
     const live = staves.filter(s => s.items.length).map(s => ({ ...s, b: build(s.items, s.clef, s.one) }));
     if (!live.length) return { at: [0], gap: [], before: 2, after: 5 };
     const f = new VF.Formatter(), st = stave(); for (const s of live) f.joinVoices([s.b.voice]);
@@ -76,13 +78,13 @@ const Engrave = (() => {
 
   /* One bar of one staff, with each note centred on xs (staff spaces from any origin). y runs down from the bottom line.
      Gives the drawing, and for each note its stem direction and extent, for ties, slurs and dynamics. */
-  const bar = (items, xs, clef, one, marked = -1, hot = '') => keep('bar|' + clef + (one ? 1 : 0) + '|' + marked + hot + '|' + xs.map(x => x.toFixed(1)).join(',') + '|' + sig(items), () => {
+  const bar = (items, xs, clef, one, marked = -1, hot = '') => keep('bar|' + clef + (one || 0) + '|' + marked + hot + '|' + xs.map(x => x.toFixed(1)).join(',') + '|' + sig(items), () => {
     const { notes, beams, tuplets, voice } = build(items, clef, one, marked, hot), c = surface(), st = stave(), f = new VF.Formatter();
     f.joinVoices([voice]); f.format([voice], 500); st.setContext(c);
     const y0 = st.getYForLine(4), done = new Set;
     notes.forEach((v, i) => { v.setStave(st); v.setContext(c); const tc = v.getTickContext(); if (!done.has(tc)) { done.add(tc); tc.setX(tc.getX() + xs[i] * SPACE - centre(v)); } });
     beams.forEach(b => b.postFormat()); notes.forEach(v => v.draw()); beams.forEach(b => b.setContext(c).draw()); tuplets.forEach(t => t.setContext(c).draw());
-    const info = notes.map((v, i) => { const rest = !items[i].p.length, ys = v.getYs(), up = !rest && v.getStemDirection() > 0; let top = Math.min(...ys) - 5, low = Math.max(...ys) + 5; if (!rest && items[i].nom < 96) try { const e = v.getStemExtents(); top = Math.min(top, e.topY, e.baseY); low = Math.max(low, e.topY, e.baseY); } catch { } return { up, top: (top - y0) / SPACE, low: (low - y0) / SPACE, ys: ys.map(y => (y - y0) / SPACE) }; });
+    const info = notes.map((v, i) => { const rest = !items[i].p.length, ys = v.getYs(), up = !rest && v.getStemDirection() > 0; let top = Math.min(...ys) - 5, low = Math.max(...ys) + 5; if (!rest && items[i].nom < 96) try { const e = v.getStemExtents(); top = Math.min(top, e.topY, e.baseY); low = Math.max(low, e.topY, e.baseY); } catch { } top = (top - y0) / SPACE; low = (low - y0) / SPACE; const m = items[i], n = (m.acc ? 1.5 : 0) + (m.ten ? 1 : 0) + (m.stac ? 0.8 : 0); if (n && !rest) { if (up) low = Math.max(low, 0) + n; else top = Math.min(top, -4) - n; } if (m.fer) top = Math.min(top, -4) - 2.5; return { up, top, low, ys: ys.map(y => (y - y0) / SPACE) }; });
     return { svg: `<g transform="translate(0 ${n1(-y0)})">${c.text()}</g>`, info };
   });
   return { load, room, bar, SPACE, get on() { return !!VF; }, missing };
