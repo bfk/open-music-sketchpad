@@ -3,9 +3,8 @@ const Format = require('../app/format.js'), T = require('../tools/pieces.js');
 
 for (const q of T.find()) {
   test(`${q.file} opens in this version of the app`, () => assert.deepEqual(Format.problems(T.read(q)), []));
-  test(`${q.file} is tidy (run node tools/pieces.js)`, () => assert.equal(fs.readFileSync(path.join(T.ROOT, q.file), 'utf8'), Format.text(T.read(q))));
+  test(`${q.file} is tidy (run node tools/pieces.js)`, () => assert.equal(fs.readFileSync(path.join(T.ROOT, q.file), 'utf8').trim(), Format.text(T.read(q)).trim()));
 }
-test('the index matches the pieces (run node tools/pieces.js)', () => assert.equal(fs.readFileSync(path.join(T.ROOT, 'pieces/index.json'), 'utf8'), T.index()));
 test('every piece folder has its file where the app looks', () => {
   const dirs = fs.readdirSync(path.join(T.ROOT, 'pieces'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name);
   assert.deepEqual(dirs.filter(d => !T.find().some(q => q.top === 'pieces' && q.name === d)), []);

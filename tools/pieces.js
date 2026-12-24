@@ -1,5 +1,6 @@
-/* Tidies every piece in the repo and rebuilds pieces/index.json, which the app reads to list them.
-   Run it after adding or changing a piece: node tools/pieces.js */
+/* Checks and tidies every piece in the repo: node tools/pieces.js
+   Pieces saved from the app are tidy already. With --index it also writes pieces/index.json, a list for
+   copies of the page that can't ask GitHub. Git ignores that file. */
 const fs = require('fs'), path = require('path');
 const Format = require('../app/format.js');
 const ROOT = path.join(__dirname, '..');
@@ -21,6 +22,6 @@ if (require.main === module) {
     fs.writeFileSync(path.join(ROOT, q.file), Format.text(p));
   }
   if (bad) process.exit(1);
-  fs.writeFileSync(path.join(ROOT, 'pieces/index.json'), index());
-  console.log(`${find().length} tidy, index rebuilt`);
+  if (process.argv.includes('--index')) fs.writeFileSync(path.join(ROOT, 'pieces/index.json'), index());
+  console.log(`${find().length} tidy`);
 }
