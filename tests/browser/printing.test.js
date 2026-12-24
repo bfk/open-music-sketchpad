@@ -1,14 +1,14 @@
 const { test, before, after } = require('node:test'), assert = require('node:assert'), T = require('../../tools/pieces.js');
 const { open, text } = require('./app.js');
 let app; before(async () => { app = await open(); }); after(() => app.close());
-const show = (p, f) => p.ask(`openPiece(readPiece(${JSON.stringify(text(f))}))`);
+const show = (p, f) => p.ask('openPiece(readPiece(args[0]))', text(f));
 
 for (const q of T.find()) test(`${q.name} draws and prints, with no missing symbols`, async () => {
   const p = await app.page(); await show(p, q.file); for (const v of ['whole', 'section', 'notes']) await p.ask(`setLevel('${v}',${v === 'notes' ? 300 : 0},60)`);
-  const f = await p.ask(`(()=>{const r=repoFiles(${text(q.file)});return{sheet:r.sheet.length,files:r.files.map(f=>[f.file,f.pages.length])}})()`); assert.equal(f.files[0][0], 'score'); assert.ok(f.files.length > 1 && f.files.every(x => x[1] > 0)); assert.equal(new Set(f.files.map(x => x[0])).size, f.files.length); assert.ok(f.sheet > 500); await p.fine(); await p.close();
+  const f = await p.ask('(()=>{const r=repoFiles(JSON.parse(args[0]));return{sheet:r.sheet.length,files:r.files.map(f=>[f.file,f.pages.length])}})()', text(q.file)); assert.equal(f.files[0][0], 'score'); assert.ok(f.files.length > 1 && f.files.every(x => x[1] > 0)); assert.equal(new Set(f.files.map(x => x[0])).size, f.files.length); assert.ok(f.sheet > 500); await p.fine(); await p.close();
 });
 test('each listed instrument gets a part in its own key', async () => {
-  const p = await app.page(), names = await p.ask(`repoFiles(${text('examples/ten-minutes/input/ten-minutes.json')}).files.map(f=>f.file)`); for (const n of ['parts/part-2-clarinet-in-b-flat', 'parts/part-2-alto-sax-in-e-flat', 'parts/part-3-horn-in-f', 'parts/part-3-viola']) assert.ok(names.includes(n), n + ' is missing from ' + names); await p.close();
+  const p = await app.page(), names = await p.ask('repoFiles(JSON.parse(args[0])).files.map(f=>f.file)', text('examples/ten-minutes/input/ten-minutes.json')); for (const n of ['parts/part-2-clarinet-in-b-flat', 'parts/part-2-alto-sax-in-e-flat', 'parts/part-3-horn-in-f', 'parts/part-3-viola']) assert.ok(names.includes(n), n + ' is missing from ' + names); await p.close();
 });
 test('hard notation: chords, free time and a change of pulse draw without faults', async () => {
   const p = await app.page(); await p.click('[data-shape=blank]'); await p.click('#h-go');

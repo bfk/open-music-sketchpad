@@ -55,16 +55,16 @@ const open = async () => {
       reload: async () => { await t.call('Page.reload'); await wait(150); await p.ready(); },
       ready: () => p.until("typeof Engrave !== 'undefined' && Engrave.on && document.readyState === 'complete'", 'the app to start'),
       /* the middle of something on screen, scrolled into view */
-      where: async s => { const q = await t.ask(`(()=>{const e=document.querySelector(${JSON.stringify(s)});if(!e||!e.getClientRects().length)return null;e.scrollIntoViewIfNeeded?.();const r=e.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()`); assert.ok(q, s + ' is not on screen'); return q; },
+      where: async s => { const q = await t.ask('(()=>{const e=document.querySelector(args[0]);if(!e||!e.getClientRects().length)return null;e.scrollIntoViewIfNeeded?.();const r=e.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()', s); assert.ok(q, s + ' is not on screen'); return q; },
       mouse: (type, x, y, more = {}) => t.call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...more }),
       clickAt: async (x, y) => { await p.mouse('mouseMoved', x, y, { button: 'none' }); await p.mouse('mousePressed', x, y); await p.mouse('mouseReleased', x, y); await wait(30); },
       click: async s => p.clickAt(...await p.where(s)),
       drag: async (x, y, x2, y2, n = 6) => { await p.mouse('mousePressed', x, y); for (let i = 1; i <= n; i++) await p.mouse('mouseMoved', x + (x2 - x) * i / n, y + (y2 - y) * i / n, { buttons: 1 }); await p.mouse('mouseReleased', x2, y2); await wait(40); },
       fingers: async (from, to, n = 8) => { const pts = a => a.map(([x, y], id) => ({ x, y, id })), send = (type, a) => t.call('Input.dispatchTouchEvent', { type, touchPoints: pts(a) }); await send('touchStart', from); for (let i = 1; i <= n; i++) { await send('touchMove', from.map((a, k) => [a[0] + (to[k][0] - a[0]) * i / n, a[1] + (to[k][1] - a[1]) * i / n])); await wait(12); } await send('touchEnd', []); await wait(150); },
       key: async (key, modifiers = 0) => { const k = { key, modifiers, windowsVirtualKeyCode: key.length === 1 ? key.toUpperCase().charCodeAt(0) : { Escape: 27, Delete: 46, Tab: 9 }[key] }; await t.call('Input.dispatchKeyEvent', { type: 'keyDown', ...k, ...(key.length === 1 && !modifiers ? { text: key } : {}) }); await t.call('Input.dispatchKeyEvent', { type: 'keyUp', ...k }); await wait(30); },
-      fill: async (s, v) => { await p.where(s); await t.ask(`(()=>{const e=document.querySelector(${JSON.stringify(s)});e.focus();e.value=${JSON.stringify(v)};e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));e.blur()})()`); await wait(40); },
+      fill: async (s, v) => { await p.where(s); await t.ask("(()=>{const e=document.querySelector(args[0]);e.focus();e.value=args[1];e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));e.blur()})()", s, v); await wait(40); },
       choose: (s, v) => p.fill(s, v),
-      see: s => t.ask(`(()=>{const e=document.querySelector(${JSON.stringify(s)});return e&&e.getClientRects().length?e.innerText.trim():null})()`),
+      see: s => t.ask('(()=>{const e=document.querySelector(args[0]);return e&&e.getClientRects().length?e.innerText.trim():null})()', s),
       fine: async () => { assert.deepEqual(errors, []); assert.deepEqual(await t.ask('[...Engrave.missing]'), [], 'missing music symbols'); }
     };
     await p.go(at); return p;

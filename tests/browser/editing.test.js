@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test'), assert = require('node:assert');
 const { open, text } = require('./app.js');
-const RIVER = JSON.parse(text('pieces/river/input/river.json')), show = p => p.ask(`openPiece(readPiece(${JSON.stringify(JSON.stringify(RIVER))}))`);
+const RIVER = JSON.parse(text('pieces/river/input/river.json')), show = p => p.ask('openPiece(readPiece(args[0]))', JSON.stringify(RIVER));
 let app; before(async () => { app = await open(); }); after(() => app.close());
 const blank = async p => { await p.click('[data-shape=blank]'); await p.click('#h-go'); };
 /* a place on the score: seconds, and how far down the parts */
@@ -9,7 +9,7 @@ const hit = (p, find) => p.ask(`(()=>{const e=piece.ev.find(${find}),r=document.
 /* on the note editor's staff: x from its left edge, and a step, where 30 is the bottom line in treble clef */
 const tapStaff = async (p, x, step) => { const [a, b] = await p.ask("(()=>{const r=document.querySelector('#ed').getBoundingClientRect();return[r.x,r.y]})()"); await p.clickAt(a + x, b + 112 - (step - 30) * 5.5); };
 const abc = p => p.ask("piece.ev.find(e=>e.type==='staff').abc");
-const staff = async (p, notes, more = {}) => { await blank(p); await p.ask(`(()=>{makeEdit(()=>piece.ev.push({id:'st',type:'staff',lane:'p1',t:2,d:8,meter:'4/4',bars:2,abc:${JSON.stringify(notes)},...${JSON.stringify(more)}}));setLevel('notes',0,0)})()`); await p.clickAt(...await hit(p, "e=>e.id==='st'")); await p.ask('noteEditor.i=0,showPanel()'); };
+const staff = async (p, notes, more = {}) => { await blank(p); await p.ask("(()=>{makeEdit(()=>piece.ev.push({id:'st',type:'staff',lane:'p1',t:2,d:8,meter:'4/4',bars:2,abc:args[0],...args[1]}));setLevel('notes',0,0)})()", notes, more); await p.clickAt(...await hit(p, "e=>e.id==='st'")); await p.ask('noteEditor.i=0,showPanel()'); };
 
 test('every tool makes something, and can be undone', async () => {
   const p = await app.page(); await blank(p);
@@ -60,4 +60,7 @@ test('the first screen never overlaps itself', async () => {
 });
 test('on a phone nothing is too small to tap, and the page never slides sideways', async () => {
   for (const width of [390, 1180]) { const p = await app.page({ width, height: 780 }); assert.equal(await p.ask('document.documentElement.scrollWidth'), width); await show(p); await p.wait(100); assert.deepEqual(await p.ask("[...document.querySelectorAll('header button,footer button')].filter(b=>b.offsetParent).map(b=>[b.id||b.textContent,b.offsetWidth,b.offsetHeight]).filter(b=>b[1]<44||b[2]<44)"), []); assert.equal(await p.ask("document.querySelector('header').scrollWidth<=innerWidth"), true); assert.ok(await p.ask("document.querySelector('header').offsetHeight") < 125, 'the header takes too many rows'); await p.close(); }
+});
+test('awkward text cannot break the timing sheet', async () => {
+  const p = await app.page(); await blank(p); await p.ask("makeEdit(()=>piece.ev.push({id:'n',type:'note',lane:'p1',t:1,d:5,text:args[0]}))", 'a | b \\| c\nd'); const row = (await p.ask('timingSheet()')).split('\n').find(l => l.includes('a \\| b')); assert.ok(row.endsWith('a \\| b \\\\\\| c / d |'), row); await p.close();
 });

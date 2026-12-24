@@ -157,7 +157,7 @@ const partStarts = q => {
 const tableCell = s =>
   String(s || '')
     .replace(/\n/g, ' / ')
-    .replace(/\|/g, '\\|');
+    .replace(/[\\|]/g, '\\$&');
 const timingSheet = () => {
   let m =
     `# ${piece.title}\n\n${piece.by ? piece.by + '. ' : ''}Duration ${totalLabel()}\n\n## Parts\n\n` +

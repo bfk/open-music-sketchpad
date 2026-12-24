@@ -24,7 +24,10 @@ const browser = async () => {
   /* each tab has a profile of its own, so nothing carries over */
   const tab = async address => {
     const { browserContextId } = await send('Target.createBrowserContext'), { targetId } = await send('Target.createTarget', { url: address, browserContextId }), { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-    const ask = async expression => { const q = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId); if (q.exceptionDetails) throw Error(q.exceptionDetails.exception?.description || q.exceptionDetails.text); return q.result.value; };
+    /* An expression to work out in the page. Values passed after it are args[0], args[1] and so on. */
+    const ask = async (expression, ...args) => {
+      const how = { awaitPromise: true, returnByValue: true }, page = args.length && (await send('Runtime.evaluate', { expression: 'globalThis' }, sessionId)).result.objectId;
+      const q = page ? await send('Runtime.callFunctionOn', { functionDeclaration: `function(...args){return (${expression})}`, objectId: page, arguments: args.map(value => ({ value })), ...how }, sessionId) : await send('Runtime.evaluate', { expression, ...how }, sessionId); if (q.exceptionDetails) throw Error(q.exceptionDetails.exception?.description || q.exceptionDetails.text); return q.result.value; };
     const on = (method, f) => heard.add(m => m.sessionId === sessionId && m.method === method && f(m.params));
     return { ask, on, call: (m, p) => send(m, p, sessionId), close: () => send('Target.disposeBrowserContext', { browserContextId }) };
   };
