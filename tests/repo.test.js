@@ -16,7 +16,7 @@ const hub = () => {
   };
   return { files, calls, get };
 };
-const P = 'pieces/river/input/river.json';
+const P = 'pieces/river.json';
 
 test('a new piece is saved to main, accents and flats intact', async () => {
   const h = hub(), r = Repo.make('a/b', h.get, () => 't'); assert.ok((await r.save('river', 'Breandán B♭ 🌊', 'First')).saved);
@@ -36,7 +36,7 @@ test('nothing is committed when nothing changed', async () => {
 });
 test('a bad token is explained', async () => { const h = hub(), r = Repo.make('a/b', h.get, () => ''); await assert.rejects(r.save('river', 'x', 'm'), /refused the token/); });
 test('only piece files are listed', async () => {
-  const h = hub(), r = Repo.make('a/b', h.get, () => ''); for (const f of [P, 'pieces/README.md', 'pieces/river/output/score.json', 'examples/x/input/x.json', 'pieces/river/input/other.json']) h.files[f] = { sha: '1', text: '{}' };
+  const h = hub(), r = Repo.make('a/b', h.get, () => ''); for (const f of [P, 'pieces/README.md', 'pieces/river/score.json', 'examples/x.json', 'pieces/river/poem/other.json']) h.files[f] = { sha: '1', text: '{}' };
   assert.deepEqual((await r.list()).map(q => [q.name, q.example]), [['river', false], ['x', true]]);
 });
 test('names and repos', () => {

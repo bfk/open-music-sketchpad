@@ -14,7 +14,7 @@
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 50) || 'untitled';
-  const file = n => `pieces/${n}/input/${n}.json`;
+  const file = n => `pieces/${n}.json`;
   const enc = t => {
     let s = '';
     for (const b of new TextEncoder().encode(t)) s += String.fromCharCode(b);
@@ -68,8 +68,8 @@
         })),
       list: async () =>
         (await call('git/trees/main?recursive=1')).tree
-          .map(q => /^(pieces|examples)\/([^/]+)\/input\/([^/]+)\.json$/.exec(q.path))
-          .filter(m => m && m[2] === m[3])
+          .map(q => /^(pieces|examples)\/([^/]+)\.json$/.exec(q.path))
+          .filter(Boolean)
           .map(m => ({ name: m[2], file: m[0], example: m[1] === 'examples' })),
       /* seen: hashes of the versions this copy came from or saved. Anything else on GitHub is somebody's newer work, so stop. */
       save: async (name, text, message, seen = []) => {

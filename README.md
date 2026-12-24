@@ -44,8 +44,8 @@ Files hold one event per line, so a pull request shows what changed in the music
 ```
 index.html    forwards to the app, for GitHub Pages
 app/          the sketchpad. No build step
-pieces/       real pieces, one folder each
-examples/     a made-up piece, laid out the same way
+pieces/       real pieces, one file each
+examples/     a made-up piece
 docs/         the manual
 tools/        pieces.js checks and tidies pieces, render.js prints them, chrome.js runs Chrome for the printer and the tests
 tests/        see below
@@ -64,4 +64,4 @@ Work happens on `feature/…` and `fix/…` branches, which can be deleted once 
 
 ## Licence
 
-The code and `examples/` are [MIT](LICENSE). Music in `pieces/` is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) unless its folder says otherwise. Poems and samples may have their own terms: see [pieces/README.md](pieces/README.md). Music symbols and their measurements come from [Bravura](https://github.com/steinbergmedia/bravura), under the [SIL Open Font License](licenses/bravura-OFL.txt). Staves are engraved by [VexFlow](https://github.com/vexflow/vexflow), under the [MIT licence](licenses/vexflow-MIT.txt). PDF export uses [jsPDF](https://github.com/parallax/jsPDF), under the [MIT licence](licenses/jspdf-MIT.txt).
+The code and `examples/` are [MIT](LICENSE). Music in `pieces/` is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) unless a `RIGHTS.md` beside it says otherwise. Poems and samples may have their own terms: see [pieces/README.md](pieces/README.md). Music symbols and their measurements come from [Bravura](https://github.com/steinbergmedia/bravura), under the [SIL Open Font License](licenses/bravura-OFL.txt). Staves are engraved by [VexFlow](https://github.com/vexflow/vexflow), under the [MIT licence](licenses/vexflow-MIT.txt). PDF export uses [jsPDF](https://github.com/parallax/jsPDF), under the [MIT licence](licenses/jspdf-MIT.txt).

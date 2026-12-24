@@ -8,7 +8,7 @@ for (const q of T.find()) test(`${q.name} draws and prints, with no missing symb
   const f = await p.ask('(()=>{const r=repoFiles(JSON.parse(args[0]));return{sheet:r.sheet.length,files:r.files.map(f=>[f.file,f.pages.length])}})()', text(q.file)); assert.equal(f.files[0][0], 'score'); assert.ok(f.files.length > 1 && f.files.every(x => x[1] > 0)); assert.equal(new Set(f.files.map(x => x[0])).size, f.files.length); assert.ok(f.sheet > 500); await p.fine(); await p.close();
 });
 test('each listed instrument gets a part in its own key', async () => {
-  const p = await app.page(), names = await p.ask('repoFiles(JSON.parse(args[0])).files.map(f=>f.file)', text('examples/ten-minutes/input/ten-minutes.json')); for (const n of ['parts/part-2-clarinet-in-b-flat', 'parts/part-2-alto-sax-in-e-flat', 'parts/part-3-horn-in-f', 'parts/part-3-viola']) assert.ok(names.includes(n), n + ' is missing from ' + names); await p.close();
+  const p = await app.page(), names = await p.ask('repoFiles(JSON.parse(args[0])).files.map(f=>f.file)', text('examples/ten-minutes.json')); for (const n of ['parts/part-2-clarinet-in-b-flat', 'parts/part-2-alto-sax-in-e-flat', 'parts/part-3-horn-in-f', 'parts/part-3-viola']) assert.ok(names.includes(n), n + ' is missing from ' + names); await p.close();
 });
 test('hard notation: chords, free time and a change of pulse draw without faults', async () => {
   const p = await app.page(); await p.click('[data-shape=blank]'); await p.click('#h-go');
@@ -17,6 +17,6 @@ test('hard notation: chords, free time and a change of pulse draw without faults
   assert.deepEqual(await p.ask('Format.problems(piece)'), []); const after = 2 * 72 / 60; const d = await p.ask("piece.ev.find(e=>e.id==='x0').d"); assert.ok(d < 16 * 60 / 72 + .1, 'notes should not outlast their beats: ' + d + after); await p.ask('printPages().length'); await p.fine(); await p.close();
 });
 test('downloads have a name and a type', async () => {
-  const p = await app.page({ before: "window.made=[];const u=URL.createObjectURL;URL.createObjectURL=f=>{made.push([f.name,f.type,f.size>1000]);return u(f)};HTMLAnchorElement.prototype.click=function(){}" }); await show(p, 'pieces/river/input/river.json'); await p.click('#piece'); for (const b of ['#p-json', '#p-svg', '#p-pdf']) await p.click(b); await p.until('made.length===3', 'the PDF');
+  const p = await app.page({ before: "window.made=[];const u=URL.createObjectURL;URL.createObjectURL=f=>{made.push([f.name,f.type,f.size>1000]);return u(f)};HTMLAnchorElement.prototype.click=function(){}" }); await show(p, 'pieces/river.json'); await p.click('#piece'); for (const b of ['#p-json', '#p-svg', '#p-pdf']) await p.click(b); await p.until('made.length===3', 'the PDF');
   assert.deepEqual(await p.ask('made'), [['A River.json', 'application/json', true], ['A River.svg', 'image/svg+xml', true], ['A River.pdf', 'application/pdf', true]]); await p.fine(); await p.close();
 });

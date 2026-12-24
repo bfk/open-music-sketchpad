@@ -1,6 +1,6 @@
 # Piece format
 
-A piece is one JSON file, at `pieces/<name>/input/<name>.json`. This is **format 2**. The exact rules are in [app/format.js](app/format.js), which the app and the tests both use.
+A piece is one JSON file, at `pieces/<name>.json`. This is **format 2**. The exact rules are in [app/format.js](app/format.js), which the app and the tests both use.
 
 | Field | What it holds |
 |---|---|
