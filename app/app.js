@@ -86,7 +86,17 @@ let dl=window.claude?null:{save:({filename,data})=>{const a=document.createEleme
 /* ---------- drawing (screen and print share this) ---------- */
 const SCR={ink:'var(--ink)',mute:'var(--mute)',line:'var(--line)',staff:'var(--staff)',bg:'var(--bg)',hot:'var(--hot)',tint:.07};
 const PRN={ink:'#141216',mute:'#645e66',line:'#cfcad0',staff:'#8b848d',bg:'#fff',hot:'#d3301b',tint:.06};
-const gl=(n,x,y,k,f)=>`<path d="${G[n]}" transform="translate(${r1(x)} ${r1(y)}) scale(${k})" fill="${f}"/>`;
+/* a Bravura symbol. k is staff space / 250. glC centres it on x. */
+const gl=(n,x,y,k,f)=>`<path d="${G[n].d}" transform="translate(${r1(x)} ${r1(y)}) scale(${k})" fill="${f}"/>`;
+const glC=(n,x,y,g,f)=>gl(n,x-(G[n].box[0]+G[n].box[2])/2*g,y,g/250,f);
+const ACCN={1:'sharp','-1':'flat',0:'natural',2:'dsharp','-2':'dflat'},HW=G.black.box[2]/2,EM=MEASURE;/* HW: half a notehead */
+/* an accidental, its right edge clear of a notehead centred on x */
+const acc=(a,x,y,g,f)=>gl(ACCN[a],x-(HW+.25+G[ACCN[a]].box[2])*g,y,g/250,f);
+const head=(n,x,y,g,f)=>glC(n>=96?'whole':n>=48?'half':'black',x,y,g,f);
+const stemX=(x,up,g)=>x+(up?1:-1)*(HW-EM.stemThickness/2)*g;
+const leger=(x,q,bot,g,C)=>{let o='';const w=(HW+EM.legerLineExtension)*g;for(let v=-2;v>=q;v-=2)o+=`M${r1(x-w)} ${r1(bot-v*g/2)}h${r1(2*w)}`;for(let v=10;v<=q;v+=2)o+=`M${r1(x-w)} ${r1(bot-v*g/2)}h${r1(2*w)}`;return o?`<path d="${o}" stroke="${C.staff}" stroke-width="${r1(EM.legerLineThickness*g)}"/>`:''};
+/* a tie or slur: thin at the ends, thicker in the middle */
+const bow=(x1,y1,x2,y2,h,g,f)=>{const m=(x1+x2)/2,y=(y1+y2)/2,t=EM.slurMidpointThickness*g*.7,s=Math.sign(h);return`<path d="M${r1(x1)} ${r1(y1)}Q${r1(m)} ${r1(y+h+s*t)} ${r1(x2)} ${r1(y2)}Q${r1(m)} ${r1(y+h-s*t)} ${r1(x1)} ${r1(y1)}Z" fill="${f}" stroke="${f}" stroke-width="${r1(EM.slurEndpointThickness*g)}" stroke-linejoin="round"/>`};
 const BOT={treble:30,alto:24,bass:18};
 /* view: the transposition being drawn, or null for concert pitch. Playback never uses it. */
 let view=null;
@@ -117,8 +127,8 @@ const glyph=(e,p,C,cueNo)=>{const b=box(e,p),y0=li(e.lane)*LH,L=lane(e.lane),on=
   o=`<path d="M${r1(b.x+w)} ${mid}H${r1(b.x+b.w-3)}" stroke="${k}" stroke-width="2.500"/><path d="M${r1(b.x+b.w)} ${mid}l-9 -5v10z" fill="${k}"/><rect x="${r1(b.x)}" y="${b.y}" width="${r1(w)}" height="${b.h}" fill="${C.bg}" stroke="${k}" stroke-width="2"/>`;
   if(L.clef&&w>=need-1){const g=6.500,bot=b.y+(e.text?45:52)-(Math.min(...n.map(stepOf))-BOT[clefFor(L,n)]<-2?9:0),x2=b.x+w-5;for(let i=0;i<5;i++)o+=`<path d="M${r1(b.x+5)} ${bot-i*g}H${r1(x2)}" stroke="${C.staff}"/>`;
    const base=clefFor(L,n);o+=gl(base,b.x+6,bot,g/250,k);
-   n.forEach((m,i)=>{const s=stepOf(m)-BOT[base],x=b.x+44+i*17,y=bot-s*g/2;for(let q=-2;q>=s;q-=2)o+=`<path d="M${x-7} ${bot-q*g/2}h14" stroke="${C.staff}"/>`;for(let q=10;q<=s;q+=2)o+=`<path d="M${x-7} ${bot-q*g/2}h14" stroke="${C.staff}"/>`;
-    if(accOf(m))o+=gl(accOf(m)>0?'sharp':'flat',x-14,y+3.300,g/250,k);o+=`<ellipse cx="${x}" cy="${y}" rx="4" ry="3" transform="rotate(-20 ${x} ${y})" fill="${k}"/>`});
+   n.forEach((m,i)=>{const s=stepOf(m)-BOT[base],x=b.x+44+i*17,y=bot-s*g/2;o+=leger(x,s,bot,g,C);
+    if(accOf(m))o+=acc(accOf(m),x,y,g*.9,k);o+=head(24,x,y,g,k)});
    if(e.text)o+=txt(b.x+7,b.y+b.h-6,e.text.length*6.800>w-10?e.text.slice(0,Math.floor((w-10)/6.800)-1)+'…':e.text,`font-size="13" fill="${k}"`)}
   else if(w>20)n.slice(0,Math.floor((w-8)/9)).forEach((m,i)=>{o+=`<circle cx="${r1(b.x+9+i*9)}" cy="${r1(b.y+b.h-10-(m-L.lo)/(L.hi-L.lo||1)*(b.h-20))}" r="3" fill="${k}"/>`})}
  if(e.type==='pulse')o=pulseArt(e,p,C,b,L,k);
@@ -132,44 +142,41 @@ const glyph=(e,p,C,cueNo)=>{const b=box(e,p),y0=li(e.lane)*LH,L=lane(e.lane),on=
 /* Metred notation, spaced by time so that staves line up. bot is the y of the bottom line; o.g the gap between lines. */
 const staffArt=(e,p,C,x0,bot,L,k,opt={})=>{const g=opt.g||6.500,M=mt(e),{l}=score(e),tp=bpt(e)*p,clef=opt.clef||clefFor(L)||'treble',one=!L.clef,W=(opt.fill||e.fill||e.bars)*M.bar*tp,top=bot-4*g,B=BOT[clef],mid=one?bot-2*g:0,X=t=>x0+t*tp+9*g/6.500,Y=q=>one?mid:bot-(stepOf(q)-B)*g/2,f=opt.sel;let o='';
  const small=Math.min(99,...l.map(n=>n.nom))*tp<g*.9;
- if(one)o+=`<path d="M${r1(x0)} ${mid}h${r1(W)}" stroke="${C.staff}"/>`;else for(let i=0;i<5;i++)o+=`<path d="M${r1(x0)} ${r1(bot-i*g)}h${r1(W)}" stroke="${C.staff}"/>`;
+ if(one)o+=`<path d="M${r1(x0)} ${mid}h${r1(W)}" stroke="${C.staff}"/>`;else for(let i=0;i<5;i++)o+=`<path d="M${r1(x0)} ${r1(bot-i*g)}h${r1(W)}" stroke="${C.staff}" stroke-width="${r1(Math.max(.7,EM.staffLineThickness*g))}"/>`;
  const nb=Math.round(W/(M.bar*tp));if(M.bar*tp>7)for(let i=0;i<=nb;i++)o+=`<path d="M${r1(x0+i*M.bar*tp)} ${top}V${bot}" stroke="${k}" stroke-width="${i===nb?2:1}"/>`;
  if(!opt.bare&&W>70)o+=txt(x0+3,top-g*1.300,`${e.meter}  ${e.bpm} bpm`,`font-size="14" font-weight="700" fill="${k}" stroke="${C.bg}" stroke-width="3" paint-order="stroke"`);
  if(small){let d='';for(const n of l)for(const q of n.p)d+=`M${r1(x0+n.t*tp)} ${r1(Y(q))}h${r1(Math.max(1.500,n.len*tp-.5))}`;return o+`<path d="${d}" stroke="${k}" stroke-width="2.500"/>`}
  const at={},done=new Set;const col=n=>f===n.i?C.hot:k;
  const beamY=n=>{const run=n.beam,ys=run.flatMap(q=>q.p.map(Y)),up=run.up??=(ys.reduce((a,y)=>a+y,0)/ys.length>=bot-2*g),far=up?Math.min(...ys)-3.200*g:Math.max(...ys)+3.200*g;return{up,far}};
  // whole-bar rests for bars with nothing written
- const end=l.length?l.at(-1).t+l.at(-1).len:0;const rest=(x,n)=>{const m=(one?mid+g*2:bot);if(n>=48){const y=n>=96?m-3*g:m-2*g-g*.5;return`<rect x="${r1(x-g*.7)}" y="${r1(y)}" width="${r1(g*1.400)}" height="${r1(g*.5)}" fill="${k}"/>`}
-   if(n>=24){return`<path d="M${r1(x-g*.4)} ${r1(m-3.300*g)}l${r1(g*.8)} ${r1(g)}q${r1(-g*.8)} ${r1(g*.4)} 0 ${r1(g*1.100)}q${r1(-g)} ${r1(-g*.3)} ${r1(-g*.4)} ${r1(g*.8)}" fill="none" stroke="${k}" stroke-width="${r1(g*.24)}"/>`}
-   return gl('rest',x-g*.8,m,g/250,k)+(n<12?gl('rest',x-g*1.100,m+g,g/250,k):'')};
+ const end=l.length?l.at(-1).t+l.at(-1).len:0;const rest=(x,n)=>{const m=one?mid+2*g:bot;return n>=96?glC('rest1',x,m-3*g,g,k):glC(n>=48?'rest2':n>=24?'rest4':n>=12?'rest8':'rest16',x,m-2*g,g,k)};
  for(let b=Math.ceil(end/M.bar-1e-6);b<nb;b++)o+=rest(x0+(b+.5)*M.bar*tp,96);
  let slur=[];
- l.forEach((n,z)=>{const x=X(n.t),c=col(n);if(!n.p.length){o+=n.nom>=M.bar&&n.t%M.bar===0?rest(x0+(n.t+n.len/2)*tp,96):rest(x,n.nom);if([72,36,18,9].includes(n.nom))o+=`<circle cx="${r1(x+g*1.400)}" cy="${r1((one?mid:bot-2.500*g))}" r="${r1(g*.2)}" fill="${c}"/>`;return}
+ l.forEach((n,z)=>{const x=X(n.t),c=col(n);if(!n.p.length){o+=n.nom>=M.bar&&n.t%M.bar===0?rest(x0+(n.t+n.len/2)*tp,96):rest(x,n.nom);if([72,36,18,9].includes(n.nom))o+=glC('dot',x+g*1.100,(one?mid:bot-2.500*g),g,c);return}
   const ys=n.p.map(Y),lo=Math.max(...ys),hi=Math.min(...ys),up=n.beam?beamY(n).up:(lo+hi)/2>=bot-2*g-.01+(one?0:0);
-  if(!one)n.p.forEach(q=>{const s=stepOf(q)-B;for(let v=-2;v>=s;v-=2)o+=`<path d="M${r1(x-g*1.050)} ${r1(bot-v*g/2)}h${r1(g*2.100)}" stroke="${C.staff}"/>`;for(let v=10;v<=s;v+=2)o+=`<path d="M${r1(x-g*1.050)} ${r1(bot-v*g/2)}h${r1(g*2.100)}" stroke="${C.staff}"/>`});
-  n.p.forEach((q,i)=>{const y=ys[i],a=accOf(q);if(n.show[i]&&!one){if(a===1||a===-1)o+=gl(a>0?'sharp':'flat',x-g*2.150,y+g/2,g/250,c);else o+=txt(x-g*2.200,y+g*.6,a===0?'♮':a>0?'𝄪':'♭♭',`font-size="${r1(g*2.200)}" fill="${c}"`)}
-   const hollow=n.nom>=48;o+=`<ellipse cx="${r1(x)}" cy="${r1(y)}" rx="${r1(g*(n.nom>=96?.74:.62))}" ry="${r1(g*.44)}" transform="rotate(${n.nom>=96?0:-20} ${r1(x)} ${r1(y)})" fill="${hollow?C.bg:c}" stroke="${c}" stroke-width="${r1(hollow?g*.24:.5)}"/>`;
-   if([72,36,18,9].includes(n.nom))o+=`<circle cx="${r1(x+g*1.050)}" cy="${r1(y-(!one&&(stepOf(q)-B)%2===0?g/2:0))}" r="${r1(g*.19)}" fill="${c}"/>`;
-   if(n.tieTo){const nx=l[z+1]?X(l[z+1].t):x+n.len*tp,dy=up?1:-1;o+=`<path d="M${r1(x+g*.7)} ${r1(y+dy*g*.55)}Q${r1((x+nx)/2)} ${r1(y+dy*g*1.300)} ${r1(nx-g*.7)} ${r1(y+dy*g*.55)}" fill="none" stroke="${c}" stroke-width="1.300"/>`}});
-  if(n.nom<96){const sx=x+(up?1:-1)*g*.58;const far=n.beam?beamY(n).far:up?hi-3.300*g:lo+3.300*g;o+=`<path d="M${r1(sx)} ${r1(up?lo:hi)}V${r1(far)}" stroke="${c}" stroke-width="1.200"/>`;at[z]=[sx,far];
-   const fl=n.nom<12?(n.nom<6?3:2):1;if(n.beam){const run=n.beam,i=run.indexOf(n),nx=run[i+1],s=up?1:-1;if(nx)o+=`<path d="M${r1(sx)} ${r1(far+s*g*.22)}H${r1(X(nx.t)+(up?1:-1)*g*.58)}" stroke="${k}" stroke-width="${r1(g*.45)}"/>`;
-     for(let v=2;v<=fl;v++){const near=nx&&nx.nom<12,pr=run[i-1]&&run[i-1].nom<12;if(near)o+=`<path d="M${r1(sx)} ${r1(far+s*g*(.22+(v-1)*.72))}H${r1(X(nx.t)+(up?1:-1)*g*.58)}" stroke="${k}" stroke-width="${r1(g*.45)}"/>`;else if(!pr)o+=`<path d="M${r1(sx)} ${r1(far+s*g*(.22+(v-1)*.72))}h${r1(i?-g:g)}" stroke="${k}" stroke-width="${r1(g*.45)}"/>`}}
-   else if(n.nom<24)for(let v=0;v<fl;v++){const s=up?1:-1;o+=`<path d="M${r1(sx)} ${r1(far+s*v*g*.8)}q${r1(g*.15)} ${r1(s*g*.8)} ${r1(g*.9)} ${r1(s*g*1.200)}q${r1(g*.3)} ${r1(s*g*.6)} ${r1(-g*.05)} ${r1(s*g*1.300)}" fill="none" stroke="${c}" stroke-width="${r1(g*.22)}"/>`}}
-  if(n.stac)o+=`<circle cx="${r1(x)}" cy="${r1(up?lo+g*1.100:hi-g*1.100)}" r="${r1(g*.2)}" fill="${c}"/>`;
-  if(n.dyn)o+=txt(x-g*.8,Math.max(bot,lo)+g*2.300,n.dyn,`font-size="${r1(g*2.300)}" font-style="italic" font-weight="700" fill="${c}"`);
-  if(n.trip===2&&l[z-1]?.trip===1)o+=txt(x-3,(at[z]?.[1]??hi)+(up?-g*.6:g*2.200),'3',`font-size="${r1(g*1.900)}" font-style="italic" fill="${c}"`);
-  for(let q=0;q<(n.s0||0);q++)slur.push([x,hi]);if(n.s1)for(let q=0;q<n.s1;q++){const a=slur.pop();if(a){const y=Math.min(a[1],hi)-g*(up?4.200:1.200);o+=`<path d="M${r1(a[0])} ${r1(y+g*.7)}Q${r1((a[0]+x)/2)} ${r1(y-g*1.100)} ${r1(x)} ${r1(y+g*.7)}" fill="none" stroke="${k}" stroke-width="1.400"/>`}}});
+  if(!one){const v=n.p.map(q=>stepOf(q)-B);o+=leger(x,Math.min(...v),bot,g,C)+leger(x,Math.max(...v),bot,g,C)}
+  n.p.forEach((q,i)=>{const y=ys[i],a=accOf(q);if(n.show[i]&&!one)o+=acc(a,x,y,g,c);
+   o+=head(n.nom,x,y,g,c);
+   if([72,36,18,9].includes(n.nom))o+=glC('dot',x+g*1.150,y-(!one&&(stepOf(q)-B)%2===0?g/2:0),g,c);
+   if(n.tieTo){const nx=l[z+1]?X(l[z+1].t):x+n.len*tp,dy=up?1:-1;o+=bow(x+g*.75,y+dy*g*.55,nx-g*.75,y+dy*g*.55,dy*g*.9,g,c)}});
+  if(n.nom<96){const sx=stemX(x,up,g),far=n.beam?beamY(n).far:up?Math.min(hi-3.500*g,one?1e9:bot-2*g):Math.max(lo+3.500*g,one?-1e9:bot-2*g),bt=EM.beamThickness*g,gap=(EM.beamThickness+EM.beamSpacing)*g,sw=EM.stemThickness*g;o+=`<path d="M${r1(sx)} ${r1((up?lo:hi)+(up?-1:1)*.168*g)}V${r1(far)}" stroke="${c}" stroke-width="${r1(Math.max(.8,sw))}"/>`;at[z]=[sx,far];
+   const fl=n.nom<12?2:1,s=up?1:-1,by=v=>r1(far+s*(bt/2+(v-1)*gap)),e1=q=>r1(stemX(X(q.t),up,g)+sw/2);if(n.beam){const run=n.beam,i=run.indexOf(n),nx=run[i+1],pr=run[i-1];for(let v=1;v<=fl;v++){if(nx&&(v===1||nx.nom<12))o+=`<path d="M${r1(sx-sw/2)} ${by(v)}H${e1(nx)}" stroke="${k}" stroke-width="${r1(bt)}"/>`;else if(v>1&&!(pr&&pr.nom<12))o+=`<path d="M${r1(sx)} ${by(v)}h${r1(i?-1.100*g:1.100*g)}" stroke="${k}" stroke-width="${r1(bt)}"/>`}}
+   else if(n.nom<24)o+=gl(`flag${n.nom<12?16:8}${up?'up':'down'}`,sx-sw/2,far,g/250,c)}
+  if(n.stac)o+=glC(up?'stacDown':'stacUp',x,up?lo+g*.9:hi-g*.9,g,c);
+  if(n.dyn)o+=gl(n.dyn,x-g*.6,Math.max(bot,lo+(up?0:g*3.300))+g*2.200,g/250,c);
+  if(n.trip===2&&l[z-1]?.trip===1)o+=glC('three',x,(at[z]?.[1]??hi)+(up?-g*.5:g*1.900),g,c);
+  for(let q=0;q<(n.s0||0);q++)slur.push([x,hi]);if(n.s1)for(let q=0;q<n.s1;q++){const a=slur.pop();if(a){const y=Math.min(a[1],hi)-g*(up?4.200:1.200);o+=bow(a[0],y+g*.7,x,y+g*.7,-g*1.600,g,k)}}});
  return o};
 /* A pulse: the written pattern in a box, then one line per group. Lines join when the groups are in sync and part as they drift. */
-const pulseArt=(e,p,C,b,L,k)=>{const st=Phase.stepSec(e),mid=b.y+b.h/2,cw=13,need=(L.clef?44:14)+e.steps*cw+8,cap=`${e.bpm} bpm`,box=b.w>=need+90;let o='',bx=0;
+const pulseArt=(e,p,C,b,L,k)=>{const st=Phase.stepSec(e),mid=b.y+b.h/2,cw=14,need=(L.clef?44:14)+e.steps*cw+8,cap=`${e.bpm} bpm`,box=b.w>=need+90;let o='',bx=0;
  const Y=(g,t)=>mid+(g-(e.groups-1)/2)*(4+Phase.offset(e,g,t)*(e.groups>2?26:58))+(g?0:(e.groups-1)*Phase.offset(e,1,t)*-6);
  if(box){bx=need;const g=6,bot=b.y+52,base=L.clef&&clefFor(L,e.notes),x0=b.x+(L.clef?44:16);o+=`<rect x="${r1(b.x)}" y="${b.y}" width="${need}" height="${b.h}" fill="${C.bg}" stroke="${k}" stroke-width="2"/>`;
   if(L.clef){for(let i=0;i<5;i++)o+=`<path d="M${r1(b.x+5)} ${bot-i*g}H${r1(b.x+need-5)}" stroke="${C.staff}"/>`;o+=gl(base,b.x+6,bot,g/250,k)}else o+=`<path d="M${r1(b.x+5)} ${bot-12}H${r1(b.x+need-5)}" stroke="${C.staff}"/>`;
   const on=[...e.on].sort((a,q)=>a-q),ny=i=>L.clef?bot-(stepOf(e.notes[i%e.notes.length])-BOT[base])*g/2:bot-12,top=Math.min(b.y+16,...on.map((_,i)=>ny(i)-15)),ty=Math.max(b.y+4,top);
-  on.forEach((s,i)=>{const x=x0+s*cw,y=ny(i),m=e.notes[i%e.notes.length],sx=x+3.600;if(L.clef){const q=stepOf(m)-BOT[base];for(let z=-2;z>=q;z-=2)o+=`<path d="M${r1(x-6)} ${bot-z*g/2}h12" stroke="${C.staff}"/>`;for(let z=10;z<=q;z+=2)o+=`<path d="M${r1(x-6)} ${bot-z*g/2}h12" stroke="${C.staff}"/>`;if(accOf(m))o+=gl(accOf(m)>0?'sharp':'flat',x-11,y+3,.020,k)}
-   o+=`<ellipse cx="${r1(x)}" cy="${y}" rx="3.700" ry="2.800" transform="rotate(-20 ${r1(x)} ${y})" fill="${k}"/><path d="M${r1(sx)} ${y}V${ty}" stroke="${k}" stroke-width="1.200"/>`;
-   if(on.includes(s+1))o+=`<path d="M${r1(sx)} ${ty+1.500}h${cw}" stroke="${k}" stroke-width="3"/>`;else if(!on.includes(s-1))o+=`<path d="M${r1(sx)} ${ty}c1 5 6 5 4 12" fill="none" stroke="${k}" stroke-width="1.600"/>`});
-  for(let s=0;s<e.steps;s++)if(!on.includes(s))o+=gl('rest',x0+s*cw-4,L.clef?bot-0:bot-0,.024,C.mute);
+  on.forEach((s,i)=>{const x=x0+s*cw,y=ny(i),m=e.notes[i%e.notes.length];if(L.clef)o+=leger(x,stepOf(m)-BOT[base],bot,g,C)+(accOf(m)?acc(accOf(m),x,y,g*.85,k):'');
+   o+=head(24,x,y,g,k)+`<path d="M${r1(stemX(x,1,g))} ${r1(y-1)}V${r1(ty)}" stroke="${k}"/>`;
+   if(on.includes(s+1))o+=`<path d="M${r1(stemX(x,1,g)-.4)} ${r1(ty+1.500)}h${cw+.8}" stroke="${k}" stroke-width="3"/>`;else if(!on.includes(s-1))o+=gl('flag8up',stemX(x,1,g)-.4,ty,g*.85/250,k)});
+  for(let s=0;s<e.steps;s++)if(!on.includes(s))o+=glC('rest8',x0+s*cw,bot-2*g,g*.9,C.mute);
   o+=txt(b.x+(L.clef?28:7),b.y+b.h-5,cap,`font-size="13" fill="${k}"`)}
  const from=bx/p;for(let g=0;g<e.groups;g++){let d='';const N=clamp(Math.round((b.w-bx)/3),8,700);for(let i=0;i<=N;i++){const t=from+(e.d-from)*i/N;d+=(i?'L':'M')+r1(b.x+t*p)+' '+r1(Y(g,t))}o+=`<path d="${d}" fill="none" stroke="${k}" stroke-width="${g?1.300:2.200}"/>`}
  if(st*p>=2.500){let d='';for(const n of Phase.notes(e))if(n.t>=from){const x=r1(b.x+n.t*p),y=Y(n.g,n.t),q=n.first?3.200:2.100;d+=`M${r1(x-q)} ${r1(y)}a${q} ${q} 0 1 0 ${2*q} 0a${q} ${q} 0 1 0 ${-2*q} 0`}o+=`<path d="${d}" fill="${k}"/>`}
@@ -196,7 +203,7 @@ const draw=()=>{const W=Math.ceil(total()*pps),H=S.lanes.length*LH;
  for(const e of S.ev)if(e.type==='staff')fixStaff(e);$('art').innerHTML=art(pps,SCR);
  if(!drag){$('ruler').innerHTML=`<rect id="seek" y="38" width="${W}" height="24" fill="transparent"/>`+ruler(pps,SCR)+secs().map(o=>`<rect class="rs" data-rs="${esc(o.s.id)}" x="${r1(o.e*pps-12)}" width="14" height="38" fill="transparent"/>`).join('');
   $('hits').innerHTML=[...S.ev].sort((a,b)=>(b.type==='cue')-(a.type==='cue')||b.d-a.d).filter(e=>e.type==='cue'||lane(e.lane)).map(e=>{const b=box(e,pps),on=sel?.k==='ev'&&sel.id===e.id;if(e.type==='cue')b.h=24;return`<rect data-id="${esc(e.id)}" x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.w)}" height="${r1(b.h)}" fill="transparent"/>`+(on&&e.type!=='cue'?`<g class="rs" data-id="${esc(e.id)}"><rect x="${r1(b.x+b.w-8)}" y="${r1(b.y)}" width="26" height="${r1(b.h)}" fill="transparent"/><circle cx="${r1(b.x+b.w+4)}" cy="${r1(b.y+b.h/2)}" r="7" fill="var(--hot)"/></g>`:'')}).join('');
-  $('labels').innerHTML=S.lanes.map(l=>`<button data-lane="${esc(l.id)}" class="${l.mute?'off':''}" style="height:${LH}px">${esc(l.name)}<small>${l.mute?'Muted':l.who?esc(l.who):l.kind==='pitch'||l.kind==='keys'?noteName(l.lo)+' to '+noteName(l.hi):''}</small>${l.clef&&!l.mute?`<svg width="26" height="42" aria-label="${esc(l.clef)} clef">${gl(l.clef,2,32,.024,'currentColor')}</svg>`:''}</button>`).join('')+'<button id="addlane">+ Staff</button>'}
+  $('labels').innerHTML=S.lanes.map(l=>`<button data-lane="${esc(l.id)}" class="${l.mute?'off':''}" style="height:${LH}px">${esc(l.name)}<small>${l.mute?'Muted':l.who?esc(l.who):l.kind==='pitch'||l.kind==='keys'?noteName(l.lo)+' to '+noteName(l.hi):''}</small>${l.clef&&!l.mute?`<svg width="26" height="42" aria-label="${esc(l.clef)} clef">${gl(l.clef,2,32,.022,'currentColor')}</svg>`:''}</button>`).join('')+'<button id="addlane">+ Staff</button>'}
  $('corner').textContent=mm(total())+' long';
  $('undo').disabled=!past.length;$('redo').disabled=!future.length;moveHead()};
 const moveHead=()=>{$('head').style.left=96+pos*pps+'px';$('clock').innerHTML=`${mm(pos)} <small>/ ${mm(total())}</small>`};
@@ -436,7 +443,7 @@ const pages=(which='',read='',oct='auto',hide=true)=>which&&which!=='*'&&read===
 const forWho=g=>{const q=Notation.instruments(groups().find(q=>q.id===g).ls.map(l=>l.who).join(','));return q.length?q:[{id:'',names:[]}]};
 const pages1=(which,read,oct,hide,names)=>which==='*'?groups().filter(q=>q.ls.some(l=>S.ev.some(e=>e.lane===l.id))).flatMap(q=>pages(q.id,read,oct,hide)):which?only(groups().find(q=>q.id===which).ls.map(l=>l.id),()=>sheets(true,read,oct,hide,names)):sheets(false,'','auto',hide);
 /* Where each line of the score ends: early enough to give written notes room, at a barline, and never through a box */
-const breaks=(W,SY)=>{const T=total(),out=[],bw=e=>e.type==='pulse'?148+e.steps*13:e.type==='cell'?Math.max(e.notes.length*17+48,(e.text||'').length*6.800+16):e.type==='poem'?130:0,st=S.ev.filter(e=>e.type==='staff').map(e=>{const m=Math.min(24,...score(e).l.map(n=>n.nom));return{e,bar:mt(e).bar*bpt(e),need:16/(m*bpt(e))}});let a=0;
+const breaks=(W,SY)=>{const T=total(),out=[],bw=e=>e.type==='pulse'?150+e.steps*14:e.type==='cell'?Math.max(e.notes.length*17+48,(e.text||'').length*6.800+16):e.type==='poem'?130:0,st=S.ev.filter(e=>e.type==='staff').map(e=>{const m=Math.min(24,...score(e).l.map(n=>n.nom));return{e,bar:mt(e).bar*bpt(e),need:16/(m*bpt(e))}});let a=0;
  while(a<T-.01&&out.length<400){let z=Math.min(a+SY,T);const now=st.filter(q=>q.e.t<=a+.01&&q.e.t+q.e.d>a+.05);
   for(const q of st)if(q.e.t>a+.01&&q.e.t<z){if(q.e.t>a+SY*.3)z=q.e.t;else now.push(q)}
   for(const q of now){const s=Math.max(q.bar+Math.max(0,q.e.t-a),W/q.need);z=Math.min(z,a+s)}
