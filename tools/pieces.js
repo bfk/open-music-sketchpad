@@ -3,10 +3,10 @@ const fs = require('fs'), path = require('path');
 const Format = require('../app/format.js');
 const ROOT = path.join(__dirname, '..');
 
-/* pieces/<name>/input/<name>.json, and the same under examples/ */
+/* pieces/<name>.json, and the same under examples/ */
 const find = () => ['pieces', 'examples'].flatMap(top => {
   const dir = path.join(ROOT, top);
-  return fs.existsSync(dir) ? fs.readdirSync(dir).sort().filter(n => fs.existsSync(path.join(dir, n, 'input', n + '.json'))).map(n => ({ name: n, top, file: `${top}/${n}/input/${n}.json` })) : [];
+  return fs.existsSync(dir) ? fs.readdirSync(dir).sort().filter(f => f.endsWith('.json')).map(f => ({ name: f.slice(0, -5), top, file: `${top}/${f}` })) : [];
 });
 const read = q => JSON.parse(fs.readFileSync(path.join(ROOT, q.file), 'utf8'));
 

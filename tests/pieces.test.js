@@ -5,9 +5,10 @@ for (const q of T.find()) {
   test(`${q.file} opens in this version of the app`, () => assert.deepEqual(Format.problems(T.read(q)), []));
   test(`${q.file} is tidy (run node tools/pieces.js)`, () => assert.equal(fs.readFileSync(path.join(T.ROOT, q.file), 'utf8').trim(), Format.text(T.read(q)).trim()));
 }
-test('every piece folder has its file where the app looks', () => {
-  const dirs = fs.readdirSync(path.join(T.ROOT, 'pieces'), { withFileTypes: true }).filter(d => d.isDirectory()).map(d => d.name);
-  assert.deepEqual(dirs.filter(d => !T.find().some(q => q.top === 'pieces' && q.name === d)), []);
+test('no piece is hidden in a folder, where the app would miss it', () => {
+  const isPiece = f => { try { return Array.isArray(JSON.parse(fs.readFileSync(f, 'utf8')).ev); } catch { return false; } };
+  const deep = ['pieces', 'examples'].flatMap(top => fs.readdirSync(path.join(T.ROOT, top), { recursive: true }).filter(f => f.includes(path.sep) && f.endsWith('.json') && isPiece(path.join(T.ROOT, top, f))));
+  assert.deepEqual(deep, []); assert.ok(T.find().length >= 3);
 });
 const good = () => T.read(T.find()[0]);
 test('an older or newer format is refused', () => { assert.equal(Format.problems({ ...good(), v: Format.VERSION + 1 }).length, 1); assert.equal(Format.problems({}).length, 1); });

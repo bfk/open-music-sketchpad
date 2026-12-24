@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test'), assert = require('node:assert');
 const { open, text } = require('./app.js');
-const RIVER = 'pieces/river/input/river.json', files = { [RIVER]: text(RIVER), 'examples/ten-minutes/input/ten-minutes.json': text('examples/ten-minutes/input/ten-minutes.json') };
+const RIVER = 'pieces/river.json', files = { [RIVER]: text(RIVER), 'examples/ten-minutes.json': text('examples/ten-minutes.json') };
 const TOKEN = "localStorage.setItem('oms:token','github_pat_good')";
 let app; before(async () => { app = await open(); }); after(() => app.close());
 const edit = p => p.ask("makeEdit(()=>piece.title+='!')"), saved = p => p.see('#save');
@@ -18,13 +18,13 @@ test('a piece from the repo is saved in one tap, to the same place', async () =>
 });
 test('a sketch gets a folder of its own, and its address', async () => {
   const p = await app.page({ files, before: TOKEN }); await p.fill('#h-title', 'Tide Tables'); await p.click('#h-go'); await p.click('#save'); await p.click('#r-save'); await p.until('isSaved()');
-  assert.equal(p.hub.saves[0].file, 'pieces/tide-tables/input/tide-tables.json'); assert.equal(await p.ask('location.hash'), '#tide-tables');
+  assert.equal(p.hub.saves[0].file, 'pieces/tide-tables.json'); assert.equal(await p.ask('location.hash'), '#tide-tables');
   await p.click('#back'); await p.until("!!document.querySelector('[data-repo=\"tide-tables\"]')"); await p.fine(); await p.close();
 });
 test("somebody else's newer version is never overwritten by accident", async () => {
   const p = await app.page({ files, before: TOKEN, at: 'river' }); await p.until("source?.name==='river'"); p.hub.put(RIVER, files[RIVER].replace('"A River"', '"Theirs"'), 'Their change');
   await edit(p); await p.click('#save'); await p.until("!!document.querySelector('#r-clash')"); assert.equal(JSON.parse(p.hub.files[RIVER].text).title, 'Theirs'); assert.equal(await saved(p), 'Save');
-  await p.click('#c-new'); await p.until('isSaved()'); assert.equal(p.hub.saves[0].file, 'pieces/river-2/input/river-2.json'); assert.equal(JSON.parse(p.hub.files[RIVER].text).title, 'Theirs'); await p.fine(); await p.close();
+  await p.click('#c-new'); await p.until('isSaved()'); assert.equal(p.hub.saves[0].file, 'pieces/river-2.json'); assert.equal(JSON.parse(p.hub.files[RIVER].text).title, 'Theirs'); await p.fine(); await p.close();
 });
 test('a new piece cannot land on top of one with the same name', async () => {
   const p = await app.page({ files, before: TOKEN }); await p.fill('#h-title', 'River'); await p.click('#h-go'); await p.click('#save'); await p.click('#r-save'); await p.until("!!document.querySelector('#r-clash')");
@@ -50,7 +50,7 @@ test('earlier versions come from GitHub, and can be undone', async () => {
 });
 test('without a token, pasting into GitHub by hand is noticed', async () => {
   const p = await app.page({ files, at: 'river', before: "navigator.clipboard.writeText=async t=>{window.copied=t};document.addEventListener('click',e=>e.target.id==='r-hand'&&e.preventDefault())" }); await p.until("source?.name==='river'"); await edit(p); await p.click('#save');
-  assert.match(await p.ask("document.querySelector('#r-hand').href"), /edit\/main\/pieces\/river\/input\/river\.json$/); await p.click('#r-hand'); assert.equal(await saved(p), 'Save');
+  assert.match(await p.ask("document.querySelector('#r-hand').href"), /edit\/main\/pieces\/river\.json$/); await p.click('#r-hand'); assert.equal(await saved(p), 'Save');
   p.hub.put(RIVER, await p.ask('copied') + '\n', 'By hand'); await p.ask("document.dispatchEvent(new Event('visibilitychange'))"); await p.until('isSaved()'); await p.fine(); await p.close();
 });
 test('a refused token and a lost connection are explained, and nothing is marked saved', async () => {

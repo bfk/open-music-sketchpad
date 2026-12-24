@@ -1,6 +1,6 @@
 const { test, before, after } = require('node:test'), assert = require('node:assert');
 const { open, text } = require('./app.js');
-const RIVER = JSON.parse(text('pieces/river/input/river.json')), show = p => p.ask('openPiece(readPiece(args[0]))', JSON.stringify(RIVER));
+const RIVER = JSON.parse(text('pieces/river.json')), show = p => p.ask('openPiece(readPiece(args[0]))', JSON.stringify(RIVER));
 let app; before(async () => { app = await open(); }); after(() => app.close());
 const blank = async p => { await p.click('[data-shape=blank]'); await p.click('#h-go'); };
 /* a place on the score: seconds, and how far down the parts */
