@@ -652,7 +652,7 @@ document.addEventListener('keydown',e=>{if(atHome||/INPUT|TEXTAREA|SELECT/.test(
 const withS=(D,f)=>{const full=S;S=D;try{return plainly(f)}finally{S=full}};
 const SCALES={dorian:[0,2,3,5,7,9,10],aeolian:[0,2,3,5,7,8,10],lydian:[0,2,4,6,7,9,11],mixolydian:[0,2,4,5,7,9,10],pentatonic:[0,2,4,7,9],'in':[0,1,5,7,8],whole:[0,2,4,6,8,10],octatonic:[0,1,3,4,6,7,9,10],chromatic:[0,1,2,3,4,5,6,7,8,9,10,11]};
 const SHAPES={
- river:{n:'River',p:'A splash, rivulets, channels breaking off, one wide current, then a lake. Whole tone turning Dorian.',f:1,fields:'Whole tone, then Dorian'},
+ ...Object.fromEntries(Object.entries(Stories).map(([k,q])=>[k,{...q,story:true}])),
  blank:{n:'Blank',p:'One empty section'},
  arch:{n:'Arch',p:'Sparse, dense, sparse',s:[['still',.25,1],['drift',.45,1.100],['mix',.85,1.200],['drift',.45,1.100],['still',.2,1.300]]},
  sync:{n:'In and out of sync',p:'Loops part and meet',s:[['still',.3,.7],['phase',.4,1.200],['phase',.85,1.500],['cells',.3,.8],['phase',.6,1.300]]},
@@ -660,47 +660,34 @@ const SHAPES={
  contrast:{n:'Contrasts',p:'Hard cuts between textures',s:[['swarm',.8,.8],['still',.2,1.200],['cells',.7,1],['still',.3,.7],['phase',.8,1.100],['swarm',.9,.7]]},
  wild:{n:'Surprise me',p:'Anything might happen',s:1}};
 const ri=n=>Math.floor(Math.random()*n);
-/* River. Whole tone and Dorian on one centre share only its root, second and flat seventh, so the channels narrow to those three and the mode changes underneath. */
-const river=(D,h,T,root)=>{const R=Math.random,rnd=(a,b)=>a+R()*(b-a),on=a=>a.map(x=>(x+root)%12),full=.5+h.den,
- plan=[['Splash',.03,[0,2,4,6,8,10],2,'Everyone at once, loud, then let it scatter.'],['Rivulets',.22,[0,2,4,6,8,10],6,'Organised chaos. Chase the falling line, then find your own way down.'],['Channels',.225,[0,2,10],3,'Break off one at a time. Keep your own loop, calmer than before.'],['Wide river',.275,[0,2,3,5,7,9,10],7,'Slow, broad, side by side. Move as one current.'],['Lake',.25,[0,2,7,9],4,'One still surface. Small disturbances pass and it closes over them.']];
- let left=T;plan.forEach(([name,f,pcs,col,note],i)=>{const d=i===4?Math.max(5,left):Math.max(5,Math.round(T*f));left-=d;D.sections.push({id:uid(),name,d,pulse:[{at:0,bpm:[null,104,72,54,54][i]}],pcs:on(pcs),col,note})});
- const[sp,rv,ch,wd,lk]=secs(),free={},P=S.lanes.filter(l=>l.kind==='pitch'),pe=S.lanes.find(l=>l.kind==='perc'),ke=S.lanes.find(l=>l.kind==='keys'),el=S.lanes.find(l=>l.kind==='tape');
+/* What the stories in stories.js are written with. S is the draft while this is in use. */
+const storyKit=(D,h,T,root)=>{const R=Math.random,rnd=(a,b)=>a+R()*(b-a),full=.5+h.den,free={},kind=k=>S.lanes.filter(l=>l.kind===k);
+ /* a part that isn't in this piece gets nothing, so stories needn't check */
+ const some=(s,l,...a)=>l?field(s,l,...a):[60];
+ /* sections: [name, share of the length, pitches above the centre, colour, note to players, pulse, more]. A pulse is a speed, null, or a list of [how far in, speed]. */
+ const plan=rows=>{let left=T;rows.forEach(([name,f,pcs,col,note,bpm=null,more],i)=>{const d=i===rows.length-1?Math.max(3,left):Math.max(3,Math.round(T*f));left-=d;D.sections.push({id:uid(),name,d,pulse:Array.isArray(bpm)?bpm.map(([u,b])=>({at:r1(u*d),bpm:b})):[{at:0,bpm}],pcs:pcs.map(x=>(x+root)%12),col,note,...more})});return secs()};
+ const cue=(o,text='',t=o.t)=>D.ev.push({id:uid(),type:'cue',lane:'',t:r1(t),d:0,text});
+ /* add something to a part, unless it's already busy or there's no room before the section ends */
  const put=(type,l,o,t,d,x)=>{if(l&&(type==='loop'||type==='staff'))t=Tempo.snap(spans(),t,true);if(!l||t<(free[l.id]||0)-.01||t>=o.e)return 0;d=Math.min(d,o.e-t);if(d<1.500)return 0;const e={id:uid(),type,lane:l.id,t:type==='loop'||type==='staff'?t:r1(t),d:Math.floor(d*10)/10,gen:1,...x};D.ev.push(e);free[l.id]=e.t+e.d;return e};
- const cloud=(dens,y0,y1,mark='dot')=>({dens:Math.round(clamp(dens,.1,12)*10)/10,y0,y1,mark}),fall=n=>{const a=[[0,rnd(.05,.2)]];for(let i=1;i<=n;i++)a.push([i/n,clamp(.12+.8*i/n+(i<n?rnd(-.16,.1):0),.05,.95)]);return{pts:a.map(q=>q.map(v=>Math.round(v*1000)/1000))}};
- const loop=(o,l,steps,k,x)=>({steps,on:Phase.euclid(Math.min(k,steps-1),steps),notes:field(o.s,l,Math.min(k,4)),groups:2,mode:'length',every:1,lens:[0,1,2,3].map(g=>steps+g),unfold:'none',...x});
- const yOf=(l,m)=>clamp(1-(m-l.lo)/(l.hi-l.lo),.06,.94),near=(l,pc,at)=>{let b=0,bd=99;for(let m=l.lo;m<=l.hi;m++)if(m%12===pc%12&&Math.abs(m-(l.lo+(l.hi-l.lo)*at))<bd)bd=Math.abs(m-(l.lo+(l.hi-l.lo)*at)),b=m;return b||l.lo};
- for(const[o,text]of[[sp,'Splash'],[rv,''],[ch,'Let go, one part at a time'],[wd,'Together'],[lk,'Still']])D.ev.push({id:uid(),type:'cue',lane:'',t:o.t,d:0,text});
- // splash: everyone falls at once, then droplets thin out
- {const d=sp.s.d;P.forEach(l=>{put('line',l,sp,sp.t,Math.max(1.500,d*rnd(.14,.24)),fall(2+ri(2)));put('cloud',l,sp,free[l.id]||sp.t,d*.35,cloud(7*full,.05,.95));put('cloud',l,sp,free[l.id]||sp.t,d*.4,cloud(2.500*full,.2,.95))});put('cloud',pe,sp,sp.t,d*.3,cloud(10*full,.05,.95,'x'));put('cloud',pe,sp,free[pe?.id]||0,d*.6,cloud(2*full,.2,.9,'x'));put('cloud',ke,sp,sp.t,d*.4,cloud(11*full,.02,.98));put('sample',el,sp,sp.t,d,{text:'Splash',gain:.8})}
- // rivulets: falling lines pass down through the parts, with quick loops, cells and spray between
- {let t=rv.t+rnd(0,2);const L=rv.s.d,falls=[];while(t<rv.e-6){falls.push(t);t+=rnd(13,21)*(1+.5*(t-rv.t)/L)/Math.sqrt(full)}
-  P.forEach((l,i)=>{const mine=falls.map(f=>f+i*rnd(1.300,2.600));mine.forEach((f,j)=>{if(!put('line',l,rv,f,rnd(4,7.500),fall(3+ri(4))))return;const a=free[l.id]+rnd(.3,2),z=(mine[j+1]??rv.e)-.5,u=(a-rv.t)/L;if(z-a<4||R()>(1.250-.55*u)*full+.15)return;const q=R();
-    if(q<.4)put('loop',l,rv,a,z-a,loop(rv,l,5+ri(5),3+ri(2),{mode:'shift',groups:2}));else if(q<.72)put('cloud',l,rv,a,z-a,cloud(rnd(2,5)*full*(1-.4*u),rnd(.05,.3),rnd(.65,.95),R()<.6?'dot':'dash'));else put('cell',l,rv,a,z-a,{notes:field(rv.s,l,5+ri(2)).sort((a,b)=>b-a),speed:2,text:'In order, tumbling'})})});
-  for(const[l,m]of[[ke,'dot'],[pe,'x']])if(l){let a=rv.t+rnd(1,5);while(a<rv.e-4){const u=(a-rv.t)/L,e=put('cloud',l,rv,a,rnd(7,16),cloud(rnd(2,6)*full*(1-.55*u),rnd(.05,.3),rnd(.6,.95),m));if(!e)break;a=free[l.id]+rnd(2,8)*(1+u)}}
-  put('sample',el,rv,rv.t+rnd(2,8),L*.8,{text:'Running water, close',gain:.5})}
- // channels: each part leaves the torrent in turn for a loop of its own length
- {const L=ch.s.d,ord=[...P].sort(()=>R()-.5),len=[7,9,10,11,8,12].sort(()=>R()-.5);ord.forEach((l,i)=>{const go=ch.t+L*(.04+.5*i/Math.max(1,ord.length));if(go-ch.t>3){(ch.s.starts??={})[l.id]=r1(go-ch.t);put('cell',l,ch,ch.t,go-ch.t-.5,{notes:field(rv.s,l,4).sort((a,b)=>b-a),speed:i>1?1:2,text:'In order, slowing'})}
-   const sp=len[i%6],x=loop(ch,l,sp,2+ri(2),{unfold:R()<.5?'none':'build'});let d=(ch.e-go)*rnd(.8,1);const M=meets({...x,t:go,d:1},ch.e-go-1).filter(m=>m>8);if(M.length)d=M.reduce((a,m)=>Math.abs(m-d)<Math.abs(a-d)?m:a);put('loop',l,ch,go,d,x);if(ch.e-free[l.id]>12)put('hold',l,ch,free[l.id]+2,rnd(7,14),{y:yOf(l,near(l,root,.5)),shape:'dim'})});
-  put('cloud',ke,ch,ch.t+L*rnd(.1,.2),L*.25,cloud(.8*full,.2,.8));put('cloud',ke,ch,ch.t+L*rnd(.6,.7),L*.22,cloud(.5*full,.1,.6));put('cloud',pe,ch,ch.t+L*rnd(.25,.4),L*.3,cloud(.5*full,.3,.8,'x'));put('hold',el,ch,ch.t+L*.35,L*.6,{y:.6,shape:'swell'})}
- // wide river: one contour for every part, first drawn, then written out in parallel
- {const L=wd.s.d,bar=240/54,bars=clamp(Math.round(L*.3/bar),1,12),gap=Math.max(1.300,L*.02),ln=(L-2*bars*bar-4*gap)/2,sc=[];for(let m=30;m<96;m++)if(wd.s.pcs.includes(m%12))sc.push(m);
-  const off=[0,-4,-9,-14,-18,-21],ok=sc.map((_,i)=>i).filter(i=>P.every((l,q)=>{const m=sc[i+(off[q]??-21)];return m>=l.lo&&m<=l.hi})),any=ok.length>3;let at=any?ok[ok.length>>1]:0;
-  const lines=t=>{if(ln<4)return;const n=4+ri(3);let v=rnd(.4,.6);const pts=Array.from({length:n+1},(_,i)=>{v=clamp(v+rnd(-.22,.22),.15,.85);return[Math.round(i/n*1000)/1000,Math.round(v*1000)/1000]});P.forEach(l=>put('line',l,wd,t,ln,{pts}))};
-  const written=(t,dyn)=>{const rh=[],tune=[];for(let b=0;b<bars;b++)rh.push(...(b===bars-1?[8]:[[8],[4,4],[4,4],[6,2],[4,2,2]][ri(5)]));for(const[j,q]of rh.entries()){if(any&&j===rh.length-1){const c=ok.filter(x=>[root%12,(root+7)%12].includes(sc[x]%12)&&Math.abs(x-at)<4);if(c.length)at=c.reduce((a,x)=>Math.abs(x-at)<Math.abs(a-at)?x:a)}/* phrases come to rest on the root or fifth */tune.push([at,q]);if(any){const c=[-2,-1,-1,1,1,2].map(x=>at+x).filter(x=>ok.includes(x));if(c.length)at=c[ri(c.length)]}}
-   P.forEach((l,q)=>{const o=off[q]??-21,n=tune.map(([i,u],j)=>({p:[Notation.plain(any?sc[i+o]:near(l,root,.5))],len:u*12,...(j?{}:{dyn})}));const e=put('staff',l,wd,t,bars*bar,{abc:Notation.write(n,96),meter:'4/4',bars});if(e)fixStaff(e)})};
-  let t=wd.t;lines(t);t+=Math.max(0,ln)+gap;written(t,'mp');t+=bars*bar+gap;lines(t);t+=Math.max(0,ln)+gap;written(t,'mf');
-  put('cloud',ke,wd,wd.t+L*.12,L*.3,cloud(.7*full,.3,.9));put('cloud',ke,wd,wd.t+L*.55,L*.35,cloud(.9*full,.2,.9));put('cloud',pe,wd,wd.t+L*.3,L*.5,cloud(.25*full,.5,.9,'x'));put('hold',el,wd,wd.t+L*.05,L*.9,{y:.85,shape:'swell'})}
- // lake: shared breaths on open fifths; in the middle ones a part ripples, then the surface closes again
- {const L=lk.s.d,n=clamp(Math.round(L/30),2,7),b=L/n,deg=[7,2,7,0],tick=[...P].sort(()=>R()-.5);for(let i=0;i<n;i++){const t=lk.t+i*b,mid=i>0&&i<n-1,w=mid?tick[i%tick.length]:null;P.forEach((l,q)=>{if(l===w){const x=loop(lk,l,5+ri(4),2,{unfold:'thin'});put('hold',l,lk,t,b*.25,{y:yOf(l,near(l,root+(deg[q]??0),.55)),shape:'dim'});put('loop',l,lk,t+b*.3,b*.62,x)}else put('hold',l,lk,t,b*.92,{y:yOf(l,near(l,root+(deg[q]??0),.55)),shape:'swell'})})
-   if(mid&&ke&&R()<.85)put('cloud',ke,lk,t+b*rnd(.15,.4),b*rnd(.2,.45),cloud(rnd(.5,1.400)*full,.05,.45));if(mid&&pe&&R()<.5)put('cloud',pe,lk,t+b*rnd(.2,.5),b*.3,cloud(.5*full,.2,.6,'x'))}
-  put('sample',el,lk,lk.t+L*.1,L*.8,{text:'Lake, almost still',gain:.35});if(ke)put('cell',ke,lk,Math.max(free[ke.id]||0,lk.e-Math.max(4,b*.2)),5,{notes:[near(ke,root,.8)],speed:.4,text:'One drop'})}};
+ /* written notes, cut at a barline if they'd run past the section */
+ const write=(l,o,t,notes,x={})=>{if(!l||!notes.length)return 0;const M=Notation.meter(x.meter||'4/4'),t0=pulseAt(t)?Tempo.snap(spans(),t,true):t,q=Tempo.quarters(spans(),t0,o.e)*24;let bars=Math.ceil(notes.reduce((a,n)=>a+n.len,0)/M.bar-1e-6);bars=Math.min(bars,Math.floor(q/M.bar+.01));if(bars<1||t0>=o.e)return 0;let u=0;const cut=[];for(const n of notes){if(u+n.len>bars*M.bar+.5)break;cut.push({...n,p:n.p.map(z=>({...z}))});u+=n.len}
+  Notation.setHairpins(cut,Notation.hairpins(cut));const e=put('staff',l,o,t0,o.e-t0,{meter:'4/4',bars,...x,abc:Notation.write(cut,M.bar)});if(e){fixStaff(e);free[l.id]=e.t+e.d}return e};
+ const cloud=(dens,y0,y1,mark='dot')=>({dens:Math.round(clamp(dens,.1,12)*10)/10,y0,y1,mark}),curve=a=>({pts:a.map(q=>q.map(v=>Math.round(clamp(v,0,1)*1000)/1000))});
+ const loop=(o,l,steps,k,x)=>({steps,on:Phase.euclid(Math.min(k,steps-1),steps),notes:some(o.s,l,Math.min(k,4)),groups:2,mode:'length',every:1,lens:[0,1,2,3].map(g=>steps+g),unfold:'none',...x});
+ const yOf=(l,m)=>l?clamp(1-(m-l.lo)/(l.hi-l.lo),.06,.94):.5,near=(l,pc,at)=>{if(!l)return 60;let b=0,bd=99;for(let m=l.lo;m<=l.hi;m++)if(m%12===pc%12&&Math.abs(m-(l.lo+(l.hi-l.lo)*at))<bd)bd=Math.abs(m-(l.lo+(l.hi-l.lo)*at)),b=m;return b||l.lo};
+ /* a tune as steps from its centre: [step or null for a rest, ticks]. It arches, and comes home. */
+ const tune=(bars,rh=[[4,4],[4,2,2],[2,2,4],[6,2],[3,1,4]])=>{const o=[];let at=0;for(let b=0;b<bars;b++)for(const q of b===bars-1?[4,4]:rh[ri(rh.length)]){o.push([at,q*12]);at=clamp(at+[-2,-1,1,1,2,-1][ri(6)]+(b<bars/2?ri(2):-ri(2)),-3,5)}o.at(-1)[0]=0;return o};
+ /* the same tune in any part's own range */
+ const sing=(tn,l,o,x={},at=.35)=>{const sc=[];for(let m=l.lo;m<=l.hi;m++)if(o.s.pcs.includes(m%12))sc.push(m);const n=o.s.pcs.length,b=Math.max(0,sc.indexOf(near(l,root,at)));return tn.map(([d,len],i)=>{let k=b+(d??0);while(k>=sc.length)k-=n;while(k<0)k+=n;return{p:d===null||!sc.length?[]:[Notation.plain(sc[Math.min(k,sc.length-1)])],len,...(i?{}:x)}})};
+ return{D,T,h,R,rnd,ri,clamp,r1,full,free,root,uid,P:kind('pitch'),pe:kind('perc')[0],ke:kind('keys')[0],el:kind('tape')[0],Notation,Tempo,Phase,spans,secs,field:some,voicing:(s,l,...a)=>l?voicing(s,l,...a):[60],meets,fixStaff,plan,cue,put,write,cloud,curve,loop,yOf,near,tune,sing,
+  own:(o,l)=>laneSecs(l.id)[o.i],late:(o,l,d)=>{if(d>.5)(o.s.starts??={})[l.id]=r1(Math.min(d,o.s.d-2))},shuffle:a=>[...a].sort(()=>R()-.5)}};
 const draft=h=>{const lanes=h.parts.filter(l=>l.on!==false).map(({on,...l})=>({...l})),T=Math.round(clamp(h.min,.5,60)*60),D={v:Format.VERSION,title:h.title||'Untitled',by:h.by||'',seed:1+ri(9999),updated:0,lanes,sections:[],ev:[]};
  const pool=SCALES[h.scale]||SCALES[['dorian','aeolian','lydian','mixolydian','pentatonic','in','octatonic'][ri(7)]],root=h.root==='any'?ri(12):+h.root,sc=pool.map(x=>(x+root)%12);
  const pl=lanes.filter(l=>l.kind!=='voice'&&l.kind!=='tape');let sh=SHAPES[h.shape].s;
  if(h.shape==='layers')sh=Array.from({length:Math.min(6,Math.max(3,pl.length))},(_,i)=>['mix',.35+i*.09,1]);
  if(h.shape==='wild')sh=Array.from({length:3+ri(4)},()=>[['still','drift','cells','swarm','phase','mix'][ri(6)],.2+Math.random()*.7,.5+Math.random()]);
  if(!sh)sh=[['',0,1]];const W=sh.reduce((a,q)=>a+q[2],0);let left=T,pcs=sc.length>6?sc.filter(()=>Math.random()<.75):[...sc];if(pcs.length<3)pcs=[...sc];if(h.shape==='blank')pcs=[...sc];
- if(SHAPES[h.shape].f){withS(D,()=>river(D,h,T,root));return D}
+ const st=SHAPES[h.shape];if(st.story){if(!h.title)D.title=st.n;withS(D,()=>{st.make(storyKit(D,h,T,root));for(const e of D.ev)if(e.type!=='cue'&&reaches(e))e.go=true});return D}
  withS(D,()=>{const bpm=[60,66,72,80,88,96][ri(6)],tx={};sh.forEach((q,i)=>{const last=i===sh.length-1,d=last?left:Math.max(5,Math.round(T*q[2]/W/5)*5);left-=d;
    if(i&&sc.length>4){const outs=sc.filter(x=>!pcs.includes(x));if(outs.length){pcs=[...pcs];pcs[ri(pcs.length)]=outs[ri(outs.length)]}}
    D.sections.push({id:uid(),name:String.fromCharCode(65+i),d:Math.max(5,d),pulse:[{at:0,bpm:null}],pcs:[...pcs],col:i%8,note:''});const o=secs().at(-1);
@@ -711,11 +698,11 @@ const draft=h=>{const lanes=h.parts.filter(l=>l.on!==false).map(({on,...l})=>({.
 
 /* ---------- home ---------- */
 const H={title:'',min:10,shape:'river',scale:'any',root:'any',den:.5,parts:lanesDef()};
-try{const q=JSON.parse(Lib.pref('new'));if(q?.parts?.length===H.parts.length)Object.assign(H,q)}catch{}
+try{const q=JSON.parse(Lib.pref('new'));if(q?.parts?.length===H.parts.length)Object.assign(H,q)}catch{}if(!SHAPES[H.shape])H.shape='river';
 let D=null;const keepH=()=>Lib.pref('new',JSON.stringify(H));
 const preview=()=>{const v=$('h-pre');withS(D,()=>{const HH=S.lanes.length*LH,W=HH*(innerWidth<700?1.500:2.400),p=TimeMap.line(total(),W/total());v.setAttribute('viewBox',`0 0 ${W} ${HH+38}`);v.innerHTML=secs().map(({s,t})=>`<rect x="${r1(p.x(t))}" width="${r1(p.w(t,s.d))}" height="38" fill="${COL[s.col]}"/>`).join('')+`<g transform="translate(0 38)">${art(p,{...SCR,hot:SCR.ink})}</g>`});
- $('h-say').textContent=H.shape==='blank'?'An empty page. You can generate material in any section later.':withS(D,()=>`${S.sections.length} sections, ${S.ev.filter(e=>e.type!=='cue').length} ideas, ${mm(total())}`)};
-const redraft=()=>{const fx=SHAPES[H.shape].fields;$('h-scale').disabled=!!fx;$('h-scale').options[0].textContent=fx||'Surprise me';$('h-scale').value=fx?'any':H.scale;for(let i=0;i<8;i++){D=draft(H);if(H.shape==='blank'||D.ev.filter(e=>e.type!=='cue').length>2)break}keepH();preview()};
+ $('h-say').textContent=H.shape==='blank'?'An empty page. You can generate material in any section later.':withS(D,()=>`${S.sections.length} sections, ${S.ev.filter(e=>e.type!=='cue').length} ideas, ${long_()}`)};
+const redraft=()=>{const fx=SHAPES[H.shape].fields;$('h-scale').disabled=!!fx;$('h-scale').options[0].textContent=fx||'Surprise me';$('h-scale').value=fx?'any':H.scale;$('h-about').textContent=SHAPES[H.shape].about||'';$('h-about').hidden=!SHAPES[H.shape].about;$('h-title').placeholder=SHAPES[H.shape].story?SHAPES[H.shape].n:'Untitled';for(let i=0;i<8;i++){D=draft(H);if(H.shape==='blank'||D.ev.filter(e=>e.type!=='cue').length>2)break}keepH();preview()};
 const list=()=>{const q=Lib.all('piece');$('h-list').innerHTML=q.length?q.map(x=>`<li><button data-open="${esc(x.id)}"><b>${esc(x.title||'Untitled')}</b><small>${mm(x.len)} long. ${when(x.updated)}</small></button><button data-dup="${esc(x.id)}" aria-label="Duplicate ${esc(x.title)}">Copy</button><button data-rm="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">Delete</button></li>`).join(''):'<li><p>Nothing here yet. Pieces you start will be listed here.</p></li>'};
 const home=()=>{stop();if(mark0)done();atHome=true;Lib.pref('cur',null);cur=null;sel=null;if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{}panel();$('home').hidden=false;$('home').scrollTop=0;list();redraft()};
 const open=id=>{const q=Lib.get(id);if(!q)return home();let n,o;try{n=Upgrade.run(JSON.parse(q.json));o=Format.problems(n)}catch{o=['The file is damaged.']}if(o.length){console.warn(o);say("That piece won't open. "+o[0]);if(!atHome||$('home').hidden)home();return}stop();S=n;cur=id;atHome=false;Lib.pref('cur',id);[past,future]=Lib.history(id).map(a=>a.map(j=>/"v":1,/.test(j.slice(0,12))?JSON.stringify(Upgrade.run(JSON.parse(j))):j));sel=null;pos=0;focus='';$('home').hidden=true;setTool('select');fit();panel();tag(link().repo)};
@@ -751,11 +738,11 @@ const bindRepo=()=>{if($('r-link'))$('r-link').onclick=()=>{const[o,n]=REPO.spli
   $('c-see').onclick=()=>{if(!shelf.some(q=>q.name===name))shelf.push({name,file:Repo.file(name)});fromRepo(name)};$('c-new').onclick=()=>{let i=2;while(shelf.some(q=>q.name===`${name}-${i}`))i++;$('r-name').value=`${name}-${i}`;go(`${name}-${i}`,[])};
   $('c-over').onclick=()=>{if(!c.dataset.sure){c.dataset.sure=1;$('c-over').textContent='Replace it?';return}go(name,[Repo.hash(text)])}};
  if($('r-save'))$('r-save').onclick=()=>go(nm(),link().repo===nm()?link().seen:[])};
-const buildHome=()=>{$('h-repo').onclick=e=>{const b=e.target.closest('button');if(b)fromRepo(b.dataset.repo)};$('h-shapes').innerHTML=Object.entries(SHAPES).map(([k,q])=>`<button data-shape="${k}" aria-pressed="${H.shape===k}"><b>${q.n}</b><small>${q.p}</small></button>`).join('');
+const buildHome=()=>{$('h-repo').onclick=e=>{const b=e.target.closest('button');if(b)fromRepo(b.dataset.repo)};for(const[id,f]of[['h-stories',q=>q.story],['h-shapes',q=>!q.story]])$(id).innerHTML=Object.entries(SHAPES).filter(q=>f(q[1])).map(([k,q])=>`<button data-shape="${k}" aria-pressed="${H.shape===k}"><b>${q.n}</b><small>${q.p}</small></button>`).join('');
  $('h-title').value=H.title;$('h-min').value=H.min;$('h-den').value=H.den;$('h-scale').innerHTML=[['any','Surprise me'],['dorian','Dorian'],['aeolian','Aeolian (minor)'],['mixolydian','Mixolydian'],['lydian','Lydian'],['pentatonic','Pentatonic'],['in','In scale (Japanese)'],['whole','Whole tone'],['octatonic','Octatonic'],['chromatic','Chromatic']].map(q=>`<option value="${q[0]}" ${q[0]===H.scale?'selected':''}>${q[1]}</option>`).join('');
  $('h-root').innerHTML=[['any','Any'],...PC.map((n,i)=>[i,n])].map(q=>`<option value="${q[0]}" ${String(q[0])===String(H.root)?'selected':''}>${q[1]}</option>`).join('');
  $('h-parts').innerHTML=H.parts.map((l,i)=>(i<4?`<span>${i+1}</span>`:`<input type="checkbox" id="h-on${i}" aria-label="Include ${esc(l.name)}" ${l.on===false?'':'checked'}>`)+`<input id="h-n${i}" aria-label="Name of part ${i+1}" value="${esc(l.name)}"><input id="h-w${i}" aria-label="Instruments for part ${i+1}" placeholder="${['Flute, Violin','Clarinet, Alto sax','Viola, Horn','Cello, Bassoon','Any percussion','Piano','Speaker','Samples'][i]}" value="${esc(l.who)}">`).join('');
- $('h-shapes').onclick=e=>{const b=e.target.closest('button');if(!b)return;H.shape=b.dataset.shape;for(const q of $('h-shapes').children)q.setAttribute('aria-pressed',q===b);redraft()};
+ for(const id of['h-stories','h-shapes'])$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;H.shape=b.dataset.shape;for(const q of document.querySelectorAll('[data-shape]'))q.setAttribute('aria-pressed',q===b);redraft()};
  $('h-again').onclick=redraft;$('h-title').oninput=e=>{H.title=e.target.value;D.title=H.title||'Untitled';keepH()};$('h-min').onchange=e=>{H.min=clamp(parseFloat(e.target.value)||10,.5,60);e.target.value=H.min;redraft()};$('h-den').onchange=e=>{H.den=+e.target.value;redraft()};$('h-scale').onchange=e=>{H.scale=e.target.value;redraft()};$('h-root').onchange=e=>{H.root=e.target.value;redraft()};
  H.parts.forEach((l,i)=>{const same=()=>D.lanes.find(q=>q.id===l.id);$('h-n'+i).oninput=e=>{l.name=e.target.value;if(same())same().name=l.name;keepH()};$('h-w'+i).oninput=e=>{l.who=e.target.value;if(same())same().who=l.who;keepH()};if(i>3)$('h-on'+i).onchange=e=>{l.on=e.target.checked;redraft()}});
  $('h-go').onclick=()=>{const n=D;H.title='';$('h-title').value='';create(n)};
