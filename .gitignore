@@ -2,3 +2,5 @@ pieces/*/private/
 references/local/
 .DS_Store
 pieces/index.json
+
+build/

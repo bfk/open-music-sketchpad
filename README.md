@@ -95,6 +95,12 @@ If someone else has saved a newer version, the one-tap save stops and asks. A sa
 
 `node tools/pieces.js` checks and tidies pieces edited by hand.
 
+### Score and parts
+
+When a piece changes on `main`, GitHub prints its score, a part for each instrument and the timing sheet, and puts them on the [scores branch](https://github.com/bfk/open-music-sketchpad/tree/scores). It takes a minute or two. That branch holds only the current set and keeps no history, so PDFs don't build up in the repo. To print them yourself, run `node tools/render.js` with Node 22 and Chrome.
+
+The app's own **Make PDF** is for quick copies. The ones on the scores branch are sharper in print.
+
 Files hold one event per line, so a pull request shows what changed in the music. See [FORMAT.md](FORMAT.md) for the format, and how to change it.
 
 ## Folders
@@ -102,9 +108,9 @@ Files hold one event per line, so a pull request shows what changed in the music
 ```
 index.html    forwards to the app, for GitHub Pages
 app/          the sketchpad. No build step
-pieces/       real pieces, one folder each, with input/ and output/
+pieces/       real pieces, one folder each
 examples/     a made-up piece, laid out the same way
-tools/        pieces.js checks and tidies pieces
+tools/        pieces.js checks and tidies pieces, render.js prints them
 tests/        phasing, notation, transposition, saving, and every piece in the repo
 references/   links to scores worth studying
 ```
