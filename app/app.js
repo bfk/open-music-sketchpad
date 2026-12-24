@@ -1,4 +1,4 @@
-/* Open score sketchpad. No build step: edit and reload. */
+/* Open music sketchpad. No build step: edit and reload. */
 {
 const G=GLYPHS;
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');

@@ -1,8 +1,8 @@
-# openscore
+# Open music sketchpad
 
 A sketchpad for semi-graphic, flexibly scored music, made for mixed-ability ensembles in the spirit of [CoMA's open scores](https://www.coma.org/our-music/about-our-music/). You draw on a timeline in minutes and seconds, hear a rough realisation, and export a score, individual parts and a timing sheet.
 
-This project isn't affiliated with CoMA, or with the MuseScore community's separate [OpenScore](https://musescore.org/en/node/252436) transcription project.
+This project isn't affiliated with CoMA.
 
 ## Run it
 
