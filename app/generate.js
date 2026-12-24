@@ -1,4 +1,4 @@
-/* ---------- generate ---------- */
+/* Fills empty parts of a section. */
 const generateOptions = { tex: 'mix', den: 0.5 };
 /* Draft material for one section. Skips parts that already have something, and any not in ids. */
 const makeMaterial = (o0, tex, den, ids, beat) => {

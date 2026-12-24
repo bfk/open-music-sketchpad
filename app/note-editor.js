@@ -1,4 +1,4 @@
-/* ---------- note entry ---------- */
+/* Entering notes in the side panel. */
 const noteEditor = { id: '', i: -1, chord: false, pi: 0, len: 24, dot: false, trip: 0 };
 const noteIcon = n =>
   `<svg viewBox="0 0 16 24" width="14" height="22" aria-hidden="true"><ellipse cx="6" cy="19" rx="4.500" ry="3" fill="${n >= 48 ? 'none' : 'currentColor'}" stroke="currentColor" stroke-width="1.800"/>${n < 96 ? '<path d="M10.500 18V3" stroke="currentColor" stroke-width="1.600"/>' : ''}${n < 24 ? '<path d="M10.500 3c0 4 4 4 3.500 9" fill="none" stroke="currentColor" stroke-width="1.600"/>' : ''}${n < 12 ? '<path d="M10.500 8c0 4 4 4 3.500 9" fill="none" stroke="currentColor" stroke-width="1.600"/>' : ''}</svg>`;

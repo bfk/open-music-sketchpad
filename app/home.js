@@ -1,12 +1,6 @@
-/* ---------- home ---------- */
+/* The first screen, and opening pieces. */
 const draftOptions = { title: '', min: 10, shape: 'river', scale: 'any', root: 'any', den: 0.5, parts: defaultParts() };
-try {
-  const q = JSON.parse(Lib.pref('new'));
-  if (q?.parts?.length === draftOptions.parts.length) Object.assign(draftOptions, q);
-} catch {}
-if (!SHAPES[draftOptions.shape]) draftOptions.shape = 'river';
 let currentDraft = null;
-const rememberDraftOptions = () => Lib.pref('new', JSON.stringify(draftOptions));
 const drawPreview = () => {
   const v = $('h-pre');
   withPiece(currentDraft, () => {
@@ -43,127 +37,77 @@ const newDraft = () => {
     currentDraft = makeDraft(draftOptions);
     if (draftOptions.shape === 'blank' || currentDraft.ev.filter(e => e.type !== 'cue').length > 2) break;
   }
-  rememberDraftOptions();
   drawPreview();
 };
-const listPieces = () => {
-  const q = Lib.all('piece');
-  $('h-list').innerHTML = q.length
-    ? q
-        .map(
-          x =>
-            `<li><button data-open="${esc(x.id)}"><b>${esc(x.title || 'Untitled')}</b><small>${formatTime(x.len)} long. ${formatWhen(x.updated)}</small></button><button data-dup="${esc(x.id)}" aria-label="Duplicate ${esc(x.title)}">Copy</button><button data-rm="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">Delete</button></li>`,
-        )
-        .join('')
-    : '<li><p>Nothing here yet. Pieces you start will be listed here.</p></li>';
+const listLeftovers = () => {
+  const q = leftovers();
+  $('h-left').hidden = !q.length;
+  $('h-list').innerHTML = q
+    .map(
+      x =>
+        `<li><button data-open="${esc(x.id)}"><b>${esc(x.title || 'Untitled')}</b><small>${x.kind === 'version' ? 'A saved version. ' : ''}${formatTime(x.len)} long. ${formatWhen(x.updated)}</small></button><button data-rm="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">Delete</button></li>`,
+    )
+    .join('');
 };
 const goHome = () => {
   stopPlaying();
   if (beforeEdit) endEdit();
   atHome = true;
-  Lib.pref('cur', null);
-  currentId = null;
+  source = null;
+  leftoverId = null;
+  undoSteps = [];
+  redoSteps = [];
   selected = null;
-  if (location.hash)
-    try {
-      history.replaceState(null, '', location.pathname + location.search);
-    } catch {}
+  setAddress('');
+  writeTabCopy();
   showPanel();
   $('home').hidden = false;
   $('home').scrollTop = 0;
-  listPieces();
+  listLeftovers();
   newDraft();
 };
-const openPiece = id => {
-  const q = Lib.get(id);
-  if (!q) return goHome();
-  let n, o;
-  try {
-    n = Upgrade.run(JSON.parse(q.json));
-    o = Format.problems(n);
-  } catch {
-    o = ['The file is damaged.'];
-  }
-  if (o.length) {
-    console.warn(o);
-    showMessage("That piece won't open. " + o[0]);
-    if (!atHome || $('home').hidden) goHome();
-    return;
-  }
+/* Put a piece on the screen. from is the repo piece it came from, if any. */
+const openPiece = (p, from = null, { undo = [], saved } = {}) => {
   stopPlaying();
-  piece = n;
-  currentId = id;
+  piece = p;
+  source = from;
+  saveConflict = handedOver = null;
+  leftoverId = null;
   atHome = false;
-  Lib.pref('cur', id);
-  [undoSteps, redoSteps] = Lib.history(id).map(a =>
-    a.map(j => (/"v":1,/.test(j.slice(0, 12)) ? JSON.stringify(Upgrade.run(JSON.parse(j))) : j)),
-  );
+  undoSteps = undo;
+  redoSteps = [];
   selected = null;
   playhead = 0;
   focusGroup = '';
   $('home').hidden = true;
   setTool('select');
   showWhole();
+  savedAs = saved ?? (from ? pieceHash() : '');
   showPanel();
-  setAddress(repoLink().repo);
+  setAddress(from?.name || '');
+  workChanged();
 };
-const createPiece = n => {
-  const id = uid() + uid();
-  n.updated = Date.now();
-  Lib.put({
-    id,
-    kind: 'piece',
-    title: n.title,
-    updated: n.updated,
-    len: n.sections.reduce((a, s) => a + s.d, 0),
-    json: JSON.stringify(n),
-  });
-  openPiece(id);
-};
-/* Pieces kept in the repo. The list comes from GitHub, or from pieces/index.json where the page can't reach it. Opening one makes your own copy. */
-const REPO = Repo.which(location, 'bfk/open-music-sketchpad'),
-  canReachGitHub = !window.claude; /* inside Claude the page can't call GitHub */
-const githubToken = () => Lib.pref('token') || '',
-  github = Repo.make(REPO, (u, o) => fetch(u, o), githubToken);
+
+/* ---------- pieces in the repo ---------- */
 let repoPieces = [];
-const fetchLocal = async f => {
-  for (const b of ['../', './'])
-    try {
-      const q = await fetch(b + f, { cache: 'no-cache' });
-      if (q.ok) return await q.text();
-    } catch {}
-  return null;
-};
-/* what's on GitHub now; the copy served with the page can lag a minute behind a save */
-const fetchRepoPiece = async q => {
-  if (canReachGitHub)
-    try {
-      const g = await github.read(q.file);
-      if (g) return g.text;
-    } catch (e) {
-      console.warn(e);
-    }
-  return fetchLocal(q.file);
-};
 const loadRepoPieces = async () => {
-  let a = null;
-  if (canReachGitHub)
-    try {
-      a = await github.list();
-    } catch (e) {
-      console.warn(e);
+  const say = h => ($('h-repo').innerHTML = `<li><p>${h}</p></li>`);
+  if (!repoPieces.length) say('Asking GitHub');
+  try {
+    repoPieces = (await github.list()).sort((a, b) => !!a.example - !!b.example || (a.name < b.name ? -1 : 1));
+  } catch (e) {
+    console.warn(e);
+    if (!repoPieces.length) {
+      say(`${esc(e.status ? e.message : 'GitHub could not be reached.')} <button id="h-retry">Try again</button>`);
+      $('h-retry').onclick = loadRepoPieces;
     }
-  if (!a && location.protocol !== 'file:')
-    try {
-      a = JSON.parse(await fetchLocal('pieces/index.json'));
-    } catch {}
-  repoPieces = (a || []).sort((a, b) => !!a.example - !!b.example || (a.name < b.name ? -1 : 1));
-  $('h-shelf').hidden = !repoPieces.length;
-  $('h-ex').hidden = repoPieces.some(q => q.example);
+    return;
+  }
+  const label = n => (n[0].toUpperCase() + n.slice(1)).replace(/-/g, ' ');
   $('h-repo').innerHTML = repoPieces
     .map(
       q =>
-        `<li><button data-repo="${esc(q.name)}"><b>${esc(q.title || q.name)}</b><small>${q.example ? 'Example' : 'pieces/' + esc(q.name)}</small></button></li>`,
+        `<li><button data-repo="${esc(q.name)}"><b>${esc(label(q.name))}</b><small>${q.example ? 'Example' : 'pieces/' + esc(q.name)}</small></button></li>`,
     )
     .join('');
 };
@@ -173,39 +117,23 @@ const setAddress = n => {
     history.replaceState(null, '', location.pathname + location.search + (n ? '#' + n : ''));
   } catch {}
 };
-const openFromRepo = async name => {
-  const q = repoPieces.find(q => q.name === name);
-  if (!q) return false;
+const addressName = () => {
   try {
-    const t = await fetchRepoPiece(q);
-    if (!t) throw Error('It could not be reached.');
-    const n = Upgrade.run(JSON.parse(t)),
-      o = Format.problems(n);
-    if (o.length) throw Error(o[0]);
-    const h = Repo.hash(t),
-      mine = Lib.all('piece').find(x => x.repo === name && x.seen?.includes(h));
-    if (mine) {
-      openPiece(mine.id);
-      setAddress(name);
-      return true;
-    }
-    const id = 'repo-' + name + '-' + h;
-    n.updated = Date.now();
-    Lib.put({
-      id,
-      kind: 'piece',
-      title: n.title,
-      updated: n.updated,
-      len: n.sections.reduce((a, s) => a + s.d, 0),
-      json: JSON.stringify(n),
-      ...(q.example ? {} : { repo: name, seen: [h] }),
-    });
-    openPiece(id);
-    setAddress(name);
+    return decodeURIComponent(location.hash.slice(1));
+  } catch {
+    return '';
+  }
+};
+const openFromRepo = async name => {
+  const q = repoPieces.find(q => q.name === name) || { name, file: Repo.file(name) };
+  try {
+    const got = await github.read(q.file);
+    if (!got) throw Error("It isn't in the repo.");
+    openPiece(readPiece(got.text), q.example ? null : { name, seen: [Repo.hash(got.text)] });
     return true;
   } catch (e) {
     console.warn(e);
-    showMessage("That piece wouldn't load. " + (e.message || ''));
+    showMessage("That piece won't open. " + (e.message || ''));
     return false;
   }
 };

@@ -1,3 +1,4 @@
+/* Draws every kind of event, and the bands above the parts. */
 const envelope = (sh, u) =>
   sh === 'cresc'
     ? 0.12 + 0.88 * u

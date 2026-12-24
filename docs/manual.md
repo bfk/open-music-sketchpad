@@ -28,7 +28,8 @@ Open music sketchpad is for sketching music that mixes drawing with ordinary not
 2. Tap **Try another** until one interests you. Set the title, minutes and fullness if you like.
 3. Tap **Open this draft**, then **Play**.
 4. Tap something you don't like, and move it, change it or delete it.
-5. Tap **Undo** freely. It works even after you close the piece and come back.
+5. Tap **Undo** freely.
+6. Tap **Save** if you want to keep it. Otherwise it's gone when you close the tab.
 
 To start with nothing on the page, choose **Blank**.
 
@@ -126,7 +127,7 @@ Choose a tool, then drag along a part. Tapping also works for everything except 
 | **Loop** | Repeat a rhythm in groups that drift apart and meet | See [Loops](#loops) |
 | **Notes** | Read ordinary notation | See [Writing notes](#writing-notes) |
 | **Poem** | Speak the words | The width shows how long the line should take |
-| **Sample** | Play a sound file | Name it now, add the audio later |
+| **Sample** | Play a sound file | Only the name is saved, not the audio |
 | **Cue** | Watch the conductor | Goes across every part, and is numbered |
 | **Note** | Read an instruction | Plain text on one part |
 
@@ -233,28 +234,36 @@ These are warnings, not rules. If you meant it, leave it.
 
 ## Saving and sharing
 
-Pieces save as you work, **in this browser on this device only**. To use a piece on another device, or be sure you won't lose it, save it to the repo or to a file.
+A piece is either a **sketch**, which isn't kept anywhere, or it's **saved in the repo** on GitHub. The button at the top right tells you which: it says **Save** when there's something to lose, and **Saved** when there isn't.
 
-| To | Do this |
-|---|---|
-| Try something drastic | **Piece → Save a version**. You can go back to it later |
-| Keep a copy yourself | **Piece → Save to a file**, and **Open a saved file** on the first screen |
-| Share it, and get the PDFs made | **Piece → Save to the repo** |
+- **To play around,** ignore it. Close the tab and the sketch is gone.
+- **To keep something,** tap **Save**. The first time, you choose a folder name.
 
-### Saving to the repo
+If you leave with unsaved changes, the app asks first. Reloading the page brings back what you were doing in that tab, but don't count on that instead of saving.
 
-There are two ways:
+### Setting up one-tap saving
 
-- **Copy and open GitHub** copies the piece and opens the right page. Paste, then commit. If the piece is already there, select everything before you paste. There's nothing to set up.
-- **Save to repo** does it in one tap. **Set up one-tap saving** walks you through making a GitHub token first. Give it access to this repo only, with *Contents: read and write* and a short expiry. The token stays in your browser. Never put it in a message or a file.
+Tap **Save**, then **Set up one-tap saving**, and follow the steps to make a GitHub token. Give it access to this repo only, with *Contents: read and write* and a short expiry. Never put it in a message or a file.
 
-If someone else saved a newer version, the app stops and asks before replacing anything.
+Your browser keeps the token but may forget it after a while, so let your password manager save it as well.
 
-Pieces in the repo are listed on the first screen. Opening one makes your own copy, so you can't spoil the original. **Copy a link to this piece** gives you an address to send people.
+Without a token, use **Copy and open GitHub**. Paste, then commit. If the piece is already there, select everything before you paste. When you come back to the app, it checks that the piece arrived.
+
+### Earlier versions
+
+GitHub keeps every save. **Piece → Show earlier versions** lists them, and **Go back to this** opens one. Undo returns you to where you were. The old version only replaces the current one if you save it.
+
+### Sharing
+
+- **Copy a link to this piece** gives you an address to send people. It opens the last version you saved.
+- If someone else saved a newer version, the app stops and asks before replacing anything.
+- **Piece → Save to a file** makes a copy that doesn't need GitHub, and **Open a file** on the first screen opens it.
 
 **The repo is public.** Don't save someone else's words or music there until they've agreed. See [pieces/README.md](../pieces/README.md).
 
-Audio files are never saved with a piece. They stay on the device where you added them.
+Audio isn't saved with a piece, only the name of the file. You hear it until you close the page, then you need to choose the file again.
+
+To rename or delete a piece, do it on GitHub, in the `pieces` folder.
 
 ## Printing
 
@@ -298,7 +307,7 @@ For the conductor:
 
 You don't need an account to look at a piece or listen to it.
 
-1. Open the link you were sent. It makes your own copy, so nothing you do changes the original.
+1. Open the link you were sent. Nothing you do changes the original.
 2. Tap **Play** and follow the coloured sections.
 3. Use the **Poem** tool on the Voice part to place a line. Drag its end until the timing feels right. Two words a second is relaxed speech.
 4. To send your work back, use **Piece → Save to a file** and send the file.
@@ -310,12 +319,14 @@ Check that you're happy for your words to be public before they go in the repo.
 | Problem | Try |
 |---|---|
 | The app looks out of date | Close the tab and open it again |
-| A piece isn't on this device | It was saved in another browser. Save it to the repo or a file from there |
+| A piece isn't on the first screen | It was never saved. Only pieces in the repo are listed |
+| A sample is silent or just hiss | Choose the audio file again. It isn't saved with the piece |
 | A drag scrolls the page instead | Tap the item first, then drag it |
 | Nothing happens when I draw | Check which part you're over, and that a tool is chosen |
 | The staff says *Free time* | There's no pulse there. Tap the Pulse strip to set one |
 | A loop or staff jumps when I move it | It's moving to the nearest beat |
-| The one-tap save is refused | The token has probably expired. Tap **Forget token** and make a new one |
+| Save asks for a token again | The browser forgot it. Fill it in from your password manager |
+| The save is refused | The token has probably expired. Tap **Forget token** and make a new one |
 | No new PDFs on the scores branch | Wait a couple of minutes, then look at **Scores** under the repo's [Actions](https://github.com/bfk/open-music-sketchpad/actions) |
 
 ## What it can't do yet

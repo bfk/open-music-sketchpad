@@ -1,4 +1,4 @@
-/* ---------- side panel ---------- */
+/* The side panel for whatever is selected. */
 const textField = (id, l, v, o = '') => `<label for="${id}">${l}</label><input id="${id}" value="${esc(v)}" ${o}>`;
 const sliderField = (id, l, v, a, b, s) =>
   `<label for="${id}">${l}</label><input type="range" id="${id}" min="${a}" max="${b}" step="${s}" value="${v}">`;
@@ -347,7 +347,7 @@ const showPanel = () => {
       h += textField('i-text', e.type === 'sample' ? 'What it is' : 'Text', e.text);
     if (e.type === 'sample')
       h +=
-        `<label for="i-file">Audio file</label><input type="file" id="i-file" accept="audio/*"><p>${e.file ? 'Loaded: ' + esc(e.file) + '. ' : ''}Audio stays on this device only.</p>` +
+        `<label for="i-file">Audio file</label><input type="file" id="i-file" accept="audio/*"><p>${sampleBuffers[e.id] ? 'Loaded: ' + esc(e.file) + '. ' : e.file ? 'Uses ' + esc(e.file) + '. Choose it again to hear it. ' : ''}Audio isn\'t saved with the piece. You hear it until you close this page.</p>` +
         sliderField('i-gain', 'Level', e.gain, 0, 1, 0.05);
     if (e.type === 'hold')
       h += choiceField('i-shape', 'Shape', e.shape, [
@@ -521,9 +521,6 @@ const showPanel = () => {
           const c = startAudio(),
             q = await c.decodeAudioData(b.slice(0));
           sampleBuffers[e.id] = q;
-          await sampleStore('readwrite', s => s.put(b, e.id)).catch(() =>
-            showMessage('Loaded for now, but this browser would not keep it'),
-          );
           makeEdit(() => {
             const n = E();
             n.file = f.name;
@@ -542,12 +539,7 @@ const showPanel = () => {
       const n = JSON.parse(JSON.stringify(E()));
       n.id = uid();
       n.t = clamp(round1(n.t + (n.d || 10) + 1), 0, Math.max(0, totalTime() - n.d));
-      if (sampleBuffers[e.id]) {
-        sampleBuffers[n.id] = sampleBuffers[e.id];
-        sampleStore('readonly', s => s.get(e.id))
-          .then(b => b && sampleStore('readwrite', s => s.put(b, n.id)))
-          .catch(() => {});
-      }
+      if (sampleBuffers[e.id]) sampleBuffers[n.id] = sampleBuffers[e.id];
       makeEdit(() => piece.ev.push(n));
       selected = { k: 'ev', id: n.id };
       redraw();
@@ -870,81 +862,34 @@ const showPanel = () => {
       `<p>${playerCount() ? playerCount() + ' players across the parts. Tap a part name to change its count.' : ''}</p>` +
       `<div class="acts"><button id="p-roll">New realisation</button></div><p>A new realisation scatters the clouds and cells differently. The score's instructions stay the same.</p>
   <h3>Parts and instruments</h3><p>List instruments with commas, such as Clarinet, Alto sax, Viola. Exported parts then come out in the right key and clef.</p><div class="names">${piece.lanes.map(l => `<input id="n-${esc(l.id)}" aria-label="Name of ${esc(l.name)}" value="${esc(l.name)}"><input id="w-${esc(l.id)}" aria-label="Instruments for ${esc(l.name)}" placeholder="Instruments" value="${esc(l.who)}">`).join('')}</div>
-  <h3>Saved versions</h3><p>Your piece saves as you go. Save a version before you try something drastic.</p><div class="two"><input id="v-name" aria-label="Version name" placeholder="Name, if you like"><div class="acts tight"><button id="v-save">Save a version</button></div></div>${
-    savedVersions().length
-      ? `<ul class="rows">${savedVersions()
-          .map(
-            q =>
-              `<li><span>${esc(q.title)}<small>${formatWhen(q.updated)}</small></span><button data-back="${esc(q.id)}">Go back to this</button><button data-vdel="${esc(q.id)}">Delete</button></li>`,
-          )
-          .join('')}</ul>`
-      : ''
-  }
-  ${repoPanel()}
+  ${savePanel()}
   <h3>Check for players</h3>${c.length ? `<ul class="chk">${c.map((q, i) => `<li><button data-c="${i}">${esc(q.m)}</button></li>`).join('')}</ul>` : '<p>Nothing to flag.</p>'}
   <h3>Take it away</h3>${
-    downloads
-      ? choiceField('p-which', 'PDF of', printOptions.which, [
-          ['', 'Full score, in concert pitch'],
-          ['*', 'Every part, in one file'],
-          ...partGroups().map(q => [q.id, esc(q.name)]),
-        ]) +
-        `<div id="p-rd" ${printOptions.which ? '' : 'hidden'}>${choiceField('p-read', 'Written for', printOptions.read, [['auto', 'The instruments listed for each part'], ...Notation.READ.map(q => [q.id, q.label])])}${choiceField(
-          'p-oct',
-          'Octave',
-          printOptions.oct,
-          [
-            ['auto', 'Choose one that fits the clef'],
-            [0, 'Exact transposition'],
-            [1, 'One octave higher'],
-            [-1, 'One octave lower'],
-          ],
-        )}</div><label class="tick"><input type="checkbox" id="p-hide" ${printOptions.hide ? 'checked' : ''}> Leave out staves that rest for a whole line</label>`
-      : ''
-  }<div class="acts">${downloads ? '<button id="p-pdf" class="go">Make PDF</button><button id="p-share" hidden>Share or print it</button><button id="p-svg">Drawing as SVG</button><button id="p-json">Save to a file</button>' : ''}<button id="p-md">Copy timing sheet</button></div><textarea id="p-out" readonly hidden aria-label="Timing sheet"></textarea>
+    choiceField('p-which', 'PDF of', printOptions.which, [
+      ['', 'Full score, in concert pitch'],
+      ['*', 'Every part, in one file'],
+      ...partGroups().map(q => [q.id, esc(q.name)]),
+    ]) +
+    `<div id="p-rd" ${printOptions.which ? '' : 'hidden'}>${choiceField('p-read', 'Written for', printOptions.read, [['auto', 'The instruments listed for each part'], ...Notation.READ.map(q => [q.id, q.label])])}${choiceField(
+      'p-oct',
+      'Octave',
+      printOptions.oct,
+      [
+        ['auto', 'Choose one that fits the clef'],
+        [0, 'Exact transposition'],
+        [1, 'One octave higher'],
+        [-1, 'One octave lower'],
+      ],
+    )}</div><label class="tick"><input type="checkbox" id="p-hide" ${printOptions.hide ? 'checked' : ''}> Leave out staves that rest for a whole line</label>`
+  }<div class="acts"><button id="p-pdf" class="go">Make PDF</button><button id="p-share" hidden>Share or print it</button><button id="p-svg">Drawing as SVG</button><button id="p-json">Save to a file</button><button id="p-md">Copy timing sheet</button></div><textarea id="p-out" readonly hidden aria-label="Timing sheet"></textarea>
 `;
     bindLive('p-title', v => (piece.title = v));
     bindLive('p-by', v => (piece.by = v));
-    bindRepoPanel();
+    bindSavePanel();
     for (const l of piece.lanes) {
       bindLive('n-' + l.id, v => (partById(l.id).name = v));
       bindLive('w-' + l.id, v => (partById(l.id).who = v));
     }
-    $('v-save').onclick = () => {
-      const n = $('v-name').value.trim() || 'Version ' + (savedVersions().length + 1);
-      Lib.put({
-        id: uid() + uid(),
-        kind: 'version',
-        of: currentId,
-        title: n,
-        updated: Date.now(),
-        len: totalTime(),
-        json: JSON.stringify(piece),
-      });
-      showMessage('Saved as ' + n);
-      refreshPanel();
-    };
-    a.querySelectorAll('[data-back]').forEach(
-      b =>
-        (b.onclick = () => {
-          const q = Lib.get(b.dataset.back);
-          makeEdit(() => (piece = Upgrade.run(JSON.parse(q.json))));
-          refreshPanel();
-          showMessage('Back to ' + q.title + '. Undo returns to where you were');
-        }),
-    );
-    a.querySelectorAll('[data-vdel]').forEach(
-      b =>
-        (b.onclick = () => {
-          if (!b.dataset.sure) {
-            b.dataset.sure = 1;
-            b.textContent = 'Delete it?';
-            return;
-          }
-          Lib.del(b.dataset.vdel);
-          refreshPanel();
-        }),
-    );
     $('p-roll').onclick = () => {
       makeEdit(() => (piece.seed = 1 + Math.floor(Math.random() * 9999)));
       showMessage('Realisation ' + piece.seed);
@@ -970,7 +915,7 @@ const showPanel = () => {
         $('p-out').select();
       }
     };
-    if (downloads) {
+    {
       $('p-which').onchange = x => {
         printOptions.which = x.target.value;
         $('p-rd').hidden = !printOptions.which;
@@ -978,10 +923,10 @@ const showPanel = () => {
       $('p-read').onchange = x => (printOptions.read = x.target.value);
       $('p-oct').onchange = x => (printOptions.oct = x.target.value);
       $('p-hide').onchange = x => (printOptions.hide = x.target.checked);
-      $('p-json').onclick = () => saveFile('json', Format.text(piece));
+      $('p-json').onclick = () => saveFile(typedFile('json', Format.text(piece)));
       $('p-svg').onclick = async () => {
         await Engrave.load();
-        saveFile('svg', stripSvg());
+        saveFile(typedFile('svg', stripSvg()));
       };
       $('p-pdf').onclick = savePdf;
     }

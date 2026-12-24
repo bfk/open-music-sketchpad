@@ -1,3 +1,4 @@
+/* Sets up the first screen and opens whatever the address names. */
 const buildHome = () => {
   $('h-man').href = `https://github.com/${REPO}/blob/main/docs/manual.md`;
   $('h-repo').onclick = e => {
@@ -58,7 +59,6 @@ const buildHome = () => {
   $('h-title').oninput = e => {
     draftOptions.title = e.target.value;
     currentDraft.title = draftOptions.title || 'Untitled';
-    rememberDraftOptions();
   };
   $('h-min').onchange = e => {
     draftOptions.min = clamp(parseFloat(e.target.value) || 10, 0.5, 60);
@@ -82,12 +82,10 @@ const buildHome = () => {
     $('h-n' + i).oninput = e => {
       l.name = e.target.value;
       if (same()) same().name = l.name;
-      rememberDraftOptions();
     };
     $('h-w' + i).oninput = e => {
       l.who = e.target.value;
       if (same()) same().who = l.who;
-      rememberDraftOptions();
     };
     if (i > 3)
       $('h-on' + i).onchange = e => {
@@ -96,56 +94,44 @@ const buildHome = () => {
       };
   });
   $('h-go').onclick = () => {
-    const n = currentDraft;
+    const p = currentDraft;
     draftOptions.title = '';
     $('h-title').value = '';
-    createPiece(n);
+    openPiece(p);
   };
-  $('h-ex').onclick = () => createPiece(examplePiece());
   $('h-file').onchange = async e => {
     const f = e.target.files[0];
     e.target.value = '';
     if (!f) return;
-    let n;
     try {
-      n = JSON.parse(await f.text());
-    } catch {
-      showMessage("That isn't a piece saved from here");
-      return;
+      openPiece(readPiece(await f.text()));
+    } catch (e) {
+      showMessage("That file won't open. " + e.message);
     }
-    const o = Format.problems(n);
-    if (o.length) {
-      console.warn(o);
-      showMessage("That piece won't open. " + o[0]);
-      return;
-    }
-    createPiece(n);
   };
   $('h-list').onclick = e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    const d = b.dataset;
-    if (d.open) openPiece(d.open);
-    if (d.dup) {
-      const q = Lib.get(d.dup),
-        n = JSON.parse(q.json);
-      n.title += ' (copy)';
-      n.updated = Date.now();
-      Lib.put({ ...q, id: uid() + uid(), title: n.title, updated: n.updated, json: JSON.stringify(n) });
-      listPieces();
-    }
-    if (d.rm) {
-      if (!d.sure) {
-        d.sure = 1;
-        b.textContent = 'Delete it?';
-        return;
+    const b = e.target.closest('button'),
+      id = b?.dataset.open || b?.dataset.rm;
+    if (!id) return;
+    if (b.dataset.open) {
+      const q = leftovers().find(q => q.id === id);
+      try {
+        openPiece(readPiece(q.json), q.repo ? { name: q.repo, seen: q.seen || [] } : null, { saved: '' });
+        leftoverId = id;
+      } catch (e) {
+        showMessage("That piece won't open. " + e.message);
       }
-      Lib.del(d.rm);
-      listPieces();
+    } else if (!b.dataset.sure) {
+      b.dataset.sure = 1;
+      b.textContent = 'Delete it?';
+    } else {
+      forgetLeftover(id);
+      listLeftovers();
     }
   };
 };
-$('back').onclick = goHome;
+$('back').onclick = () => beforeLeaving(goHome);
+$('save').onclick = saveNow;
 Engrave.load().then(ok => {
   if (ok && !atHome) {
     redraw();
@@ -154,28 +140,23 @@ Engrave.load().then(ok => {
 });
 buildHome();
 {
-  const id = Lib.pref('cur'),
-    want = () => {
-      try {
-        return decodeURIComponent(location.hash.slice(1));
-      } catch {
-        return '';
-      }
-    },
-    first = want();
-  id && Lib.get(id) ? openPiece(id) : goHome();
-  /* a link ending in #name opens that piece from the repo */
-  loadRepoPieces().then(() => {
-    const q = repoPieces.find(q => q.name === first);
-    if (!q) return;
-    if (currentId && repoLink().repo === first)
-      fetchRepoPiece(q).then(t => {
-        if (t && !repoLink().seen?.includes(Repo.hash(t)))
-          showMessage('The repo has a newer version. Open it from Pieces');
-      });
-    else openFromRepo(first);
+  /* A link ending in #name opens that piece. Work from before a reload of this tab comes first, if it's the same piece. */
+  const name = addressName(),
+    work = readTabCopy();
+  if (work && (work.source?.name || '') === name)
+    openPiece(work.piece, work.source, { undo: work.undo, saved: work.savedAs });
+  else {
+    goHome();
+    if (name) openFromRepo(name);
+  }
+  loadRepoPieces();
+  addEventListener('hashchange', () => {
+    const to = addressName(),
+      was = source?.name || '';
+    if (!to || to === was) return;
+    setAddress(was);
+    beforeLeaving(() => openFromRepo(to));
   });
-  addEventListener('hashchange', () => want() && openFromRepo(want()));
 }
 let lastWindowWidth = innerWidth;
 addEventListener('resize', () => {
@@ -184,79 +165,3 @@ addEventListener('resize', () => {
     atHome ? drawPreview() : setLevel(viewLevel, viewTime, visibleWidth() * 0.3);
   }
 });
-if (location.hostname === 'localhost' || location.protocol === 'file:')
-  window.__t = {
-    bundle: repoFiles,
-    secAt: sectionAt,
-    laneSecs: sectionSpansFor,
-    origin: clockStart,
-    tm: clockTime,
-    rough: roughLines,
-    spans,
-    isFree,
-    ticks: tickTimes,
-    meets: loopMeetings,
-    Tempo,
-    Engrave,
-    TimeMap,
-    makeMap: makeTimeMap,
-    setLevel,
-    setFocus,
-    get lv() {
-      return viewLevel;
-    },
-    get P() {
-      return drawMap;
-    },
-    get PZ() {
-      return screenMap;
-    },
-    get Z() {
-      return zoom;
-    },
-    get focus() {
-      return focusGroup;
-    },
-    ed: noteEditor,
-    Format,
-    Repo,
-    fromRepo: openFromRepo,
-    link: repoLink,
-    get S() {
-      return piece;
-    },
-    get D() {
-      return currentDraft;
-    },
-    H: draftOptions,
-    Lib,
-    draft: makeDraft,
-    SHAPES,
-    SCALES,
-    withS: withPiece,
-    secs: sectionSpans,
-    total: totalTime,
-    home: goHome,
-    open: openPiece,
-    create: createPiece,
-    plan: planPlayback,
-    pages: printPages,
-    makePdf,
-    sheet: timingSheet,
-    check: checkPiece,
-    act: makeEdit,
-    gen: generateOptions,
-    generate,
-    example: examplePiece,
-    Notation,
-    get sel() {
-      return selected;
-    },
-    get cur() {
-      return currentId;
-    },
-    load(j) {
-      piece = j;
-      showWhole();
-    },
-  };

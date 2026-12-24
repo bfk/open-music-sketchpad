@@ -1,4 +1,4 @@
-/* ---------- tools ---------- */
+/* Drawing, selecting and dragging on the score. */
 const TOOLS = [
   ['select', 'Select', '<path d="M9 2v15l4-4 3 6 2.500-1.200-3-6H21z" fill="currentColor"/>'],
   ['line', 'Line', '<path d="M3 15C8 0 11 22 16 9s5-4 9-5"/>'],

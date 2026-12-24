@@ -1,0 +1,26 @@
+[
+ {
+  "name": "rhythm-2",
+  "title": "Rhythm 2",
+  "by": "Knowlton-Hung",
+  "len": 600,
+  "example": false,
+  "file": "pieces/rhythm-2/input/rhythm-2.json"
+ },
+ {
+  "name": "river",
+  "title": "A River",
+  "by": "Knowlton-Hung",
+  "len": 600,
+  "example": false,
+  "file": "pieces/river/input/river.json"
+ },
+ {
+  "name": "ten-minutes",
+  "title": "Example: ten minutes",
+  "by": "",
+  "len": 600,
+  "example": true,
+  "file": "examples/ten-minutes/input/ten-minutes.json"
+ }
+]

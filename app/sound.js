@@ -1,4 +1,4 @@
-/* ---------- sound ---------- */
+/* A rough performance. */
 let audio,
   mainBus,
   reverb,
@@ -10,17 +10,6 @@ let audio,
   playQueue = [],
   noise;
 const sampleBuffers = {};
-const sampleStore = (m, f) =>
-  new Promise((a, b) => {
-    const q = indexedDB.open('open-score-audio', 1);
-    q.onupgradeneeded = () => q.result.createObjectStore('a');
-    q.onerror = b;
-    q.onsuccess = () => {
-      const r = f(q.result.transaction('a', m).objectStore('a'));
-      r.onsuccess = () => a(r.result);
-      r.onerror = b;
-    };
-  });
 const startAudio = () => {
   if (audio) return audio;
   audio = new (window.AudioContext || window.webkitAudioContext)();
@@ -309,12 +298,6 @@ const startPlaying = async (from, only) => {
   stopPlaying();
   const c = startAudio();
   await c.resume();
-  for (const e of piece.ev)
-    if (e.file && !sampleBuffers[e.id])
-      try {
-        const b = await sampleStore('readonly', s => s.get(e.id));
-        if (b) sampleBuffers[e.id] = await c.decodeAudioData(b.slice(0));
-      } catch {}
   if (from >= totalTime() - 0.5) from = 0;
   playhead = from;
   playQueue = planPlayback(from, only);

@@ -1,5 +1,4 @@
-/* ---------- check, timing sheet ---------- */
-const savedVersions = () => Lib.all('version').filter(q => q.of === currentId);
+/* Warnings for the composer, and the timing sheet. */
 const formatWhen = t => {
   const d = new Date(t),
     n = new Date();

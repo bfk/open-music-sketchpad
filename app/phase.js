@@ -12,9 +12,7 @@
   const loopLen = (e, g) => (e.mode === 'length' ? Math.max(1, e.lens[g] ?? e.steps + g) : e.steps);
 
   /* Start of group g's loop number c, in shared steps */
-  const loopStart = (e, g, c) =>
-    e.mode === 'shift' ? c * e.steps + g * Math.floor(c / e.every)
-    : c * loopLen(e, g);
+  const loopStart = (e, g, c) => (e.mode === 'shift' ? c * e.steps + g * Math.floor(c / e.every) : c * loopLen(e, g));
 
   /* How far group g's loop is from group 0's at time t: 0 together, 0.5 opposite */
   const offset = (e, g, t) => {
@@ -31,9 +29,11 @@
 
   /* Seconds, from 0 to limit, at which every group starts its loop together */
   const meetings = (e, limit = e.d) => {
-    const st = stepSec(e), out = [];
+    const st = stepSec(e),
+      out = [];
     if (e.groups < 2) return [0];
-    const max = limit / st + 0.01, sets = [];
+    const max = limit / st + 0.01,
+      sets = [];
     let was = false;
     for (let g = 1; g < e.groups; g++) {
       const q = new Set();
@@ -50,15 +50,28 @@
 
   /* Share of the pattern that is sounding at u, where u runs 0 to 1 */
   const fullness = (kind, u) =>
-    kind === 'build' ? clamp(u / 0.75, 0, 1) : kind === 'thin' ? clamp((1 - u) / 0.75, 0, 1)
-    : kind === 'arch' ? clamp(Math.min(u, 1 - u) / 0.35, 0, 1) : 1;
+    kind === 'build'
+      ? clamp(u / 0.75, 0, 1)
+      : kind === 'thin'
+        ? clamp((1 - u) / 0.75, 0, 1)
+        : kind === 'arch'
+          ? clamp(Math.min(u, 1 - u) / 0.35, 0, 1)
+          : 1;
 
   /* Order in which onsets appear: the first stays longest, the rest fill the biggest gaps */
   const order = on => {
-    const left = [...on].sort((a, b) => a - b), got = left.splice(0, 1);
+    const left = [...on].sort((a, b) => a - b),
+      got = left.splice(0, 1);
     while (left.length) {
-      let best = 0, bd = -1;
-      left.forEach((x, i) => { const d = Math.min(...got.map(y => Math.abs(x - y))); if (d > bd) { bd = d; best = i; } });
+      let best = 0,
+        bd = -1;
+      left.forEach((x, i) => {
+        const d = Math.min(...got.map(y => Math.abs(x - y)));
+        if (d > bd) {
+          bd = d;
+          best = i;
+        }
+      });
       got.push(...left.splice(best, 1));
     }
     return got;
@@ -66,7 +79,10 @@
 
   /* Every note: {t seconds from the start, g group, n index into e.notes, first} */
   const notes = e => {
-    const st = stepSec(e), rank = order(e.on), sorted = [...e.on].sort((a, b) => a - b), out = [];
+    const st = stepSec(e),
+      rank = order(e.on),
+      sorted = [...e.on].sort((a, b) => a - b),
+      out = [];
     for (let g = 0; g < e.groups; g++) {
       const L = loopLen(e, g);
       for (let c = 0; c < 4000; c++) {
@@ -76,7 +92,8 @@
           if (p >= L) return;
           const t = (s0 + p) * st;
           if (t >= e.d - 1e-6) return;
-          if (rank.indexOf(p) < Math.max(1, Math.ceil(fullness(e.unfold, t / e.d) * rank.length))) out.push({ t, g, n: i % e.notes.length, first: i === 0 });
+          if (rank.indexOf(p) < Math.max(1, Math.ceil(fullness(e.unfold, t / e.d) * rank.length)))
+            out.push({ t, g, n: i % e.notes.length, first: i === 0 });
         });
       }
     }
@@ -88,14 +105,30 @@
     const o = [];
     for (let g = 0; g < e.groups; g++) {
       const L = loopLen(e, g);
-      o.push(`Group ${g + 1}: ` + (e.mode === 'length' ? `loop of ${L} eighth notes` + (L > e.steps ? ` (the pattern, then ${L - e.steps} silent)` : L < e.steps ? ` (stop the pattern after ${L})` : '')
-        : g === 0 ? 'repeat the pattern without changing' : `after ${e.every > 1 ? `every ${e.every} times` : 'each time'} through, wait ${g} extra eighth note${g > 1 ? 's' : ''}`));
+      o.push(
+        `Group ${g + 1}: ` +
+          (e.mode === 'length'
+            ? `loop of ${L} eighth notes` +
+              (L > e.steps
+                ? ` (the pattern, then ${L - e.steps} silent)`
+                : L < e.steps
+                  ? ` (stop the pattern after ${L})`
+                  : '')
+            : g === 0
+              ? 'repeat the pattern without changing'
+              : `after ${e.every > 1 ? `every ${e.every} times` : 'each time'} through, wait ${g} extra eighth note${g > 1 ? 's' : ''}`),
+      );
     }
-    const u = { build: 'Start with one note of the pattern and add the others gradually.', thin: 'Drop notes gradually until one is left.', arch: 'Start with one note, build to the whole pattern, then thin out again.' }[e.unfold];
+    const u = {
+      build: 'Start with one note of the pattern and add the others gradually.',
+      thin: 'Drop notes gradually until one is left.',
+      arch: 'Start with one note, build to the whole pattern, then thin out again.',
+    }[e.unfold];
     if (u) o.push(u);
     return o;
   };
 
   const api = { euclid, stepSec, loopLen, loopStart, offset, meetings, fullness, order, notes, words };
-  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Phase = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.Phase = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -1,4 +1,4 @@
-/* ---------- the screen ---------- */
+/* What you see: the three views, scrolling, pinching and redrawing. */
 const LABEL_WIDTH = 96,
   scroller = $('scroll'),
   visibleWidth = () => Math.max(200, scroller.clientWidth - LABEL_WIDTH - 4),

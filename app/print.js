@@ -1,13 +1,18 @@
-/* ---------- export ---------- */
+/* Pages, PDFs and files. */
 const fileName = (x, sfx = '') => (piece.title.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'sketch') + sfx + '.' + x;
-const saveFile = async (x, d, sfx) => {
-  try {
-    await downloads.save({ filename: fileName(x, sfx), data: window.claude ? d : typedFile(fileName(x, sfx), d) });
-    return true;
-  } catch (e) {
-    if (e?.code !== 'declined') showMessage("This view couldn't save the file");
-    return false;
-  }
+/* a file with its name and type. Safari ignores the extension on data that doesn't say what it is */
+const FILE_TYPES = { pdf: 'application/pdf', svg: 'image/svg+xml', json: 'application/json' },
+  typedFile = (x, data, sfx) => new File([data], fileName(x, sfx), { type: FILE_TYPES[x] });
+const saveFile = file => {
+  const a = document.createElement('a'),
+    u = URL.createObjectURL(file);
+  a.href = u;
+  a.download = file.name;
+  a.style.display = 'none';
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 60000);
 };
 const FONT = 'font-family="Helvetica Neue,Arial,sans-serif"';
 const stripSvg = () =>
@@ -408,8 +413,8 @@ const savePdf = async () => {
       printOptions.hide,
     );
     const sfx = (w === '*' ? ' all parts' : g ? ' ' + g.name.replace(/[^\p{L}\p{N} _-]/gu, '') : '') + rd,
-      f = typedFile(fileName('pdf', sfx), d);
-    await saveFile('pdf', d, sfx);
+      f = typedFile('pdf', d, sfx);
+    saveFile(f);
     if ($('p-share') && navigator.canShare?.({ files: [f] })) {
       $('p-share').hidden = false;
       $('p-share').onclick = () =>

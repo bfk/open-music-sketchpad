@@ -1,4 +1,4 @@
-/* ---------- time: one pulse for the whole score, or none ---------- */
+/* When things happen: the shared pulse, written notes and loops, and the room each needs on the page. */
 let spansKey = '',
   spansValue = [];
 const spans = () => {
@@ -218,13 +218,11 @@ const makeTimeMap = (perSec, lanes, evL = piece.ev, T = totalTime(), g = STAFF_S
         if (!bars.has(k)) bars.set(k, { t, z: e.t + f(t0 + M.bar), at: q => e.t + f(t0 + q), st: [] });
         if (!i && roughLines(e, L) > 1 && !e.fix) bars.get(k).names = true;
         if (!isResting(b))
-          bars
-            .get(k)
-            .st.push({
-              items: localMeasure(b, i * M.bar),
-              clef: roughLines(e, L) ? 'treble' : clefFor(L),
-              one: roughLines(e, L),
-            });
+          bars.get(k).st.push({
+            items: localMeasure(b, i * M.bar),
+            clef: roughLines(e, L) ? 'treble' : clefFor(L),
+            one: roughLines(e, L),
+          });
       });
     }
   } finally {

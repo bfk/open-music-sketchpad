@@ -1,3 +1,4 @@
+/* Small helpers and constants used everywhere. */
 const $ = i => document.getElementById(i),
   esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)),

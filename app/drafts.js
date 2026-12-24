@@ -1,4 +1,4 @@
-/* ---------- drafts ---------- */
+/* Drafts to start from, and what stories are written with. */
 const withPiece = (D, f) => {
   const full = piece;
   piece = D;
@@ -285,7 +285,7 @@ const makeDraft = h => {
       tx = {};
     sh.forEach((q, i) => {
       const last = i === sh.length - 1,
-        d = last ? left : Math.max(5, Math.round((T * q[2]) / W / 5) * 5);
+        d = last ? left : Math.min(Math.max(5, Math.round((T * q[2]) / W / 5) * 5), left - 5 * (sh.length - 1 - i));
       left -= d;
       if (i && sc.length > 4) {
         const outs = sc.filter(x => !pcs.includes(x));

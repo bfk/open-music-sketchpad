@@ -1,4 +1,4 @@
-/* ---------- drawing (screen and print share this) ---------- */
+/* Music symbols as SVG, for the screen and for print. */
 const SCREEN = {
   ink: 'var(--ink)',
   mute: 'var(--mute)',
