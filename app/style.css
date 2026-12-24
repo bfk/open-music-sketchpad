@@ -95,3 +95,4 @@ header .ic{min-width:46px;display:grid;place-items:center}#piece,#play,#back{min
 #side .names label{margin:0;align-self:center}#side details{margin-top:14px}#side details p{margin-top:8px}
 .keys [data-e=fer],.keys [data-e=ten],.keys [data-e=acc]{font-size:13px;padding:0}
 #home #h-about{margin:12px 0 0}
+#labels small{padding-right:24px}#h-man{display:inline-flex;align-items:center;min-height:44px;color:inherit;margin-bottom:6px}
