@@ -28,7 +28,7 @@ header .ic{padding:0 10px}
 #labels button.off{opacity:.45}
 #labels small{display:block;font-size:13px;font-weight:400;color:var(--mute);margin-top:2px}
 svg.art{display:block;flex:none;user-select:none;-webkit-user-select:none;font-family:"Schibsted Grotesk",system-ui,sans-serif}
-#hits>*{cursor:grab;touch-action:none}#hits .rs{cursor:ew-resize}
+#hits>*{cursor:grab}#hits .held{touch-action:none}#hits .rs{cursor:ew-resize}
 #ruler [data-sec]{cursor:pointer}#ruler .rs{cursor:ew-resize;touch-action:none}
 .drawing{touch-action:none;cursor:crosshair}.drawing #hits>*{pointer-events:none}
 #head{position:absolute;top:0;bottom:0;width:2px;background:var(--hot);z-index:1;pointer-events:none}
@@ -81,3 +81,13 @@ footer svg{width:28px;height:20px}
 #home .rows [data-repo]{border-color:transparent;padding-left:0}.lib #h-shelf h3{margin-top:26px!important}
 #side .btn{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border-radius:6px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:500}#side a:not(.btn){color:inherit}#side summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:500}#side p b{color:var(--ink)}
 .acts .go:hover,#home .go:hover,#play:hover,footer button[aria-pressed=true]:hover,[aria-pressed=true]:hover{filter:brightness(.88)}.acts .go:hover{background:var(--ink)}#home .go:hover,#play:hover{background:var(--hot)}#side [aria-pressed=true]:hover,#home [aria-pressed=true]:hover,footer [aria-pressed=true]:hover{background:var(--ink)}
+
+/* The page never zooms or slides: only the score does, and only by its own rules */
+html,body,body *{touch-action:pan-x pan-y}html,body{overscroll-behavior:none;-webkit-text-size-adjust:100%}#hits .held,#hits .held *,.drawing,.drawing *,#ruler .rs{touch-action:none}input[type=range]{touch-action:pan-y}
+body{height:100dvh}#scroll{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#views{display:flex;border:1px solid var(--staff);border-radius:8px;overflow:hidden;flex:none}#views button{min-height:46px;min-width:64px;border-radius:0;padding:0 12px}#views button+button{border-left:1px solid var(--staff)}#views [aria-pressed=true]{background:var(--ink);color:var(--bg)}
+header .ic{min-width:46px;display:grid;place-items:center}#piece,#play,#back{min-height:46px}
+#corner button{width:100%;min-height:48px;padding:0 4px;font-size:14px;font-weight:700;color:var(--hot);margin:-3px 0 0 -4px}
+#inner{will-change:auto}footer button{min-width:62px}
+@media(max-width:560px){#views{order:1;flex:1}#views button{flex:1;min-width:0;padding:0 6px}#clock{order:0}}
+@media(max-width:560px){#clock small{display:none}#clock{margin-right:0;padding:0 2px}#views{margin-left:auto;flex:1 1 200px}#views button{font-size:15px}header .ic{padding:0 4px}}

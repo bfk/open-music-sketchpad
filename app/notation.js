@@ -101,7 +101,7 @@
       if (n.trip) { out.push({ ...n, i, t, nom: (n.len * 3) / 2, first: true, tieTo: !!n.tie }); t += n.len; return; }
       while (left > 0) {
         const room = mt.bar - (t % mt.bar), z = Math.min(left, room), sz = SIZES.find(q => q <= z) || z;
-        out.push({ p: n.p, i, t, len: sz, nom: sz, first, dyn: first ? n.dyn : '', stac: n.stac && first, s0: first ? n.s0 : 0, s1: left === sz ? n.s1 : 0, tieTo: n.p.length > 0 && (left > sz || !!n.tie) });
+        out.push({ p: n.p, i, t, len: sz, nom: sz, first, auto: n.auto, dyn: first ? n.dyn : '', stac: n.stac && first, s0: first ? n.s0 : 0, s1: left === sz ? n.s1 : 0, tieTo: n.p.length > 0 && (left > sz || !!n.tie) });
         t += sz; left -= sz; first = false;
       }
     });
@@ -126,6 +126,15 @@
       n.show = n.p.map(q => { const tied = prev?.tieTo && prev.p.some(x => x.st === q.st && x.ac === q.ac), s = !tied && (acc[q.st] ?? 0) !== q.ac; if (!tied) acc[q.st] = q.ac; return s; });
       prev = n;
     }
+    return out;
+  };
+
+  /* Move a whole passage into the key a player reads. Accidentals are worked out afresh from the result. */
+  const transpose = (notes, dm, ds) => notes.map(n => ({ ...n, p: n.p.map(q => shift(q, dm, ds)) }));
+  /* Fill a passage out to a number of bars with rests, marked auto */
+  const fill = (notes, mt, bars) => {
+    const out = [...notes]; let t = notes.reduce((a, n) => a + n.len, 0); const end = bars * mt.bar;
+    while (t < end - 1e-6) { const room = mt.bar - (t % mt.bar), len = room === mt.bar ? room : (SIZES.find(q => q <= room && [96, 48, 24, 12, 6, 3].includes(q)) || room); out.push({ p: [], len, auto: true }); t += len; }
     return out;
   };
 
@@ -182,6 +191,6 @@
     return out;
   };
 
-  const api = { instruments, natural, plain, meter, parse, write, layout, midi, shift, READ, reading };
+  const api = { instruments, natural, plain, meter, parse, write, layout, midi, shift, transpose, fill, READ, reading };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Notation = api;
 })(typeof self !== 'undefined' ? self : this);

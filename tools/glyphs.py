@@ -1,5 +1,5 @@
 """Rebuilds app/glyphs.js from Bravura: python3 tools/glyphs.py <folder with bravura.otf and metadata.json>
-Needs fonttools. The npm package @vexflow-fonts/bravura has both files. Only needed to add a symbol."""
+Needs fonttools. The npm package @vexflow-fonts/bravura has both files. Only needed to add a symbol. Anything VexFlow might draw has to be listed here."""
 import json, sys
 from fontTools.ttLib import TTFont
 from fontTools.pens.svgPathPen import SVGPathPen
@@ -16,6 +16,7 @@ WANT = {
     'dot': ('augmentationDot', 0xE1E7, 0), 'stacUp': ('articStaccatoAbove', 0xE4A2, 0), 'stacDown': ('articStaccatoBelow', 0xE4A3, 0), 'three': ('tuplet3', 0xE883, 0),
     'ppp': ('dynamicPPP', 0xE52A, 0), 'pp': ('dynamicPP', 0xE52B, 0), 'p': ('dynamicPiano', 0xE520, 0), 'mp': ('dynamicMP', 0xE52C, 0),
     'mf': ('dynamicMF', 0xE52D, 0), 'f': ('dynamicForte', 0xE522, 0), 'ff': ('dynamicFF', 0xE52F, 0), 'fff': ('dynamicFFF', 0xE530, 0),
+    'flag32up': ('flag32ndUp', 0xE244, 0), 'flag32down': ('flag32ndDown', 0xE245, 0), 'rest32': ('rest32nd', 0xE4E8, 0),
     **{f'n{i}': (f'timeSig{i}', 0xE080 + i, 0) for i in range(10)},
 }
 src = sys.argv[1]
@@ -27,7 +28,7 @@ for name, (smufl, code, lift) in WANT.items():
     gs[cmap[code]].draw(TransformPen(pen, (k, 0, 0, -k, 0, -250 * lift)))
     b, a = meta['glyphBBoxes'][smufl], meta['glyphsWithAnchors'].get(smufl, {})
     # box: left, top, right, bottom in staff spaces, y downwards, measured from where the symbol is placed
-    g = {'d': pen.getCommands(), 'box': [b['bBoxSW'][0], round(-b['bBoxNE'][1] - lift, 3), b['bBoxNE'][0], round(-b['bBoxSW'][1] - lift, 3)]}
+    g = {'u': code, 'd': pen.getCommands(), 'box': [b['bBoxSW'][0], round(-b['bBoxNE'][1] - lift, 3), b['bBoxNE'][0], round(-b['bBoxSW'][1] - lift, 3)]}
     st = {q: a[q] for q in ('stemUpSE', 'stemDownNW') if q in a}
     if st: g['stem'] = st
     out[name] = g

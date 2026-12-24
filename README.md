@@ -44,11 +44,15 @@ A loop can also build up or thin out note by note. The app works out when the gr
 
 The default is four pitched parts in treble and bass clef, with percussion, keyboard, voice and electronics added separately. Rename any part and list its instruments. Split any part into sub-parts, and add, remove or reorder staves as you go. The score is always at concert pitch.
 
+There are three views. **Whole** shows the piece at a glance and **Section** fits one section to the screen, both with time evenly spaced. **Notes** is for reading and writing: it gives written notes the room they need, and everything else stretches to stay in time with them.
+
+On a touch screen, spread or pinch two fingers anywhere on the score to change view, or slide two fingers to pan. Tap something to select it, then drag to move it. Once you've drawn with a pencil, fingers pan and the pencil draws. **Work on this part alone**, in a part's settings, shows one part larger.
+
 You edit one continuous strip. The app breaks it into lines and pages when you make a PDF, and can leave out staves that rest for a whole line. There are no page layout controls.
 
 Parts export as written, in treble, bass or alto clef, or transposed for B♭, E♭, F and G instruments. If you list a part's instruments, such as `Clarinet, Alto sax, Viola`, the export makes one copy for each key and clef they need.
 
-Staff notation has limits: no key signatures, no grace notes, one voice per staff, and accidentals are written out. Notes are spaced by time so that every staff lines up. The ABC support is a small subset, with a quaver as the unit.
+Staves are engraved by VexFlow and spaced for reading, so the ruler's seconds are uneven where there are notes. Barlines and beats line up across all staves. There are no key signatures or grace notes yet, and one voice per staff. The ABC support is a small subset, with a quaver as the unit.
 
 ## Pieces in the repo
 
@@ -81,4 +85,4 @@ To run the tests: `node --test tests/*.js`
 
 ## Licence
 
-The code and `examples/` are [MIT](LICENSE). Music in `pieces/` is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) unless its folder says otherwise. Poems and samples may have their own terms: see [pieces/README.md](pieces/README.md). Music symbols and their measurements come from [Bravura](https://github.com/steinbergmedia/bravura), under the [SIL Open Font License](licenses/bravura-OFL.txt). PDF export uses [jsPDF](https://github.com/parallax/jsPDF), under the [MIT licence](licenses/jspdf-MIT.txt).
+The code and `examples/` are [MIT](LICENSE). Music in `pieces/` is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) unless its folder says otherwise. Poems and samples may have their own terms: see [pieces/README.md](pieces/README.md). Music symbols and their measurements come from [Bravura](https://github.com/steinbergmedia/bravura), under the [SIL Open Font License](licenses/bravura-OFL.txt). Staves are engraved by [VexFlow](https://github.com/vexflow/vexflow), under the [MIT licence](licenses/vexflow-MIT.txt). PDF export uses [jsPDF](https://github.com/parallax/jsPDF), under the [MIT licence](licenses/jspdf-MIT.txt).
