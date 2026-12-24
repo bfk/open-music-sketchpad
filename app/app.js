@@ -24,7 +24,7 @@ const lanesDef=()=>[
 const grp=l=>l.grp||l.id;
 const groups=()=>[...new Set(S.lanes.map(grp))].map(g=>{const ls=S.lanes.filter(l=>grp(l)===g);return{id:g,ls,name:ls.map(l=>l.name).join(', ')}});
 const example=()=>{
- const S={v:1,title:'Example: ten minutes',by:'',seed:1,updated:0,lanes:lanesDef(),sections:[
+ const S={v:Format.VERSION,title:'Example: ten minutes',by:'',seed:1,updated:0,lanes:lanesDef(),sections:[
   {id:'a',name:'Breath',d:100,pcs:[2,4,9,11],col:0,note:'Hardly there. Enter one at a time.'},
   {id:'b',name:'Gathering',d:110,pcs:[2,4,5,9,11],col:1,note:'Follow nobody.'},
   {id:'c',name:'Swarm',d:120,pcs:[0,1,3,6,7,10],col:2,note:'Dense, quiet, quick.'},
@@ -40,7 +40,7 @@ const example=()=>{
  e('cue','',460,0,{text:''});e('line','p1',466,50,{pts:[[0,.3],[.3,.45],[.6,.2],[1,.05]]});e('cloud','ke',480,90,{y0:.1,y1:.5,dens:.5,mark:'dot'});e('hold','p4',470,54,{y:.8,shape:'dim'});e('pulse','p2',468,49.100,P({notes:[64,62,69],groups:2,mode:'length',unfold:'thin'}));e('hold','p3',26,64,{y:.4,shape:'swell'});e('line','p3',118,66,{pts:[[0,.3],[.3,.6],[.55,.45],[.8,.75],[1,.6]]});e('cloud','p3',234,72,{y0:.2,y1:.8,dens:1.500,mark:'dash'});e('pulse','p3',352,92.700,P({notes:[50,57,53],on:[0,4,6],unfold:'arch'}));e('cue','',530,0,{text:'In time'});for(const[l,abc]of[['p1','!pp!d6 e2 | f4 e2 d2 | e8 | d4 c4 | (A3 B c2 A2 | A8)'],['p2','!pp!A8 | A4 G2 F2 | G8 | F4 E4 | E8- | E8'],['p3','!pp!F,4 E,4 | D,4 C,4 | C,8 | D,4 A,,4 | C,8- | C,8'],['p4','!pp!D,,8 | D,,4 F,,4 | C,,8 | D,,4 A,,4 | A,,8- | A,,8']])e('staff',l,530,20,{abc,meter:'4/4',bpm:72,bars:6});e('poem','vo',556,26,{text:'Leave the light on'});e('sample','el',520,76,{text:'Room tone returns',gain:.4});
  const W={p1:['Flute, Oboe, Violin',6],p2:['Clarinet, Alto sax, Violin',5],p3:['Viola, Tenor sax, Horn',4],p4:['Cello, Bassoon, Bass clarinet',3],pe:['Skin, wood, metal: any',2],ke:['Piano',1],vo:['Speaker',1],el:['Laptop']};for(const l of S.lanes)[l.who,l.players]=W[l.id];
  return S};
-const blank=()=>({v:1,title:'Untitled',by:'',seed:1,updated:0,lanes:lanesDef(),ev:[],sections:[{id:uid(),name:'Section A',d:120,pcs:[0,2,3,5,7,9,10],col:0,note:''}]});
+const blank=()=>({v:Format.VERSION,title:'Untitled',by:'',seed:1,updated:0,lanes:lanesDef(),ev:[],sections:[{id:uid(),name:'Section A',d:120,pcs:[0,2,3,5,7,9,10],col:0,note:''}]});
 
 /* ---------- state ---------- */
 let S,cur=null,atHome=true,sel=null,tool='select',pps=1.5,pos=0,playing=false,past=[],future=[],drag=null;
@@ -77,7 +77,7 @@ const Lib=(()=>{const K='oms:',R=new Map,out=new Set;let col=null,ready=false,bu
   keepHistory(id,p,f){let n=40;const save=()=>ls(s=>{let v=JSON.stringify([p.slice(-n),f.slice(-10)]);while(v.length>6e5&&n>4){n=n>>1;v=JSON.stringify([p.slice(-n),[]])}s.setItem(K+'h:'+id,v);return 1});clearTimeout(this.ht);this.ht=setTimeout(save,400)},
   history:id=>ls(s=>JSON.parse(s.getItem(K+'h:'+id)))||[[],[]],
   pref:(k,v)=>ls(s=>v===undefined?s.getItem(K+k):v===null?s.removeItem(K+k):s.setItem(K+k,v))}})();
-const incoming=j=>{try{const n=JSON.parse(j);if(!n?.lanes)return;past.push(JSON.stringify(S));future=[];S=n;if(sel?.k==='ev'&&!evs(sel.id))sel=null;draw();if(!$('side').contains(document.activeElement))panel()}catch{}};
+const incoming=j=>{try{const n=JSON.parse(j);if(Format.problems(n).length)return;past.push(JSON.stringify(S));future=[];S=n;if(sel?.k==='ev'&&!evs(sel.id))sel=null;draw();if(!$('side').contains(document.activeElement))panel()}catch{}};
 let dl=window.claude?null:{save:({filename,data})=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([data]));a.href=u;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(u),9000)}};window.claude?.use?.('downloads').then(d=>{dl=d;if(sel?.k==='piece')panel()}).catch(()=>{});
 
 /* ---------- drawing (screen and print share this) ---------- */
@@ -345,7 +345,7 @@ const panel=()=>{const a=$('side');if(sel?.k!=='ev'||sel.id!==ed.id){ed.id=sel?.
   $('p-roll').onclick=()=>{act(()=>S.seed=1+Math.floor(Math.random()*9999));say('Realisation '+S.seed)};
   a.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const q=c[b.dataset.c];pos=q.t;zoom(Math.max(pps,4));$('scroll').scrollLeft=q.t*pps-40;if(q.id){sel={k:'ev',id:q.id};draw();panel()}});
   $('p-md').onclick=async()=>{const m=sheet();try{await navigator.clipboard.writeText(m);say('Timing sheet copied as Markdown')}catch{$('p-out').hidden=false;$('p-out').value=m;$('p-out').select()}};
-  if(dl){$('p-which').onchange=x=>{prt.which=x.target.value;$('p-rd').hidden=!prt.which};$('p-read').onchange=x=>prt.read=x.target.value;$('p-oct').onchange=x=>prt.oct=x.target.value;$('p-hide').onchange=x=>prt.hide=x.target.checked;$('p-json').onclick=()=>out('json',JSON.stringify(S,null,1));$('p-svg').onclick=()=>out('svg',longSvg());$('p-pdf').onclick=pdf}}
+  if(dl){$('p-which').onchange=x=>{prt.which=x.target.value;$('p-rd').hidden=!prt.which};$('p-read').onchange=x=>prt.read=x.target.value;$('p-oct').onchange=x=>prt.oct=x.target.value;$('p-hide').onchange=x=>prt.hide=x.target.checked;$('p-json').onclick=()=>out('json',Format.text(S));$('p-svg').onclick=()=>out('svg',longSvg());$('p-pdf').onclick=pdf}}
  $('x').onclick=()=>{if(mark0)done();sel=null;draw();panel()}};
 /* ---------- note entry ---------- */
 const ed={id:'',i:-1,len:24,dot:false,trip:0};
@@ -541,7 +541,7 @@ const river=(D,h,T,root)=>{const R=Math.random,rnd=(a,b)=>a+R()*(b-a),on=a=>a.ma
  {const L=lk.s.d,n=clamp(Math.round(L/30),2,7),b=L/n,deg=[7,2,7,0],tick=[...P].sort(()=>R()-.5);for(let i=0;i<n;i++){const t=lk.t+i*b,mid=i>0&&i<n-1,w=mid?tick[i%tick.length]:null;P.forEach((l,q)=>{if(l===w){const x=pulse(lk,l,54,5+ri(4),2,{unfold:'thin'});put('hold',l,lk,t,b*.25,{y:yOf(l,near(l,root+(deg[q]??0),.55)),shape:'dim'});put('pulse',l,lk,t+b*.3,b*.62,x)}else put('hold',l,lk,t,b*.92,{y:yOf(l,near(l,root+(deg[q]??0),.55)),shape:'swell'})})
    if(mid&&ke&&R()<.85)put('cloud',ke,lk,t+b*rnd(.15,.4),b*rnd(.2,.45),cloud(rnd(.5,1.400)*full,.05,.45));if(mid&&pe&&R()<.5)put('cloud',pe,lk,t+b*rnd(.2,.5),b*.3,cloud(.5*full,.2,.6,'x'))}
   put('sample',el,lk,lk.t+L*.1,L*.8,{text:'Lake, almost still',gain:.35});if(ke)put('cell',ke,lk,Math.max(free[ke.id]||0,lk.e-Math.max(4,b*.2)),5,{notes:[near(ke,root,.8)],speed:.4,text:'One drop'})}};
-const draft=h=>{const lanes=h.parts.filter(l=>l.on!==false).map(({on,...l})=>({...l})),T=Math.round(clamp(h.min,.5,60)*60),D={v:1,title:h.title||'Untitled',by:h.by||'',seed:1+ri(9999),updated:0,lanes,sections:[],ev:[]};
+const draft=h=>{const lanes=h.parts.filter(l=>l.on!==false).map(({on,...l})=>({...l})),T=Math.round(clamp(h.min,.5,60)*60),D={v:Format.VERSION,title:h.title||'Untitled',by:h.by||'',seed:1+ri(9999),updated:0,lanes,sections:[],ev:[]};
  const pool=SCALES[h.scale]||SCALES[['dorian','aeolian','lydian','mixolydian','pentatonic','in','octatonic'][ri(7)]],root=h.root==='any'?ri(12):+h.root,sc=pool.map(x=>(x+root)%12);
  const pl=lanes.filter(l=>l.kind!=='voice'&&l.kind!=='tape');let sh=SHAPES[h.shape].s;
  if(h.shape==='layers')sh=Array.from({length:Math.min(6,Math.max(3,pl.length))},(_,i)=>['mix',.35+i*.09,1]);
@@ -564,10 +564,15 @@ const preview=()=>{const v=$('h-pre');withS(D,()=>{const HH=S.lanes.length*LH,W=
  $('h-say').textContent=H.shape==='blank'?'An empty page. You can generate material in any section later.':withS(D,()=>`${S.sections.length} sections, ${S.ev.filter(e=>e.type!=='cue').length} ideas, ${mm(total())}`)};
 const redraft=()=>{const fx=SHAPES[H.shape].fields;$('h-scale').disabled=!!fx;$('h-scale').options[0].textContent=fx||'Surprise me';$('h-scale').value=fx?'any':H.scale;for(let i=0;i<8;i++){D=draft(H);if(H.shape==='blank'||D.ev.filter(e=>e.type!=='cue').length>2)break}keepH();preview()};
 const list=()=>{const q=Lib.all('piece');$('h-list').innerHTML=q.length?q.map(x=>`<li><button data-open="${esc(x.id)}"><b>${esc(x.title||'Untitled')}</b><small>${mm(x.len)} long. ${when(x.updated)}</small></button><button data-dup="${esc(x.id)}" aria-label="Duplicate ${esc(x.title)}">Copy</button><button data-rm="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">Delete</button></li>`).join(''):'<li><p>Nothing here yet. Pieces you start will be listed here.</p></li>'};
-const home=()=>{stop();if(mark0)done();atHome=true;Lib.pref('cur',null);cur=null;sel=null;panel();$('home').hidden=false;$('home').scrollTop=0;list();redraft()};
-const open=id=>{const q=Lib.get(id);if(!q)return home();let n;try{n=JSON.parse(q.json)}catch{say("That piece wouldn't open");return}stop();S=n;cur=id;atHome=false;Lib.pref('cur',id);[past,future]=Lib.history(id);sel=null;pos=0;$('home').hidden=true;setTool('select');fit();panel()};
+const home=()=>{stop();if(mark0)done();atHome=true;Lib.pref('cur',null);cur=null;sel=null;if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{}panel();$('home').hidden=false;$('home').scrollTop=0;list();redraft()};
+const open=id=>{const q=Lib.get(id);if(!q)return home();let n,o;try{n=JSON.parse(q.json);o=Format.problems(n)}catch{o=['The file is damaged.']}if(o.length){console.warn(o);say("That piece won't open. "+o[0]);if(!atHome||$('home').hidden)home();return}stop();S=n;cur=id;atHome=false;Lib.pref('cur',id);[past,future]=Lib.history(id);sel=null;pos=0;$('home').hidden=true;setTool('select');fit();panel()};
 const create=n=>{const id=uid()+uid();n.updated=Date.now();Lib.put({id,kind:'piece',title:n.title,updated:n.updated,len:n.sections.reduce((a,s)=>a+s.d,0),json:JSON.stringify(n)});open(id)};
-const buildHome=()=>{$('h-shapes').innerHTML=Object.entries(SHAPES).map(([k,q])=>`<button data-shape="${k}" aria-pressed="${H.shape===k}"><b>${q.n}</b><small>${q.p}</small></button>`).join('');
+/* Pieces kept in the repo, served beside the app. Opening one makes your own copy; the same version always opens the same copy. */
+let shelf=[],base='';
+const shelve=async()=>{if(location.protocol==='file:')return;for(const b of['../','./'])try{const q=await fetch(b+'pieces/index.json',{cache:'no-cache'});if(!q.ok)continue;shelf=await q.json();base=b;break}catch{}
+ $('h-shelf').hidden=!shelf.length;$('h-ex').hidden=shelf.some(q=>q.example);$('h-repo').innerHTML=shelf.map(q=>`<li><button data-repo="${esc(q.name)}"><b>${esc(q.title)}</b><small>${mm(q.len)} long${q.by?'. '+esc(q.by):''}${q.example?'. Example':''}</small></button></li>`).join('')};
+const fromRepo=async name=>{const q=shelf.find(q=>q.name===name);if(!q)return false;try{const t=await(await fetch(base+q.file,{cache:'no-cache'})).text(),n=JSON.parse(t),o=Format.problems(n);if(o.length)throw Error(o[0]);let h=5381;for(const c of t)h=(h*33^c.charCodeAt(0))>>>0;const id='repo-'+name+'-'+h.toString(36);if(!Lib.get(id)){n.updated=Date.now();Lib.put({id,kind:'piece',title:n.title,updated:n.updated,len:q.len,json:JSON.stringify(n)})}open(id);return true}catch(e){console.warn(e);say("That piece wouldn't load. "+(e.message||''));return false}};
+const buildHome=()=>{$('h-repo').onclick=e=>{const b=e.target.closest('button');if(b)fromRepo(b.dataset.repo)};$('h-shapes').innerHTML=Object.entries(SHAPES).map(([k,q])=>`<button data-shape="${k}" aria-pressed="${H.shape===k}"><b>${q.n}</b><small>${q.p}</small></button>`).join('');
  $('h-title').value=H.title;$('h-min').value=H.min;$('h-den').value=H.den;$('h-scale').innerHTML=[['any','Surprise me'],['dorian','Dorian'],['aeolian','Aeolian (minor)'],['mixolydian','Mixolydian'],['lydian','Lydian'],['pentatonic','Pentatonic'],['in','In scale (Japanese)'],['whole','Whole tone'],['octatonic','Octatonic'],['chromatic','Chromatic']].map(q=>`<option value="${q[0]}" ${q[0]===H.scale?'selected':''}>${q[1]}</option>`).join('');
  $('h-root').innerHTML=[['any','Any'],...PC.map((n,i)=>[i,n])].map(q=>`<option value="${q[0]}" ${String(q[0])===String(H.root)?'selected':''}>${q[1]}</option>`).join('');
  $('h-parts').innerHTML=H.parts.map((l,i)=>(i<4?`<span>${i+1}</span>`:`<input type="checkbox" id="h-on${i}" aria-label="Include ${esc(l.name)}" ${l.on===false?'':'checked'}>`)+`<input id="h-n${i}" aria-label="Name of part ${i+1}" value="${esc(l.name)}"><input id="h-w${i}" aria-label="Instruments for part ${i+1}" placeholder="${['Flute, Violin','Clarinet, Alto sax','Viola, Horn','Cello, Bassoon','Any percussion','Piano','Speaker','Samples'][i]}" value="${esc(l.who)}">`).join('');
@@ -576,10 +581,12 @@ const buildHome=()=>{$('h-shapes').innerHTML=Object.entries(SHAPES).map(([k,q])=
  H.parts.forEach((l,i)=>{const same=()=>D.lanes.find(q=>q.id===l.id);$('h-n'+i).oninput=e=>{l.name=e.target.value;if(same())same().name=l.name;keepH()};$('h-w'+i).oninput=e=>{l.who=e.target.value;if(same())same().who=l.who;keepH()};if(i>3)$('h-on'+i).onchange=e=>{l.on=e.target.checked;redraft()}});
  $('h-go').onclick=()=>{const n=D;H.title='';$('h-title').value='';create(n)};
  $('h-ex').onclick=()=>create(example());
- $('h-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=JSON.parse(await f.text());if(!Array.isArray(n.lanes)||!n.lanes.length||!Array.isArray(n.ev)||!Array.isArray(n.sections)||!n.sections.length)throw 0;create(n)}catch{say("That isn't a piece saved from here")}};
+ $('h-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let n;try{n=JSON.parse(await f.text())}catch{say("That isn't a piece saved from here");return}const o=Format.problems(n);if(o.length){console.warn(o);say("That piece won't open. "+o[0]);return}create(n)};
  $('h-list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.open)open(d.open);if(d.dup){const q=Lib.get(d.dup),n=JSON.parse(q.json);n.title+=' (copy)';n.updated=Date.now();Lib.put({...q,id:uid()+uid(),title:n.title,updated:n.updated,json:JSON.stringify(n)});list()}if(d.rm){if(!d.sure){d.sure=1;b.textContent='Delete it?';return}Lib.del(d.rm);list()}}};
 $('back').onclick=home;
-buildHome();{const id=Lib.pref('cur');id&&Lib.get(id)?open(id):home()}
+buildHome();{const id=Lib.pref('cur'),want=()=>{try{return decodeURIComponent(location.hash.slice(1))}catch{return''}},first=want();id&&Lib.get(id)?open(id):home();
+ /* a link ending in #name opens that piece from the repo */
+ shelve().then(()=>{if(first&&shelf.some(q=>q.name===first))fromRepo(first)});addEventListener('hashchange',()=>want()&&fromRepo(want()))}
 let lw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==lw){lw=innerWidth;atHome?preview():fit()}});
-if(location.hostname==='localhost'||location.protocol==='file:')window.__t={get S(){return S},get D(){return D},H,Lib,draft,SHAPES,SCALES,withS,secs,total,home,open,create,plan,pages,makePdf,sheet,check,act,gen,generate,example,Notation,get sel(){return sel},get cur(){return cur},load(j){S=j;fit()}};
+if(location.hostname==='localhost'||location.protocol==='file:')window.__t={Format,fromRepo,get S(){return S},get D(){return D},H,Lib,draft,SHAPES,SCALES,withS,secs,total,home,open,create,plan,pages,makePdf,sheet,check,act,gen,generate,example,Notation,get sel(){return sel},get cur(){return cur},load(j){S=j;fit()}};
 }

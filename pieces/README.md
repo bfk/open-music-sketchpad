@@ -4,10 +4,12 @@ One folder per piece:
 
 ```
 pieces/my-piece/
-  input/     the sketch backup (.json), text, notes
+  input/     my-piece.json, plus text and notes
   output/    score, parts, timing sheet
   private/   ignored by git: drafts, samples, anything you can't share
 ```
+
+The app lists every piece from `index.json`, which `node tools/pieces.js` builds. Don't edit it by hand.
 
 ## Rights
 
@@ -21,4 +23,4 @@ That covers the composer's own work only. Poems, samples and anything else by ot
 | Poem: *title* | | | | |
 | Sample: *file* | | | | |
 
-If something can't be published here, keep it in `private/`. Check exports too: a score PDF, timing sheet or backup file contains the full words of any poem line.
+If something can't be published here, keep it in `private/`. Check exports too: a score PDF, timing sheet or piece file contains the full words of any poem line.

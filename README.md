@@ -6,7 +6,7 @@ This project isn't affiliated with CoMA.
 
 ## Run it
 
-There's no build step. Open `app/index.html` in a browser. PDF export loads jsPDF from a CDN, so it needs a connection.
+There's no build step. Open `app/index.html` in a browser, or serve the folder (`python3 -m http.server`) to see the pieces in the repo too. PDF export loads jsPDF from a CDN, so it needs a connection.
 
 ## Start, save and undo
 
@@ -50,14 +50,28 @@ Parts export as written, in treble, bass or alto clef, or transposed for B♭, E
 
 Staff notation has limits: no key signatures, no grace notes, one voice per staff, and accidentals are written out. Notes are spaced by time so that every staff lines up. The ABC support is a small subset, with a quaver as the unit.
 
+## Pieces in the repo
+
+Pieces live beside the app that reads them. The start screen lists everything in `pieces/` and `examples/`, and opening one makes your own copy to work on. A web address ending in `#name` opens that piece directly.
+
+To add or update a piece:
+
+1. In the app, **Piece → Save to a file**.
+2. Put it at `pieces/<name>/input/<name>.json`.
+3. Run `node tools/pieces.js`, which tidies it and rebuilds the list.
+4. Open a pull request. The tests check that it opens in the current app.
+
+Files hold one event per line, so a pull request shows what changed in the music. See [FORMAT.md](FORMAT.md) for the format, and how to change it.
+
 ## Folders
 
 ```
-app/          the sketchpad: index.html, style.css, app.js, phase.js,
-              notation.js, glyphs.js
-tests/        tests for phasing, notation and transposition
-examples/     a made-up piece, with its input sketch and output PDFs
+index.html    forwards to the app, for GitHub Pages
+app/          the sketchpad. No build step
 pieces/       real pieces, one folder each, with input/ and output/
+examples/     a made-up piece, laid out the same way
+tools/        pieces.js tidies pieces and rebuilds the list
+tests/        phasing, notation, transposition, and every piece in the repo
 references/   links to scores worth studying
 ```
 
