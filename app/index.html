@@ -49,6 +49,7 @@
   <div class="lib">
     <h3>Your pieces</h3>
     <ul id="h-list" class="rows"></ul>
+    <div id="h-shelf" hidden><h3>In the repo</h3><p>Opening one makes your own copy to work on.</p><ul id="h-repo" class="rows"></ul></div>
     <label for="h-file">Open a saved file</label><input type="file" id="h-file" accept=".json">
     <button id="h-ex">Look at the worked example</button>
   </div>
@@ -56,6 +57,7 @@
 <div id="msg" role="status" hidden></div>
 
 <script src="glyphs.js"></script>
+<script src="format.js"></script>
 <script src="phase.js"></script>
 <script src="notation.js"></script>
 <script src="app.js"></script>

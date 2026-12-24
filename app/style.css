@@ -78,3 +78,4 @@ footer svg{width:28px;height:20px}
 .rows b{overflow-wrap:anywhere}#side .rows button{border:1px solid var(--staff);font-size:14px;padding:0 10px}.acts.tight{margin:0}#side .two>input{align-self:start}#h-ex{margin-top:18px;width:100%}
 @media(max-width:860px){#home{grid-template-columns:minmax(0,1fr)}.lib{border-left:0;border-top:2px solid var(--ink);padding-inline:clamp(16px,3vw,40px)}.four{grid-template-columns:repeat(2,minmax(0,1fr))}.shapes{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.bar p{flex-basis:100%}.bar button{flex:1}}
+#home .rows [data-repo]{border-color:transparent;padding-left:0}.lib #h-shelf h3{margin-top:26px!important}
