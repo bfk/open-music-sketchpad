@@ -51,3 +51,25 @@ test('chords and words survive a round trip, sorted from the bottom', () => {
   assert.deepEqual(n[0].p.map(N.midi), [60, 64, 67]); assert.equal(n[0].text, 'Pick one'); assert.equal(n[2].text, 'sing');
   assert.equal(N.write(n), '"^Pick one"[CEG]4 [_Bd]2 "^sing"z2 |');
 });
+
+test('accents, fermatas and hairpins survive a round trip', () => {
+  const t = '!p!!<(!A2 B2 !<)!!>!c2 !tenuto!!fermata!z2 |';
+  const n = N.parse(t); assert.deepEqual(N.hairpins(n), [[0, 2, '<']]); assert.ok(n[2].acc && n[3].fer && n[3].ten); assert.equal(N.write(n), t);
+});
+test('broken hairpins are mended', () => {
+  const n = N.parse('!<(!A B !>(!c d'); assert.deepEqual(N.hairpins(n), [[0, 1, '<'], [2, 3, '>']]);
+  N.setHairpins(n, [[1, 3, '>']]); assert.deepEqual(N.hairpins(N.parse(N.write(n))), [[1, 3, '>']]);
+});
+test('a crescendo rises to the dynamic it leads to, and an accent sticks out', () => {
+  const v = N.loudness(N.parse('!p!!<(!A B c d !<)!!f!e !>!f g'));
+  for (let i = 1; i < 5; i++) assert.ok(v[i] > v[i - 1]);
+  assert.equal(v[4], 0.67); assert.ok(v[5] > v[6]); assert.equal(v[6], 0.67);
+});
+test('a long note keeps its fermata and hairpin on the right piece when a barline splits it', () => {
+  const l = N.layout(N.parse('!<(!!<)!!>!!fermata!A12'), N.meter('4/4')); assert.equal(l.length, 2);
+  assert.ok(l[0].acc && l[0].h0 && !l[0].fer && !l[0].h1 && l[1].fer && l[1].h1 && !l[1].acc);
+});
+test('exact pitches become high, middle and low', () => {
+  const st = N.roughen(N.parse('A, E B [A,B]'), 3).map(q => q.p.map(z => z.st)); assert.deepEqual(st, [[30], [34], [38], [30, 38]]);
+  assert.deepEqual(N.rough(N.parse('A, B'), 1).map(q => q.p[0].st), [34, 34]);
+});

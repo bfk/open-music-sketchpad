@@ -30,7 +30,7 @@ Undo keeps up to 200 steps while a piece is open, and the most recent 40 or so a
 | Cell | Boxed notes, repeated as instructed until the arrow ends. |
 | Chord | Stacked notes, held. Everyone plays them all, or players follow an instruction such as *Pick one*. |
 | Loop | A pattern in eighth notes, repeated by one to four groups that drift apart and meet again. |
-| Notes | Notation on a staff: notes, chords, rests, ties, triplets, slurs, dynamics and words above a note. Tap it in, or type ABC. |
+| Notes | Notation on a staff: notes, chords, rests, ties, triplets, slurs, dynamics, hairpins, accents, staccato, tenuto, fermatas and words above a note. Tap it in, or type ABC. |
 | Poem, Sample, Note, Cue | Words, sound files, instructions, conductor cues. |
 
 ### The pulse
@@ -40,6 +40,16 @@ The whole score shares one pulse, shown in the strip under the timings. Any stre
 - **With a pulse:** loops and staves start on a beat, and follow any change of speed. Parts can still use different time signatures at the same time.
 - **Without one:** the conductor works from the timings and a stopwatch. Staves are in free time: the notes share the seconds you give them. Loops need a pulse, so the app flags any that have none.
 
+Playback doesn't stop for a fermata. The app flags one that falls while another part is still counting.
+
+### Open sections
+
+Tick **Open** in a section's settings and it lasts until the conductor moves on. You give it a rough length, used for the layout and for playback. Anything that reaches the end gets an arrow, meaning keep going until the cue. After the cue the times start again from 0:00, because a stopwatch started earlier would be wrong.
+
+### Parts that start at different times
+
+A section can start early or late for some parts, so that they enter one at a time or overlap. The section line then steps from part to part. This sets where each part's section begins; it doesn't move the music.
+
 ### How loops drift
 
 - **Slip:** every so often a group waits extra eighth notes.
@@ -48,6 +58,8 @@ The whole score shares one pulse, shown in the strip under the timings. Any stre
 Both keep to the shared pulse. In loops and cells, join notes with `+` to play them together, such as `C4+E4+G4`.
 
 ## Staves and parts
+
+A part's staves can have five lines, or three (high, middle, low), two (high, low) or one (rhythm only). With fewer than five, players choose their own notes for each line. Percussion starts with one. A single passage can differ from the rest of its part. Notes on a five-line staff can also use crosses for noteheads, meaning follow the shape on any pitches.
 
 The default is four pitched parts in treble and bass clef, with percussion, keyboard, voice and electronics added separately. Rename any part and list its instruments. Split any part into sub-parts, and add, remove or reorder staves as you go. The score is always at concert pitch.
 

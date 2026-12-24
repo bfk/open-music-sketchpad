@@ -8,3 +8,5 @@ test('time never runs backwards, and x and t undo each other', () => { const m =
 test('free passages stay even', () => { const m = T.stretch(60, 4, rods.slice(0, 3), [[10, 16]]); near(m.w(20, 5), 20); near(m.w(40, 5), 20); near(m.w(0, 5), 20); });
 test('barlines sit before their note, and scaling keeps proportions', () => { const m = T.stretch(60, 4, rods, [[10, 16]], [[10, 12]]); near(m.edge(10), m.x(10) - 12); near(m.edge(11), m.x(11)); const s = m.scaled(2); near(s.x(33), 2 * m.x(33)); near(s.edge(10), 2 * m.edge(10)); });
 test('passages that overlap both get their room', () => { const m = T.stretch(20, 2, [{ a: 0, b: 10, w: 100 }, { a: 5, b: 15, w: 100 }]); assert.ok(m.w(0, 10) >= 100 - 1e-6 && m.w(5, 10) >= 100 - 1e-6); });
+
+test('music at the very start keeps its first barline on the page', () => { const m = T.stretch(10, 10, [], [], [[0, 15]]); assert.equal(m.edge(0), 0); assert.equal(m.x(0), 15); assert.ok(Math.abs(m.t(m.x(4)) - 4) < 1e-9); });

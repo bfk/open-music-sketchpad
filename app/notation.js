@@ -17,10 +17,10 @@
     return { n, d: +q[2], bar, beats };
   };
 
-  /* Text to notes: {p:[{st,ac}] (empty for a rest), len ticks, trip, tie, stac, dyn, text, s0, s1} */
+  /* Text to notes: {p:[{st,ac}] (empty for a rest), len ticks, trip, tie, stac, dyn, text, acc, ten, fer, h0, h1, s0, s1}. h0 opens a hairpin, < or >, and h1 closes it */
   const parse = (text, bar = 96) => {
     const out = [], bad = [];
-    let i = 0, tick = 0, acc = {}, barNo = 0, trip = 0, dyn = '', words = '', stac = false, s0 = 0;
+    let i = 0, tick = 0, acc = {}, barNo = 0, trip = 0, dyn = '', words = '', marks = {}, stac = false, s0 = 0;
     const src = String(text || '');
     const pitch = () => {
       const q = /^(\^\^|__|[_^=])?([A-Ga-g])([,']*)/.exec(src.slice(i));
@@ -35,8 +35,14 @@
     };
     while (i < src.length) {
       const c = src[i];
-      const deco = /^!([a-z>]+)!/.exec(src.slice(i));
-      if (deco) { if (/^(p{1,3}|m[pf]|f{1,3})$/.test(deco[1])) dyn = deco[1]; i += deco[0].length; continue; }
+      const deco = /^!([a-z]+|[<>][()]|>)!/.exec(src.slice(i));
+      if (deco) {
+        const d = deco[1];
+        if (/^(p{1,3}|m[pf]|f{1,3})$/.test(d)) dyn = d;
+        else if (d === '>' || d === 'accent') marks.acc = true; else if (d === 'tenuto') marks.ten = true; else if (d === 'fermata') marks.fer = true;
+        else if (d[1] === '(') marks.h0 = d[0]; else if (d[1] === ')') marks.h1 = true;
+        i += deco[0].length; continue;
+      }
       const say = /^"([^"]*)"/.exec(src.slice(i)); // ABC's annotation: words above the next note
       if (say) { words = say[1].replace(/^[\^_<>@]/, '').trim(); i += say[0].length; continue; }
       if (/^\(3/.test(src.slice(i))) { trip = 3; i += 2; continue; }
@@ -59,6 +65,7 @@
       if (trip) { n.trip = trip === 3 ? 1 : 2; trip--; }
       if (dyn) { n.dyn = dyn; dyn = ''; }
       if (words) { n.text = words; words = ''; }
+      Object.assign(n, marks); marks = {};
       if (stac) { n.stac = true; stac = false; }
       if (s0) { n.s0 = s0; s0 = 0; }
       out.push(n);
@@ -71,11 +78,14 @@
 
   /* Notes back to text, writing only the accidentals a bar needs */
   const write = (notes, bar = 96) => {
-    let s = '', tick = 0, acc = {}, barNo = 0;
+    let s = '', tick = 0, acc = {}, barNo = 0, open = '';
     for (const n of notes) {
       if (n.trip === 1) s += '(3';
       if (n.text) s += `"^${n.text.replace(/"/g, '')}"`;
       if (n.dyn) s += `!${n.dyn}!`;
+      if (n.h0) { s += `!${n.h0}(!`; open = n.h0; }
+      if (n.h1) { s += `!${open || '<'})!`; open = ''; }
+      if (n.acc) s += '!>!'; if (n.ten) s += '!tenuto!'; if (n.fer) s += '!fermata!';
       s += '('.repeat(n.s0 || 0);
       if (n.stac) s += '.';
       const w = q => {
@@ -105,7 +115,7 @@
       if (n.trip) { out.push({ ...n, i, t, nom: (n.len * 3) / 2, first: true, tieTo: !!n.tie }); t += n.len; return; }
       while (left > 0) {
         const room = mt.bar - (t % mt.bar), z = Math.min(left, room), sz = SIZES.find(q => q <= z) || z;
-        out.push({ p: n.p, i, t, len: sz, nom: sz, first, auto: n.auto, dyn: first ? n.dyn : '', text: first ? n.text : '', stac: n.stac && first, s0: first ? n.s0 : 0, s1: left === sz ? n.s1 : 0, tieTo: n.p.length > 0 && (left > sz || !!n.tie) });
+        out.push({ p: n.p, i, t, len: sz, nom: sz, first, auto: n.auto, dyn: first ? n.dyn : '', text: first ? n.text : '', stac: n.stac && first, acc: n.acc && first, ten: n.ten && first, fer: n.fer && left === sz, h0: first ? n.h0 : '', h1: n.h1 && left === sz, s0: first ? n.s0 : 0, s1: left === sz ? n.s1 : 0, tieTo: n.p.length > 0 && (left > sz || !!n.tie) });
         t += sz; left -= sz; first = false;
       }
     });
@@ -140,6 +150,43 @@
     const out = [...notes]; let t = notes.reduce((a, n) => a + n.len, 0); const end = bars * mt.bar;
     while (t < end - 1e-6) { const room = mt.bar - (t % mt.bar), len = room === mt.bar ? room : (SIZES.find(q => q <= room && [96, 48, 24, 12, 6, 3].includes(q)) || room); out.push({ p: [], len, auto: true }); t += len; }
     return out;
+  };
+
+  /* Hairpins as [first note, last note, < or >], and back again. Reading them mends any left open or overlapping. */
+  const hairpins = notes => {
+    const out = []; let a = -1, k = '';
+    const close = b => { if (a >= 0) out.push([a, Math.max(a, b), k]); a = -1; };
+    notes.forEach((n, i) => { if (n.h0) { close(i - 1); a = i; k = n.h0; } if (n.h1) close(i); });
+    close(notes.length - 1);
+    return out;
+  };
+  const setHairpins = (notes, list) => { for (const n of notes) { delete n.h0; delete n.h1; } for (const [a, b, k] of list) if (notes[a] && notes[b]) { notes[a].h0 = k; notes[b].h1 = true; } };
+  /* How loud each note is, 0 to 1, following dynamics, hairpins and accents */
+  const LOUD = { ppp: 0.12, pp: 0.2, p: 0.29, mp: 0.38, mf: 0.5, f: 0.67, ff: 0.83, fff: 1 };
+  const loudness = notes => {
+    const hp = hairpins(notes), out = []; let v = 0.46;
+    notes.forEach((n, i) => {
+      const h = hp.find(q => i > q[0] && i <= q[1]);
+      if (n.dyn) v = LOUD[n.dyn];
+      let now = v;
+      if (h) {
+        const [a, b, k] = h, from = out[a].v, to = LOUD[notes[b].dyn] ?? LOUD[notes[b + 1]?.dyn] ?? Math.min(1, Math.max(0.1, from * (k === '<' ? 1.6 : 0.55)));
+        if (!n.dyn) now = from + ((to - from) * (i - a)) / (b - a);
+        v = now;
+      }
+      out.push({ v: now, a: n.acc ? Math.min(1, now * 1.45 + 0.05) : now });
+    });
+    return out.map(q => q.a);
+  };
+
+  /* Staves with fewer than five lines show rough pitch: where the lines sit, as steps on a treble staff, and which line a note belongs to */
+  const LINES = { 1: [34], 2: [32, 36], 3: [30, 34, 38] };
+  const level = (st, n) => (n === 1 ? 0 : n === 2 ? +(st >= 34) : st < 32 ? 0 : st < 36 ? 1 : 2);
+  const rough = (notes, n) => notes.map(q => ({ ...q, p: [...new Set(q.p.map(z => LINES[n][level(z.st, n)]))].sort((a, b) => a - b).map(st => ({ st, ac: 0 })) }));
+  /* Turn exact pitches into rough ones, by where each falls in the passage's own range */
+  const roughen = (notes, n) => {
+    const all = notes.flatMap(q => q.p.map(z => z.st)), lo = Math.min(...all), hi = Math.max(...all);
+    return rough(notes.map(q => ({ ...q, p: q.p.map(z => ({ st: LINES[n][hi > lo ? Math.round(((z.st - lo) / (hi - lo)) * (n - 1)) : (n - 1) >> 1], ac: 0 })) })), n);
   };
 
   const midi = q => natural(q.st) + q.ac;
@@ -195,6 +242,6 @@
     return out;
   };
 
-  const api = { instruments, natural, plain, meter, parse, write, layout, midi, shift, transpose, fill, READ, reading };
+  const api = { instruments, natural, plain, meter, parse, write, layout, midi, shift, transpose, fill, hairpins, setHairpins, loudness, LINES, level, rough, roughen, READ, reading };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Notation = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -15,6 +15,12 @@ A piece is one JSON file, at `pieces/<name>/input/<name>.json`. This is **format
 
 In a `cell` or `loop`, each item in `notes` is one pitch, or a list of pitches to play together. In a `chord`, `notes` is one stack.
 
+Optional fields:
+
+- A part's `lines` is 1, 2, 3 or 5. Without it, parts with a clef have five and others have one. A `staff` event can override it, and `heads: "x"` gives it crosses. On fewer than five lines, the notes in `abc` are written as on a treble staff: E, B and f on three lines, G and d on two, B on one.
+- A section's `open: true` means it lasts until the conductor moves on, and `d` is a rough length. An event with `go: true` lasts until then too.
+- A section's `starts` gives the seconds by which a part starts it late, or early if negative, by part `id`.
+
 Pitches are concert pitch. In lines, held tones and clouds, height runs from 0 at the top of the part's range to 1 at the bottom. Audio isn't stored: a sample keeps only its name.
 
 `gen: 1` marks an event that was generated and not touched since.

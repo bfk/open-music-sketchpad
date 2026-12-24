@@ -34,7 +34,8 @@
       let sum = 0; for (let k = r.i; k < r.j; k++) sum += W[k];
       if (sum < r.w) { const dt = T[r.j] - T[r.i], add = r.w - sum; for (let k = r.i; k < r.j; k++) W[k] += add * (T[k + 1] - T[k]) / dt; }
     }
-    const X = [0]; W.forEach((w, i) => X.push(X[i] + w));
+    const X = [pads.find(q => key(q[0]) === 0)?.[1] || 0]; // music that starts at once still needs room for its barline
+     W.forEach((w, i) => X.push(X[i] + w));
     return wrap(T, X, new Map(pads.map(([t, p]) => [key(t), p])), false);
   };
   const api = { line, stretch };
