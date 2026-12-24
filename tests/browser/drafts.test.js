@@ -24,3 +24,12 @@ test('Zoo: the walk gets shorter', async () => assert.deepEqual(await many('zoo'
 test('Try another replaces what was generated, and leaves what was touched', async () => {
   await p.click('[data-shape=arch]'); await p.click('#h-go'); const r = await p.ask("(()=>{const o=sectionSpans()[0],e=piece.ev.find(e=>e.gen);selected={k:'ev',id:e.id};makeEdit(()=>e.d+=.5);const kept=e.id,was=piece.ev.map(e=>e.id).join();generate(o.s.id,true);return[piece.ev.some(e=>e.id===kept),was!==piece.ev.map(e=>e.id).join()]})()"); assert.deepEqual(r, [true, true]); await p.fine();
 });
+test('A story says which pitches it uses, and a shape lets you choose', async () => {
+  const q = await app.page();
+  for (const [shape, story] of await q.ask('Object.entries(SHAPES).map(([k, s]) => [k, !!s.story])')) {
+    await q.click(`[data-shape=${shape}]`);
+    assert.equal(!!await q.see('#h-fixed'), story, shape); assert.equal(!!await q.see('#h-scale'), !story, shape);
+  }
+  await q.choose('#h-scale', 'whole'); await q.click('[data-shape=river]'); assert.match(await q.see('#h-fixed'), /Whole tone, then Dorian/);
+  await q.click('[data-shape=arch]'); assert.equal(await q.ask("document.querySelector('#h-scale').value"), 'whole'); await q.fine(); await q.close();
+});
