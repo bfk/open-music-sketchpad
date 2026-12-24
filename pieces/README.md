@@ -5,7 +5,6 @@ One folder per piece:
 ```
 pieces/my-piece/
   input/     my-piece.json, plus text and notes
-  output/    score, parts, timing sheet
   private/   ignored by git: drafts, samples, anything you can't share
 ```
 
@@ -21,4 +20,6 @@ That covers the composer's own work only. Poems, samples and anything else by ot
 | Poem: *title* | | | | |
 | Sample: *file* | | | | |
 
-If something can't be published here, keep it in `private/`. Check exports too: a score PDF, timing sheet or piece file contains the full words of any poem line.
+The score, parts and timing sheet are made automatically and kept on the [scores branch](https://github.com/bfk/open-music-sketchpad/tree/scores), about a minute after you save.
+
+If something can't be published here, keep it in `private/`. That goes for the piece file too: it holds the full words of any poem line, and so do the score, parts and timing sheet made from it, which are public.
