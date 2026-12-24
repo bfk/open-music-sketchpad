@@ -36,3 +36,12 @@ test('instruments are grouped by the key they read in', () => {
   const id = s => N.instruments(s)[0].id;
   assert.deepEqual(['Alto flute', 'French horn', 'Viola', 'Bass clarinet', 'E♭ clarinet', 'Double bass', 'Theremin', 'Tenor sax', 'Cor anglais'].map(id), ['g', 'f', 'ca', 'bb', 'eb', 'cb', '', 'bb', 'f']);
 });
+test('transposed passages show every accidental they need', () => {
+  const mt = N.meter('4/4'), q = N.READ.find(r => r.id === 'bb'), shown = s => N.layout(N.transpose(N.parse(s), q.dm, q.ds), mt).map(n => n.show[0] ? n.p[0].ac : null);
+  assert.deepEqual(shown('E2 F2 B,2 E2'), [1, null, 1, null]); // F sharp, G, C sharp, then F sharp again in the same bar
+  assert.deepEqual(shown('_B2 _E2'), [null, null]);            // C and F, no accidentals left
+});
+test('unfinished bars are filled with rests', () => {
+  const mt = N.meter('4/4'), f = N.fill(N.parse('A2 B'), mt, 2);
+  assert.equal(f.reduce((a, n) => a + n.len, 0), 192); assert.ok(f.slice(2).every(n => n.auto && !n.p.length)); assert.equal(f.at(-1).len, 96);
+});

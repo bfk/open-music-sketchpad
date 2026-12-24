@@ -43,9 +43,14 @@ const example=()=>{
 const blank=()=>({v:Format.VERSION,title:'Untitled',by:'',seed:1,updated:0,lanes:lanesDef(),ev:[],sections:[{id:uid(),name:'Section A',d:120,pcs:[0,2,3,5,7,9,10],col:0,note:''}]});
 
 /* ---------- state ---------- */
-let S,cur=null,atHome=true,sel=null,tool='select',pps=1.5,pos=0,playing=false,past=[],future=[],drag=null;
+let S,cur=null,atHome=true,sel=null,tool='select',pos=0,playing=false,past=[],future=[],drag=null;
 S=blank();
 const total=()=>S.sections.reduce((a,s)=>a+s.d,0);
+/* What's on screen: lv is the level (whole, section or notes); focus is a part being worked on alone, or '' for all.
+   P maps time to the drawing's own units, Z is how much the drawing is enlarged, PZ maps time to screen pixels. */
+let lv='whole',focus='',P=null,PZ=null,Z=1,madeFor='';
+const vis=()=>focus&&S.lanes.some(l=>grp(l)===focus)?S.lanes.filter(l=>grp(l)===focus):S.lanes,vi=id=>vis().findIndex(l=>l.id===id);
+const plainly=f=>{const q=focus;focus='';try{return f()}finally{focus=q}};
 const secs=()=>{let t=0;return S.sections.map((s,i)=>{const o={s,i,t,e:t+s.d};t+=s.d;return o})};
 const secAt=t=>secs().find(o=>t<o.e)||secs().at(-1);
 const lane=id=>S.lanes.find(l=>l.id===id),li=id=>S.lanes.findIndex(l=>l.id===id);
@@ -106,22 +111,36 @@ const clefFor=(L,ns)=>view?view.clef:L.kind==='keys'&&ns&&Math.min(...ns)<50?'ba
 const bpt=e=>60/e.bpm/24,mt=e=>Notation.meter(e.meter)||Notation.meter('4/4');/* seconds a tick; metre */
 const cache=new Map,score=e=>{const k=e.meter+'|'+e.abc;if(!cache.has(k)){if(cache.size>300)cache.clear();const n=Notation.parse(e.abc,mt(e).bar);cache.set(k,{n,l:Notation.layout(n,mt(e))})}return cache.get(k)};
 const fixStaff=e=>{const M=mt(e),t=score(e).n.reduce((a,n)=>a+n.len,0);e.bars=Math.max(1,e.bars||1);e.fill=Math.max(e.bars,Math.ceil(t/M.bar-1e-6));e.d=Math.round(e.fill*M.bar*bpt(e)*100)/100;return e};
+const GS=6.500;/* staff space, in drawing units */
+/* a staff's bars as laid out for the current reading, unfinished bars filled with rests */
+const barCache=new Map,barsOf=(e,n=e.fill||e.bars)=>{const k=[e.meter,e.abc,n,view?view.dm+'/'+view.ds:''].join('|');if(!barCache.has(k)){if(barCache.size>400)barCache.clear();const M=mt(e),src=score(e).n,l=Notation.layout(Notation.fill(view?Notation.transpose(src,view.dm,view.ds):src,M,n),M),o=Array.from({length:n},()=>[]);for(const q of l)o[Math.min(n-1,Math.floor(q.t/M.bar+1e-6))].push(q);barCache.set(k,o)}return barCache.get(k)};
+/* one bar's notes with times counted from its barline, keeping beam groups intact */
+const local=(b,t0)=>{const c=b.map(n=>({...n,t:n.t-t0}));b.forEach((n,i)=>{if(n.beam)c[i].beam=n.beam.map(q=>c[b.indexOf(q)]).filter(Boolean)});return c};
+const resting=b=>b.every(n=>!n.p.length)&&(b.length===1||b.every(n=>n.auto));
+const boxNeed=(e,L)=>e.type==='pulse'?(L?.clef?44:14)+e.steps*14+90:e.type==='cell'?Math.max(e.notes.length*17+48,L?.clef?(e.text||'').length*6.800+16:0)+28:e.type==='poem'?clamp(Math.max(...String(e.text).split('\n').map(q=>q.length))*7.300+18,60,300):0;
+/* The time map: written notes get the room the engraver asks for, across all staves at once, and everything else follows */
+const makeMap=(perSec,lanes,evL=S.ev,T=total(),g=GS,read=null)=>{if(!Engrave.on)return TimeMap.line(T,perSec);const rods=[],cov=[],bars=new Map,pads=new Map,key=t=>Math.round(t*100),was=view;
+ try{for(const e of evL){const L=lanes.find(l=>l.id===e.lane);if(!L)continue;if(e.type!=='staff'){const w=boxNeed(e,L);if(w&&g===GS)rods.push({a:e.t,b:Math.min(T,e.t+e.d),w});continue}
+   if(read)view=read(L);const M=mt(e),tp=bpt(e),D=M.bar*tp;cov.push([e.t,e.t+e.d]);barsOf(e).forEach((b,i)=>{const t=e.t+i*D,k=key(t)+'|'+e.bpm+'|'+e.meter;if(!bars.has(k))bars.set(k,{t,D,tp,bar:M.bar,st:[]});if(!resting(b))bars.get(k).st.push({items:local(b,i*M.bar),clef:clefFor(L)||'treble',one:!L.clef})})}}finally{view=was}
+ const rooms=[...bars.values()].map(b=>({...b,r:Engrave.room(b.st)}));for(const b of rooms)pads.set(key(b.t),Math.max(pads.get(key(b.t))||0,b.r.before*g));
+ for(const b of rooms){const on=b.r.at.map(q=>b.t+q*b.tp);b.r.gap.forEach((w,i)=>rods.push({a:on[i],b:on[i+1],w:w*g}));rods.push({a:on.at(-1),b:Math.min(T,b.t+b.D),w:b.r.after*g+(pads.get(key(b.t+b.D))||g*1.200)});if(on[0]>b.t+.005)rods.push({a:b.t,b:on[0],w:g*1.500})}
+ return TimeMap.stretch(T,perSec,rods,cov,[...pads].map(([k,w])=>[k/100,w]))};
 const env=(sh,u)=>sh==='cresc'?.12+.88*u:sh==='dim'?1-.9*u:sh==='swell'?.12+.88*Math.sin(Math.PI*u):1;
 const lines=(t,w)=>{const o=[];for(const p of String(t||'').split('\n')){let c='';for(const k of p.split(' ')){if(c&&(c+' '+k).length*7.300>w){o.push(c);c=k}else c=c?c+' '+k:k}o.push(c)}return o};
 const txt=(x,y,s,o='')=>`<text x="${r1(x)}" y="${r1(y)}" ${o}>${esc(s)}</text>`;
-const box=(e,p)=>{const y=li(e.lane)*LH,x=e.t*p,w=Math.max(e.d*p,14);
- if(e.type==='cue')return{x:x-14,y:0,w:28,h:S.lanes.length*LH};
+const box=(e,p)=>{const y=vi(e.lane)*LH;if(e.type==='cue')return{x:p.edge(e.t)-14,y:0,w:28,h:vis().length*LH};const st=e.type==='staff'&&!p.linear,x=st?p.edge(e.t):p.x(e.t),w=Math.max((st?p.edge(e.t+e.d):p.x(e.t+e.d))-x,14);
  if(e.type==='line'){const ys=e.pts.map(q=>q[1]);return{x,y:y+Math.min(...ys)*LH-14,w,h:(Math.max(...ys)-Math.min(...ys))*LH+28}}
  if(e.type==='hold')return{x,y:y+e.y*LH-16,w,h:32};
  if(e.type==='cloud')return{x,y:y+e.y0*LH-3,w,h:Math.max(24,(e.y1-e.y0)*LH+6)};
  return{x,y:y+7,w,h:LH-14}};
 const dots=e=>{const r=rng(S.seed+e.id),n=clamp(Math.round(e.dens*e.d),1,900),o=[];for(let i=0;i<n;i++)o.push([(i+r())/n,e.y0+r()*(e.y1-e.y0),r()]);return o};
-const smooth=(pts,X,Y)=>{let d=`M${r1(X(pts[0][0]))} ${r1(Y(pts[0][1]))}`;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],m=X((a[0]+b[0])/2);d+=`C${r1(m)} ${r1(Y(a[1]))} ${r1(m)} ${r1(Y(b[1]))} ${r1(X(b[0]))} ${r1(Y(b[1]))}`}return d};
-const glyph=(e,p,C,cueNo)=>{const b=box(e,p),y0=li(e.lane)*LH,L=lane(e.lane),on=sel?.k==='ev'&&sel.id===e.id&&C===SCR,k=on?C.hot:C.ink;let o='';
+/* height of a drawn line at u, 0 to 1 along it. Playback uses the same curve. */
+const lineAt=(pts,u)=>{let i=pts.findIndex(q=>q[0]>=u);if(i<1)i=1;const a=pts[i-1],b=pts[i]||a,k=clamp((u-a[0])/((b[0]-a[0])||1),0,1);return a[1]+(b[1]-a[1])*k*k*(3-2*k)};
+const glyph=(e,p,C,cueNo)=>{const b=box(e,p),y0=vi(e.lane)*LH,L=lane(e.lane),px=u=>p.x(e.t+u*e.d),on=sel?.k==='ev'&&sel.id===e.id&&C===SCR,k=on?C.hot:C.ink;let o='';
  const clipT=(x,y,w,h,ls,at)=>w<26?'':ls.slice(0,Math.floor(h/17)).map((s,i)=>txt(x,y+i*17,s.length*7.300>w?s.slice(0,Math.max(1,Math.floor(w/7.300)-1))+'…':s,`font-size="14" fill="${k}" ${at||''}`)).join('');
- if(e.type==='line')o=`<path d="${smooth(e.pts,u=>b.x+u*b.w,v=>y0+v*LH)}" fill="none" stroke="${k}" stroke-width="3.500" stroke-linecap="round"/>`;
- if(e.type==='hold'){const y=y0+e.y*LH,N=24;let a='',c='';for(let i=0;i<=N;i++){const h=1.500+5.500*env(e.shape,i/N),x=r1(b.x+b.w*i/N);a+=`${i?'L':'M'}${x} ${r1(y-h)}`;c=`L${x} ${r1(y+h)}`+c}o=`<path d="${a}${c}Z" fill="${k}"/>`}
- if(e.type==='cloud'){const s=Math.min(1,.55+p*.16);let d='';for(const[u,v,z]of dots(e)){const x=r1(b.x+u*b.w),y=r1(y0+v*LH),q=r1((1.800+z*2)*s);d+=e.mark==='x'?`M${r1(x-q)} ${r1(y-q)}l${2*q} ${2*q}m0 ${-2*q}l${-2*q} ${2*q}`:e.mark==='dash'?`M${x} ${y}h${r1(q*2.500)}`:`M${r1(x-q)} ${y}a${q} ${q} 0 1 0 ${2*q} 0a${q} ${q} 0 1 0 ${-2*q} 0`}
+ if(e.type==='line'){const N=clamp(Math.ceil(b.w/5),12,1500);let d='';for(let i=0;i<=N;i++)d+=(i?'L':'M')+r1(px(i/N))+' '+r1(y0+lineAt(e.pts,i/N)*LH);o=`<path d="${d}" fill="none" stroke="${k}" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"/>`}
+ if(e.type==='hold'){const y=y0+e.y*LH,N=clamp(Math.ceil(b.w/30),24,300);let a='',c='';for(let i=0;i<=N;i++){const h=1.500+5.500*env(e.shape,i/N),x=r1(px(i/N));a+=`${i?'L':'M'}${x} ${r1(y-h)}`;c=`L${x} ${r1(y+h)}`+c}o=`<path d="${a}${c}Z" fill="${k}"/>`}
+ if(e.type==='cloud'){const s=Math.min(1,.55+p.base*.16);let d='';for(const[u,v,z]of dots(e)){const x=r1(px(u)),y=r1(y0+v*LH),q=r1((1.800+z*2)*s);d+=e.mark==='x'?`M${r1(x-q)} ${r1(y-q)}l${2*q} ${2*q}m0 ${-2*q}l${-2*q} ${2*q}`:e.mark==='dash'?`M${x} ${y}h${r1(q*2.500)}`:`M${r1(x-q)} ${y}a${q} ${q} 0 1 0 ${2*q} 0a${q} ${q} 0 1 0 ${-2*q} 0`}
   o=`<path d="${d}" ${e.mark==='dot'?`fill="${k}"`:`fill="none" stroke="${k}" stroke-width="1.800"`}/>`}
  if(e.type==='cell'){const n=e.notes,need=Math.max(n.length*17+48,L.clef?(e.text||'').length*6.800+16:0),w=Math.min(b.w,need),mid=b.y+b.h/2;
   o=`<path d="M${r1(b.x+w)} ${mid}H${r1(b.x+b.w-3)}" stroke="${k}" stroke-width="2.500"/><path d="M${r1(b.x+b.w)} ${mid}l-9 -5v10z" fill="${k}"/><rect x="${r1(b.x)}" y="${b.y}" width="${r1(w)}" height="${b.h}" fill="${C.bg}" stroke="${k}" stroke-width="2"/>`;
@@ -132,41 +151,26 @@ const glyph=(e,p,C,cueNo)=>{const b=box(e,p),y0=li(e.lane)*LH,L=lane(e.lane),on=
    if(e.text)o+=txt(b.x+7,b.y+b.h-6,e.text.length*6.800>w-10?e.text.slice(0,Math.floor((w-10)/6.800)-1)+'…':e.text,`font-size="13" fill="${k}"`)}
   else if(w>20)n.slice(0,Math.floor((w-8)/9)).forEach((m,i)=>{o+=`<circle cx="${r1(b.x+9+i*9)}" cy="${r1(b.y+b.h-10-(m-L.lo)/(L.hi-L.lo||1)*(b.h-20))}" r="3" fill="${k}"/>`})}
  if(e.type==='pulse')o=pulseArt(e,p,C,b,L,k);
- if(e.type==='staff')o=staffArt(e,p,C,b.x,y0+66,L,k);
- if(e.type==='poem')o=`<path d="M${r1(b.x)} ${b.y}v${b.h}" stroke="${k}" stroke-width="3"/><path d="M${r1(b.x)} ${b.y+b.h}h${r1(b.w)}" stroke="${k}"/>`+clipT(b.x+8,b.y+16,Math.max(b.w-10,p>3?90:0),b.h-8,lines(e.text,Math.max(b.w-10,90)));
- if(e.type==='note')o=clipT(b.x+4,b.y+16,Math.max(b.w,p>3?90:0),b.h,lines(e.text||'Note',Math.max(b.w,90)),'font-style="italic"');
+ if(e.type==='staff')o=staffArt(e,p,C,0,y0+66,L,k);
+ if(e.type==='poem')o=`<path d="M${r1(b.x)} ${b.y}v${b.h}" stroke="${k}" stroke-width="3"/><path d="M${r1(b.x)} ${b.y+b.h}h${r1(b.w)}" stroke="${k}"/>`+clipT(b.x+8,b.y+16,Math.max(b.w-10,p.base>3?90:0),b.h-8,lines(e.text,Math.max(b.w-10,90)));
+ if(e.type==='note')o=clipT(b.x+4,b.y+16,Math.max(b.w,p.base>3?90:0),b.h,lines(e.text||'Note',Math.max(b.w,90)),'font-style="italic"');
  if(e.type==='sample'){const r=rng(e.id),m=b.y+b.h/2+8;let d='';for(let x=2;x<b.w-1;x+=3){const h=(.2+.8*r())*(b.h/2-12)*Math.sin(Math.PI*clamp(x/b.w,.04,.96));d+=`M${r1(b.x+x)} ${r1(m-h)}V${r1(m+h)}`}
   o=`<rect x="${r1(b.x)}" y="${b.y}" width="${r1(b.w)}" height="${b.h}" fill="none" stroke="${k}" stroke-width="1.500" ${e.file?'':'stroke-dasharray="5 4"'}/><path d="${d}" stroke="${k}" stroke-width="1.500" opacity=".55"/>`+clipT(b.x+6,b.y+16,b.w-10,18,[e.text||'Sample'])}
- if(e.type==='cue'){const x=e.t*p;o=`<path d="M${r1(x)} 16V${b.h}" stroke="${k}" stroke-width="1.500" stroke-dasharray="2 5"/><path d="M${r1(x-9)} 2h18l-9 15z" fill="${k}"/>`+(p>2.200||C===PRN?txt(x+13,14,cueNo+(e.text?'  '+e.text:''),`font-size="14" font-weight="700" fill="${k}" stroke="${C.bg}" stroke-width="4" paint-order="stroke"`):'')}
+ if(e.type==='cue'){const x=p.edge(e.t);o=`<path d="M${r1(x)} 16V${b.h}" stroke="${k}" stroke-width="1.500" stroke-dasharray="2 5"/><path d="M${r1(x-9)} 2h18l-9 15z" fill="${k}"/>`+(p.base>2.200||C===PRN?txt(x+13,14,cueNo+(e.text?'  '+e.text:''),`font-size="14" font-weight="700" fill="${k}" stroke="${C.bg}" stroke-width="4" paint-order="stroke"`):'')}
  return o};
-/* Metred notation, spaced by time so that staves line up. bot is the y of the bottom line; o.g the gap between lines. */
-const staffArt=(e,p,C,x0,bot,L,k,opt={})=>{const g=opt.g||6.500,M=mt(e),{l}=score(e),tp=bpt(e)*p,clef=opt.clef||clefFor(L)||'treble',one=!L.clef,W=(opt.fill||e.fill||e.bars)*M.bar*tp,top=bot-4*g,B=BOT[clef],mid=one?bot-2*g:0,X=t=>x0+t*tp+9*g/6.500,Y=q=>one?mid:bot-(stepOf(q)-B)*g/2,f=opt.sel;let o='';
- const small=Math.min(99,...l.map(n=>n.nom))*tp<g*.9;
- if(one)o+=`<path d="M${r1(x0)} ${mid}h${r1(W)}" stroke="${C.staff}"/>`;else for(let i=0;i<5;i++)o+=`<path d="M${r1(x0)} ${r1(bot-i*g)}h${r1(W)}" stroke="${C.staff}" stroke-width="${r1(Math.max(.7,EM.staffLineThickness*g))}"/>`;
- const nb=Math.round(W/(M.bar*tp));if(M.bar*tp>7)for(let i=0;i<=nb;i++)o+=`<path d="M${r1(x0+i*M.bar*tp)} ${top}V${bot}" stroke="${k}" stroke-width="${i===nb?2:1}"/>`;
- if(!opt.bare&&W>70)o+=txt(x0+3,top-g*1.300,`${e.meter}  ${e.bpm} bpm`,`font-size="14" font-weight="700" fill="${k}" stroke="${C.bg}" stroke-width="3" paint-order="stroke"`);
- if(small){let d='';for(const n of l)for(const q of n.p)d+=`M${r1(x0+n.t*tp)} ${r1(Y(q))}h${r1(Math.max(1.500,n.len*tp-.5))}`;return o+`<path d="${d}" stroke="${k}" stroke-width="2.500"/>`}
- const at={},done=new Set;const col=n=>f===n.i?C.hot:k;
- const beamY=n=>{const run=n.beam,ys=run.flatMap(q=>q.p.map(Y)),up=run.up??=(ys.reduce((a,y)=>a+y,0)/ys.length>=bot-2*g),far=up?Math.min(...ys)-3.200*g:Math.max(...ys)+3.200*g;return{up,far}};
- // whole-bar rests for bars with nothing written
- const end=l.length?l.at(-1).t+l.at(-1).len:0;const rest=(x,n)=>{const m=one?mid+2*g:bot;return n>=96?glC('rest1',x,m-3*g,g,k):glC(n>=48?'rest2':n>=24?'rest4':n>=12?'rest8':'rest16',x,m-2*g,g,k)};
- for(let b=Math.ceil(end/M.bar-1e-6);b<nb;b++)o+=rest(x0+(b+.5)*M.bar*tp,96);
- let slur=[];
- l.forEach((n,z)=>{const x=X(n.t),c=col(n);if(!n.p.length){o+=n.nom>=M.bar&&n.t%M.bar===0?rest(x0+(n.t+n.len/2)*tp,96):rest(x,n.nom);if([72,36,18,9].includes(n.nom))o+=glC('dot',x+g*1.100,(one?mid:bot-2.500*g),g,c);return}
-  const ys=n.p.map(Y),lo=Math.max(...ys),hi=Math.min(...ys),up=n.beam?beamY(n).up:(lo+hi)/2>=bot-2*g-.01+(one?0:0);
-  if(!one){const v=n.p.map(q=>stepOf(q)-B);o+=leger(x,Math.min(...v),bot,g,C)+leger(x,Math.max(...v),bot,g,C)}
-  n.p.forEach((q,i)=>{const y=ys[i],a=accOf(q);if(n.show[i]&&!one)o+=acc(a,x,y,g,c);
-   o+=head(n.nom,x,y,g,c);
-   if([72,36,18,9].includes(n.nom))o+=glC('dot',x+g*1.150,y-(!one&&(stepOf(q)-B)%2===0?g/2:0),g,c);
-   if(n.tieTo){const nx=l[z+1]?X(l[z+1].t):x+n.len*tp,dy=up?1:-1;o+=bow(x+g*.75,y+dy*g*.55,nx-g*.75,y+dy*g*.55,dy*g*.9,g,c)}});
-  if(n.nom<96){const sx=stemX(x,up,g),far=n.beam?beamY(n).far:up?Math.min(hi-3.500*g,one?1e9:bot-2*g):Math.max(lo+3.500*g,one?-1e9:bot-2*g),bt=EM.beamThickness*g,gap=(EM.beamThickness+EM.beamSpacing)*g,sw=EM.stemThickness*g;o+=`<path d="M${r1(sx)} ${r1((up?lo:hi)+(up?-1:1)*.168*g)}V${r1(far)}" stroke="${c}" stroke-width="${r1(Math.max(.8,sw))}"/>`;at[z]=[sx,far];
-   const fl=n.nom<12?2:1,s=up?1:-1,by=v=>r1(far+s*(bt/2+(v-1)*gap)),e1=q=>r1(stemX(X(q.t),up,g)+sw/2);if(n.beam){const run=n.beam,i=run.indexOf(n),nx=run[i+1],pr=run[i-1];for(let v=1;v<=fl;v++){if(nx&&(v===1||nx.nom<12))o+=`<path d="M${r1(sx-sw/2)} ${by(v)}H${e1(nx)}" stroke="${k}" stroke-width="${r1(bt)}"/>`;else if(v>1&&!(pr&&pr.nom<12))o+=`<path d="M${r1(sx)} ${by(v)}h${r1(i?-1.100*g:1.100*g)}" stroke="${k}" stroke-width="${r1(bt)}"/>`}}
-   else if(n.nom<24)o+=gl(`flag${n.nom<12?16:8}${up?'up':'down'}`,sx-sw/2,far,g/250,c)}
-  if(n.stac)o+=glC(up?'stacDown':'stacUp',x,up?lo+g*.9:hi-g*.9,g,c);
-  if(n.dyn)o+=gl(n.dyn,x-g*.6,Math.max(bot,lo+(up?0:g*3.300))+g*2.200,g/250,c);
-  if(n.trip===2&&l[z-1]?.trip===1)o+=glC('three',x,(at[z]?.[1]??hi)+(up?-g*.5:g*1.900),g,c);
-  for(let q=0;q<(n.s0||0);q++)slur.push([x,hi]);if(n.s1)for(let q=0;q<n.s1;q++){const a=slur.pop();if(a){const y=Math.min(a[1],hi)-g*(up?4.200:1.200);o+=bow(a[0],y+g*.7,x,y+g*.7,-g*1.600,g,k)}}});
- return o};
+/* Metred notation. bot is the y of the bottom line, x0 is added to every position. Without room for notes it draws only their contour. */
+const staffArt=(e,p,C,x0,bot,L,k,opt={})=>{const g=opt.g||GS,M=mt(e),tp=bpt(e),one=!L.clef,clef=opt.clef||clefFor(L)||'treble',n=opt.fill||e.fill||e.bars,X=q=>x0+p.x(e.t+q*tp),E=q=>x0+p.edge(e.t+q*tp),xs=E(0),xe=E(n*M.bar),top=bot-4*g,mid=bot-2*g;let o='';
+ if(one)o+=`<path d="M${r1(xs)} ${mid}H${r1(xe)}" stroke="${C.staff}"/>`;else{let d='';for(let i=0;i<5;i++)d+=`M${r1(xs)} ${r1(bot-i*g)}H${r1(xe)}`;o+=`<path d="${d}" stroke="${C.staff}" stroke-width="${r1(Math.max(.7,EM.staffLineThickness*g))}"/>`}
+ const cap=y=>!opt.bare&&xe-xs>70?txt(xs+3,y,`${e.meter}  ${e.bpm} bpm`,`font-size="13" font-weight="700" fill="${k}" stroke="${C.bg}" stroke-width="3" paint-order="stroke"`):'';
+ let bl='';for(let i=0;i<=n;i++)if(!i||i===n||(xe-xs)/n>7)bl+=`<path d="M${r1(E(i*M.bar))} ${top}V${bot}" stroke="${k}" stroke-width="${i===n?2:1}"/>`;o+=bl;
+ if(p.linear||!Engrave.on){let d='';for(const b of barsOf(e,n))for(const q of b)for(const z of q.p)d+=`M${r1(X(q.t))} ${r1(one?mid:bot-(z.st-BOT[clef])*g/2)}H${r1(Math.max(X(q.t)+1.500,X(q.t+q.len)-.5))}`;return o+`<path d="${d}" stroke="${k}" stroke-width="2.500"/>`+cap(top-g*1.300)}
+ const all=[];let head=top;barsOf(e,n).forEach((b,i)=>{const t0=i*M.bar,bx=E(t0);if(resting(b)){o+=glC('rest1',(bx+E(t0+M.bar))/2,one?mid-g:bot-3*g,g,b[0]?.auto&&n>1&&score(e).n.length?C.mute:k);return}
+  const q=Engrave.bar(local(b,t0),b.map(z=>(X(z.t)-bx)/g),clef,one,opt.sel??-1,C.hot);o+=`<g transform="translate(${r1(bx)} ${r1(bot)}) scale(${g/Engrave.SPACE})" fill="${k}">${q.svg.replaceAll('§',k)}</g>`;b.forEach((z,j)=>all.push({...z,...q.info[j],x:X(z.t)}));if(!i)head=Math.min(head,...q.info.map(z=>bot+z.top*g-(b.some(w=>w.trip)?g*2.300:0)))});
+ const slur=[];all.forEach((z,i)=>{if(!z.p.length)return;const nx=all[i+1],dy=z.up?1:-1;
+  if(z.tieTo&&nx)z.ys.forEach(y=>{const Y=bot+y*g+dy*g*.55;o+=bow(z.x+g*.75,Y,nx.x-g*.75,Y,dy*g*.9,g,k)});
+  if(z.dyn)o+=gl(z.dyn,z.x-g*.6,Math.max(bot,bot+z.low*g)+g*2.200,g/250,k);
+  for(let q=0;q<(z.s0||0);q++)slur.push(i);for(let q=0;q<(z.s1||0);q++){const a=slur.pop();if(a!==undefined&&a<i){const y=bot+Math.min(...all.slice(a,i+1).map(w=>w.top))*g-g*.5;o+=bow(all[a].x,y,z.x,y,-g*1.500,g,k)}}});
+ return o+cap(Math.min(top,head)-g*(head<top?.6:1.300))};
 /* A pulse: the written pattern in a box, then one line per group. Lines join when the groups are in sync and part as they drift. */
 const pulseArt=(e,p,C,b,L,k)=>{const st=Phase.stepSec(e),mid=b.y+b.h/2,cw=14,need=(L.clef?44:14)+e.steps*cw+8,cap=`${e.bpm} bpm`,box=b.w>=need+90;let o='',bx=0;
  const Y=(g,t)=>mid+(g-(e.groups-1)/2)*(4+Phase.offset(e,g,t)*(e.groups>2?26:58))+(g?0:(e.groups-1)*Phase.offset(e,1,t)*-6);
@@ -178,35 +182,64 @@ const pulseArt=(e,p,C,b,L,k)=>{const st=Phase.stepSec(e),mid=b.y+b.h/2,cw=14,nee
    if(on.includes(s+1))o+=`<path d="M${r1(stemX(x,1,g)-.4)} ${r1(ty+1.500)}h${cw+.8}" stroke="${k}" stroke-width="3"/>`;else if(!on.includes(s-1))o+=gl('flag8up',stemX(x,1,g)-.4,ty,g*.85/250,k)});
   for(let s=0;s<e.steps;s++)if(!on.includes(s))o+=glC('rest8',x0+s*cw,bot-2*g,g*.9,C.mute);
   o+=txt(b.x+(L.clef?28:7),b.y+b.h-5,cap,`font-size="13" fill="${k}"`)}
- const from=bx/p;for(let g=0;g<e.groups;g++){let d='';const N=clamp(Math.round((b.w-bx)/3),8,700);for(let i=0;i<=N;i++){const t=from+(e.d-from)*i/N;d+=(i?'L':'M')+r1(b.x+t*p)+' '+r1(Y(g,t))}o+=`<path d="${d}" fill="none" stroke="${k}" stroke-width="${g?1.300:2.200}"/>`}
- if(st*p>=2.500){let d='';for(const n of Phase.notes(e))if(n.t>=from){const x=r1(b.x+n.t*p),y=Y(n.g,n.t),q=n.first?3.200:2.100;d+=`M${r1(x-q)} ${r1(y)}a${q} ${q} 0 1 0 ${2*q} 0a${q} ${q} 0 1 0 ${-2*q} 0`}o+=`<path d="${d}" fill="${k}"/>`}
- for(const t of Phase.meetings(e))if(t>=from&&t*p>=bx+5)o+=`<circle cx="${r1(b.x+t*p)}" cy="${mid}" r="6.500" fill="${C.bg}" stroke="${k}" stroke-width="2.500"/>`;
+ const from=Math.max(0,p.t(b.x+bx)-e.t);for(let g=0;g<e.groups;g++){let d='';const N=clamp(Math.round((b.w-bx)/3),8,700);for(let i=0;i<=N;i++){const t=from+(e.d-from)*i/N;d+=(i?'L':'M')+r1(p.x(e.t+t))+' '+r1(Y(g,t))}o+=`<path d="${d}" fill="none" stroke="${k}" stroke-width="${g?1.300:2.200}"/>`}
+ if(st*p.s(e.t)>=2.500){let d='';for(const n of Phase.notes(e))if(n.t>=from){const x=r1(p.x(e.t+n.t)),y=Y(n.g,n.t),q=n.first?3.200:2.100;d+=`M${r1(x-q)} ${r1(y)}a${q} ${q} 0 1 0 ${2*q} 0a${q} ${q} 0 1 0 ${-2*q} 0`}o+=`<path d="${d}" fill="${k}"/>`}
+ for(const t of Phase.meetings(e))if(t>=from&&p.x(e.t+t)-b.x>=bx+5)o+=`<circle cx="${r1(p.x(e.t+t))}" cy="${mid}" r="6.500" fill="${C.bg}" stroke="${k}" stroke-width="2.500"/>`;
  return o};
 const cueNos=()=>Object.fromEntries(S.ev.filter(e=>e.type==='cue').sort((a,b)=>a.t-b.t).map((e,i)=>[e.id,i+1]));
-const art=(p,C,from=0,to=1e9)=>{const W=total()*p,H=S.lanes.length*LH,cn=cueNos();let o='';
- for(const{s,t}of secs())o+=`<rect x="${r1(t*p)}" width="${r1(s.d*p)}" height="${H}" fill="${COL[s.col]}" opacity="${C.tint}"/><path d="M${r1(t*p)} 0V${H}" stroke="${C.staff}"/>`;
- S.lanes.forEach((l,i)=>o+=`<path d="M0 ${(i+1)*LH-.5}H${r1(W)}" stroke="${C.line}"/>`);
- const rank={cue:3,cloud:1};for(const e of S.ev.filter(e=>e.t<to&&e.t+Math.max(e.d||0,e.type==='cue'?.1:.5)>from).sort((a,b)=>(rank[a.type]??2)-(rank[b.type]??2)))if(e.type==='cue'||lane(e.lane))o+=`<g>${glyph(e,p,C,cn[e.id])}</g>`;
+const art=(p,C,from=0,to=1e9)=>{const V=vis(),H=V.length*LH,cn=cueNos(),T=total();let o='';
+ for(const{s,t,e}of secs()){if(t>to||e<from)continue;const x=p.edge(t);o+=`<rect x="${r1(x)}" width="${r1((e>=T?p.W:p.edge(e))-x)}" height="${H}" fill="${COL[s.col]}" opacity="${C.tint}"/><path d="M${r1(x)} 0V${H}" stroke="${C.staff}"/>`}
+ if(!p.linear){let d='';for(let t=Math.ceil(Math.max(0,from)/5)*5;t<Math.min(T,to);t+=5)d+=`M${r1(p.x(t))} 0V${H}`;o+=`<path d="${d}" stroke="${C.line}" stroke-dasharray="1 5"/>`}/* every five seconds, since the spacing isn't even */
+ V.forEach((l,i)=>o+=`<path d="M0 ${(i+1)*LH-.5}H${r1(p.W)}" stroke="${C.line}"/>`);
+ const rank={cue:3,cloud:1};for(const e of S.ev.filter(e=>e.t<to&&e.t+Math.max(e.d||0,e.type==='cue'?.1:.5)>from).sort((a,b)=>(rank[a.type]??2)-(rank[b.type]??2)))if(e.type==='cue'||vi(e.lane)>=0)o+=`<g>${glyph(e,p,C,cn[e.id])}</g>`;
  return o};
-const ruler=(p,C,from=0)=>{let o='';const W=total(),g=[5,10,15,30,60,120].find(g=>g*p>=52)||120;
- for(const{s,t}of secs()){const x=t*p,w=s.d*p,on=sel?.k==='sec'&&sel.id===s.id&&C===SCR,f=LIGHT[s.col]?'#141216':'#fff';
+const ruler=(p,C,from=0,to=1e9)=>{let o='';const T=total(),g=[5,10,15,30,60,120].find(g=>g*p.base>=52)||120;
+ for(const{s,t,e}of secs()){if(t>to||e<from)continue;const x=p.edge(t),w=(e>=T?p.W:p.edge(e))-x,on=sel?.k==='sec'&&sel.id===s.id&&C===SCR,f=LIGHT[s.col]?'#141216':'#fff';
   o+=`<rect data-sec="${esc(s.id)}" x="${r1(x)}" y="0" width="${r1(w)}" height="38" fill="${COL[s.col]}"/>`;
-  if(on)o+=`<rect x="${r1(x+2)}" y="2" width="${r1(Math.max(1,w-4))}" height="34" fill="none" stroke="${f}" stroke-width="2.500" pointer-events="none"/>`;
-  const fit=Math.floor((w-12)/8.600);if(from>t+.5&&from<t+s.d-3)o+=txt(from*p+7,24,s.name+' (cont.)',`font-size="15" font-weight="700" fill="${f}"`);else if(fit>1)o+=txt(x+7,24,s.name.length>fit?s.name.slice(0,fit-1)+'…':s.name,`font-size="15" font-weight="700" fill="${f}" pointer-events="none"`);
-  if(w>s.name.length*8.600+70)o+=txt(x+w-10,24,mm(s.d),`font-size="14" text-anchor="end" fill="${f}" pointer-events="none"`)}
- for(let t=0;t<W;t+=g)o+=`<path d="M${r1(t*p)} 38v7" stroke="${C.mute}" pointer-events="none"/>`+txt(t*p+4,56,mm(t),`font-size="13" fill="${C.mute}" pointer-events="none"`);
- return o};
-const draw=()=>{const W=Math.ceil(total()*pps),H=S.lanes.length*LH;
- $('ttl').textContent=S.title||'Untitled';if(atHome)return;
- $('inner').style.width=W+96+'px';
- $('ruler').setAttribute('width',W);$('score').setAttribute('width',W);$('score').setAttribute('height',H);
- for(const e of S.ev)if(e.type==='staff')fixStaff(e);$('art').innerHTML=art(pps,SCR);
- if(!drag){$('ruler').innerHTML=`<rect id="seek" y="38" width="${W}" height="24" fill="transparent"/>`+ruler(pps,SCR)+secs().map(o=>`<rect class="rs" data-rs="${esc(o.s.id)}" x="${r1(o.e*pps-12)}" width="14" height="38" fill="transparent"/>`).join('');
-  $('hits').innerHTML=[...S.ev].sort((a,b)=>(b.type==='cue')-(a.type==='cue')||b.d-a.d).filter(e=>e.type==='cue'||lane(e.lane)).map(e=>{const b=box(e,pps),on=sel?.k==='ev'&&sel.id===e.id;if(e.type==='cue')b.h=24;return`<rect data-id="${esc(e.id)}" x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.w)}" height="${r1(b.h)}" fill="transparent"/>`+(on&&e.type!=='cue'?`<g class="rs" data-id="${esc(e.id)}"><rect x="${r1(b.x+b.w-8)}" y="${r1(b.y)}" width="26" height="${r1(b.h)}" fill="transparent"/><circle cx="${r1(b.x+b.w+4)}" cy="${r1(b.y+b.h/2)}" r="7" fill="var(--hot)"/></g>`:'')}).join('');
-  $('labels').innerHTML=S.lanes.map(l=>`<button data-lane="${esc(l.id)}" class="${l.mute?'off':''}" style="height:${LH}px">${esc(l.name)}<small>${l.mute?'Muted':l.who?esc(l.who):l.kind==='pitch'||l.kind==='keys'?noteName(l.lo)+' to '+noteName(l.hi):''}</small>${l.clef&&!l.mute?`<svg width="26" height="42" aria-label="${esc(l.clef)} clef">${gl(l.clef,2,32,.022,'currentColor')}</svg>`:''}</button>`).join('')+'<button id="addlane">+ Staff</button>'}
- $('corner').textContent=mm(total())+' long';
+  if(on)o+=`<rect x="${r1(x+2)}" y="2" width="${r1(Math.max(1,w-4))}" height="34" fill="none" stroke="${f}" stroke-width="2.500" pointer-events="none"/><path d="M${r1(x+w-13)} 12v14M${r1(x+w-8)} 12v14" stroke="${f}" stroke-width="2" pointer-events="none"/>`;
+  const fit=Math.floor((w-12)/8.600),cx=from>t+.5&&C===PRN?p.edge(from):0;if(cx&&x+w-cx>60)o+=txt(cx+7,24,s.name+' (cont.)',`font-size="15" font-weight="700" fill="${f}"`);else if(fit>1)o+=txt(x+7,24,s.name.length>fit?s.name.slice(0,fit-1)+'…':s.name,`font-size="15" font-weight="700" fill="${f}" pointer-events="none"`);
+  if(w>s.name.length*8.600+70)o+=txt(x+w-(on?20:10),24,mm(s.d),`font-size="14" text-anchor="end" fill="${f}" pointer-events="none"`)}
+ let last=-99,fine='';for(let t=p.linear?Math.floor(Math.max(0,from)/g)*g:Math.floor(Math.max(0,from));t<Math.min(T,to);t+=p.linear?g:1){const x=p.x(t),big=p.linear||t%5===0;if(!big&&p.s(t)<5)continue;fine+=`M${r1(x)} 38v${big?8:4}`;if((big||p.s(t)>70)&&x-last>=46){o+=txt(x+4,56,mm(t),`font-size="13" fill="${C.mute}" pointer-events="none"`);last=x}}
+ return o+`<path d="${fine}" stroke="${C.mute}" pointer-events="none"/>`};
+/* ---------- the screen ---------- */
+const LAB=96,sc=$('scroll'),room=()=>Math.max(200,sc.clientWidth-LAB-4),small=()=>innerWidth<600;
+const remap=()=>{const tall=clamp((sc.clientHeight-70)/(vis().length*LH),1,small()?1.700:2.600);Z=lv==='notes'?(focus?Math.max(1.400,tall):small()?1.150:1.400):focus?Math.min(tall,2):1;const s=secAt(viewT);P=lv==='notes'?makeMap(22,vis()):TimeMap.line(total(),room()/(lv==='section'?s.s.d:total())/Z);PZ=P.scaled(Z);madeFor=lv+focus};
+let viewT=0,win=[0,0];/* the time at the anchor point, and the stretch of time that's been drawn */
+const seen=()=>lv==='whole'?[0,1e9]:[PZ.t(sc.scrollLeft-room()*.8),PZ.t(sc.scrollLeft+room()*1.800)];
+const paint=()=>{const V=vis(),W=Math.ceil(PZ.W),H=V.length*LH;win=seen();const[a,b]=win;$('art').innerHTML=art(P,SCR,a,b);if(drag&&drag.k!=='tap')return;const wide=30/Z;
+ $('ruler').innerHTML=`<rect id="seek" y="38" width="${W}" height="24" fill="transparent"/>`+ruler(PZ,SCR,a,b)+secs().filter(o=>sel?.k==='sec'&&sel.id===o.s.id).map(o=>`<rect class="rs" data-rs="${esc(o.s.id)}" x="${r1((o.e>=total()?PZ.W:PZ.edge(o.e))-34)}" width="40" height="38" fill="transparent"/>`).join('');
+ $('hits').innerHTML=S.ev.filter(e=>e.t<b&&e.t+(e.d||1)>a&&(e.type==='cue'||vi(e.lane)>=0)).sort((a,b)=>(b.type==='cue')-(a.type==='cue')||b.d-a.d).map(e=>{const q=box(e,P),on=sel?.k==='ev'&&sel.id===e.id;if(e.type==='cue')q.h=26;const w=Math.max(q.w,wide),h=Math.max(q.h,wide);return`<rect data-id="${esc(e.id)}" class="${on?'held':''}" x="${r1(q.x-(w-q.w)/2)}" y="${r1(q.y-(h-q.h)/2)}" width="${r1(w)}" height="${r1(h)}" fill="transparent"/>`+(on&&e.type!=='cue'?`<g class="rs held" data-id="${esc(e.id)}"><rect x="${r1(q.x+q.w-10/Z)}" y="${r1(q.y-4)}" width="${r1(48/Z)}" height="${r1(q.h+8)}" fill="transparent"/><circle cx="${r1(q.x+q.w+10/Z)}" cy="${r1(q.y+q.h/2)}" r="${r1(10/Z)}" fill="var(--hot)"/></g>`:'')}).join('')};
+const draw=()=>{$('ttl').textContent=S.title||'Untitled';if(atHome)return;for(const e of S.ev)if(e.type==='staff')fixStaff(e);if(focus&&!S.lanes.some(l=>grp(l)===focus))focus='';
+ const V=vis(),same=PZ&&madeFor===lv+focus,keepX=lv==='notes'&&same?PZ.x(viewT)-sc.scrollLeft:null;
+ if(!drag||!P||drag.k==='sec'||drag.k==='tap')remap();/* the layout holds still while something is being dragged */
+ const W=Math.ceil(PZ.W),H=V.length*LH*Z;$('inner').style.width=W+LAB+'px';$('ruler').setAttribute('width',W);const v=$('score');v.setAttribute('width',W);v.setAttribute('height',H);v.setAttribute('viewBox',`0 0 ${W/Z} ${H/Z}`);
+ if(keepX!==null&&!drag)sc.scrollLeft=PZ.x(viewT)-keepX;paint();
+ if(!drag)$('labels').innerHTML=V.map(l=>`<button data-lane="${esc(l.id)}" class="${l.mute?'off':''}" style="height:${LH*Z}px">${esc(l.name)}<small>${l.mute?'Muted':l.who?esc(l.who):l.kind==='pitch'||l.kind==='keys'?noteName(l.lo)+' to '+noteName(l.hi):''}</small>${l.clef&&!l.mute?`<svg width="${26*Math.min(Z,1.400)}" height="${42*Math.min(Z,1.400)}" viewBox="0 0 26 42" aria-label="${esc(l.clef)} clef">${gl(l.clef,2,32,.022,'currentColor')}</svg>`:''}</button>`).join('')+(focus?'':'<button id="addlane">+ Staff</button>');
+ $('corner').innerHTML=focus?'<button id="allparts">All parts</button>':esc(mm(total())+' long');for(const b of $('views').children)b.setAttribute('aria-pressed',b.dataset.lv===lv);
  $('undo').disabled=!past.length;$('redo').disabled=!future.length;moveHead()};
-const moveHead=()=>{$('head').style.left=96+pos*pps+'px';$('clock').innerHTML=`${mm(pos)} <small>/ ${mm(total())}</small>`};
+const moveHead=()=>{if(PZ)$('head').style.left=LAB+PZ.x(pos)+'px';$('clock').innerHTML=`${mm(pos)} <small>/ ${mm(total())}</small>`};
+/* Go to a level, keeping time t at x pixels from the left of the score */
+const LV=['whole','section','notes'];
+const setLevel=(n,t,x)=>{const mid=room()/2;if(t===undefined){const e=sel?.k==='ev'&&evs(sel.id),o=sel?.k==='sec'&&secs().find(q=>q.s.id===sel.id);if(e)t=e.t,x=room()*.25;else if(o&&lv==='whole')t=o.t,x=0;else if(lv==='whole'&&PZ)t=pos,x=room()*.1;else t=PZ?PZ.t(sc.scrollLeft+mid):0,x=mid}
+ lv=n;t=clamp(t,0,total()-.01);viewT=t;draw();if(n==='section'){const o=secAt(t);sc.scrollLeft=PZ.x(o.t)}else sc.scrollLeft=n==='whole'?0:PZ.x(t)-(x??mid);viewT=clamp(PZ.t(sc.scrollLeft+room()*.3),0,total()-.01);paint()};
+const setFocus=g=>{const t=PZ?PZ.t(sc.scrollLeft+room()*.3):0;focus=g;setLevel(lv,t,room()*.3);sc.scrollTop=0;if(g)say('Working on one part. All parts brings the rest back')};
+$('views').onclick=e=>{const b=e.target.closest('button');if(b)setLevel(b.dataset.lv)};
+$('corner').onclick=e=>{if(e.target.closest('#allparts'))setFocus('')};
+let sq=0;sc.addEventListener('scroll',()=>{if(atHome||!PZ||sq)return;sq=requestAnimationFrame(()=>{sq=0;if(!pinch)viewT=clamp(PZ.t(sc.scrollLeft+room()*.3),0,total()-.01);const a=PZ.t(sc.scrollLeft),b=PZ.t(sc.scrollLeft+room());if(a<win[0]||b>win[1])paint()})},{passive:true});
+/* Two fingers anywhere on the score: spread to go in a level, pinch to come out, or move together to pan. The page itself never zooms. */
+let pinch=null,pen=false,drift=null;
+const step=(d,t,x)=>{const i=clamp(LV.indexOf(lv)+d,0,2);if(LV[i]!==lv)setLevel(LV[i],t,x)};
+/* a second finger cancels whatever the first had started. Nothing is redrawn until the fingers lift, or the browser would lose track of them. */
+const dropDrag=()=>{const D=drag;if(!D)return false;drag=null;$('ghost').setAttribute('d','');if(D.k==='tap'||D.k==='new')return false;if(D.ev&&D.o)Object.assign(D.ev,D.o);if(D.k==='sec')S=JSON.parse(D.snap);mark0=null;return true};
+const two=e=>{const[a,b]=e.touches,q=sc.getBoundingClientRect();return{d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),x:(a.clientX+b.clientX)/2-q.left,y:(a.clientY+b.clientY)/2-q.top}};
+sc.addEventListener('touchstart',e=>{if(e.touches.length===2){e.preventDefault();const redo=dropDrag();drift=null;const q=two(e);pinch={...q,redo,f:1,l:sc.scrollLeft,u:sc.scrollTop,t:PZ.t(sc.scrollLeft+q.x-LAB)}}else if(e.touches.length===1&&pen&&tool!=='select'&&e.touches[0].touchType!=='stylus')drift={x:e.touches[0].clientX,y:e.touches[0].clientY,l:sc.scrollLeft,u:sc.scrollTop};else if(e.touches.length===1&&e.cancelable&&(tool!=='select'&&sv.contains(e.target)||e.target.closest?.('.held,.rs')))e.preventDefault()/* drawing or moving something: don't let the score scroll as well */},{passive:false});
+sc.addEventListener('touchmove',e=>{if(pinch&&e.touches.length>=2){e.preventDefault();const q=two(e);pinch.f=q.d/pinch.d;const still=pinch.f>.88&&pinch.f<1.140&&!pinch.on;if(still){sc.scrollLeft=pinch.l+pinch.x-q.x;sc.scrollTop=pinch.u+pinch.y-q.y;return}pinch.on=true;const f=clamp(pinch.f,lv==='whole'?.92:.45,lv==='notes'?1.080:2.500);$('inner').style.transformOrigin=`${sc.scrollLeft+pinch.x}px ${sc.scrollTop+pinch.y}px`;$('inner').style.transform=`scale(${f})`}
+ else if(drift&&e.touches.length===1){e.preventDefault();sc.scrollLeft=drift.l+drift.x-e.touches[0].clientX;sc.scrollTop=drift.u+drift.y-e.touches[0].clientY}},{passive:false});
+const endPinch=e=>{if(e.touches.length<1)drift=null;if(!pinch||e.touches.length>1)return;const q=pinch;pinch=null;$('inner').style.transform='';if(q.redo)draw();if(q.on){if(q.f>1.250)step(q.f>2.600?2:1,q.t,q.x-LAB);else if(q.f<.8)step(q.f<.38?-2:-1,q.t,q.x-LAB)}};
+sc.addEventListener('touchend',endPinch);sc.addEventListener('touchcancel',endPinch);
+/* Safari's own page zoom, and a trackpad pinch, which arrives as a wheel with ctrl held */
+for(const k of['gesturestart','gesturechange'])document.addEventListener(k,e=>e.preventDefault(),{passive:false});
+let wz=0,wt=0;document.addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();if(atHome||!sc.contains(e.target)||performance.now()-wt<500)return;wz+=e.deltaY;if(Math.abs(wz)>40){const x=e.clientX-sc.getBoundingClientRect().left-LAB;step(wz<0?1:-1,PZ.t(sc.scrollLeft+x),x);wz=0;wt=performance.now()}},{passive:false});
 
 /* ---------- tools ---------- */
 const TOOLS=[['select','Select','<path d="M9 2v15l4-4 3 6 2.500-1.200-3-6H21z" fill="currentColor"/>'],['line','Line','<path d="M3 15C8 0 11 22 16 9s5-4 9-5"/>'],['hold','Held','<path d="M2 10 14 5l12 5-12 5z" fill="currentColor"/>'],['cloud','Cloud','<g fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="11" cy="5" r="2"/><circle cx="14" cy="14" r="2"/><circle cx="20" cy="8" r="2"/><circle cx="25" cy="15" r="2"/></g>'],['cell','Cell','<path d="M2 3h15v14H2zM17 10h9"/><circle cx="7" cy="12" r="1.500" fill="currentColor"/><circle cx="12" cy="8" r="1.500" fill="currentColor"/>'],['pulse','Pulse','<path d="M2 10h4c5 0 5-7 9-7s5 7 11 7M6 10c5 0 5 7 9 7s5-7 9-7"/>'],['staff','Notes','<path d="M2 4h24M2 8h24M2 12h24M2 16h24" stroke-width="1"/><ellipse cx="11" cy="14" rx="3" ry="2.200" fill="currentColor"/><path d="M14 14V3"/>'],['poem','Poem','<path d="M4 3v14M9 5h15M9 10h11M9 15h14"/>'],['sample','Sample','<path d="M3 8v4M7 5v10M11 2v16M15 6v8M19 4v12M23 8v4"/>'],['cue','Cue','<path d="M8 3h12l-6 10z" fill="currentColor"/><path d="M14 13v6"/>'],['note','Note','<path d="M7 4h14M14 4v13"/>']];
@@ -222,45 +255,50 @@ const snap=(m,s)=>{if(!s.pcs.length)return m;let b=m,bd=99;for(let q=Math.floor(
 const simplify=(p,tol)=>{if(p.length<3)return p;let i=0,m=0;const[a,b]=[p[0],p.at(-1)];for(let k=1;k<p.length-1;k++){const u=(p[k][0]-a[0])/((b[0]-a[0])||1),d=Math.abs(p[k][1]-(a[1]+u*(b[1]-a[1])));if(d>m)m=d,i=k}return m>tol?[...simplify(p.slice(0,i+1),tol).slice(0,-1),...simplify(p.slice(i),tol)]:[a,b]};
 
 /* ---------- pointer ---------- */
-const at=e=>{const r=$('score').getBoundingClientRect();return{t:clamp((e.clientX-r.left)/pps,0,total()),v:(e.clientY-r.top)/LH}};
+/* select something, and on a staff the note under the finger too */
+const pick=(ev,e)=>{sel={k:'ev',id:ev.id};if(ev.type==='staff'&&lv==='notes'){const x=PZ.x(at(e).t),tp=bpt(ev);let t=0,b=-1,bd=26;score(ev).n.forEach((n,i)=>{const d=Math.abs(PZ.x(ev.t+t*tp)-x);if(d<bd)bd=d,b=i;t+=n.len});ed.id=ev.id;ed.i=b;ed.trip=0}draw();panel()};
+const at=e=>{const r=$('score').getBoundingClientRect();return{t:clamp(PZ.t(e.clientX-r.left),0,total()),v:(e.clientY-r.top)/(LH*Z)}};
 const sv=$('score');
-sv.onpointerdown=e=>{if(e.button||drag)return;const p=at(e),i=clamp(Math.floor(p.v),0,S.lanes.length-1),L=S.lanes[i];
- if(tool!=='select'){drag={k:'new',L,i,a:p,pts:[[p.t,clamp(p.v-i,.03,.97)]]};sv.setPointerCapture(e.pointerId);return}
+sv.onpointerdown=e=>{if(e.button||drag||pinch)return;if(e.pointerType==='pen')pen=true;const V=vis(),p=at(e),i=clamp(Math.floor(p.v),0,V.length-1),L=V[i];
+ if(tool!=='select'){if(pen&&e.pointerType==='touch')return;/* once there's a pencil, fingers pan */drag={k:'new',L,i,a:p,pts:[[p.t,clamp(p.v-i,.03,.97)]]};sv.setPointerCapture(e.pointerId);return}
  const h=e.target.closest('[data-id]');if(!h)return;const ev=evs(h.dataset.id);if(!ev)return;
- begin();drag={k:h.classList.contains('rs')?'size':'move',ev,a:p,o:JSON.parse(JSON.stringify(ev)),x:e.clientX,y:e.clientY,i:li(ev.lane)};sv.setPointerCapture(e.pointerId)};
-sv.onpointermove=e=>{if(!drag)return;const p=at(e),D=drag,ev=D.ev;
+ /* a finger has to select something before it can move it, so that scrolling never drags the music */
+ if(e.pointerType==='touch'&&!(sel?.k==='ev'&&sel.id===ev.id)){drag={k:'tap',ev,x:e.clientX,y:e.clientY};return}
+ begin();drag={k:h.classList.contains('rs')?'size':'move',ev,a:p,o:JSON.parse(JSON.stringify(ev)),x:e.clientX,y:e.clientY,i:vi(ev.lane)};sv.setPointerCapture(e.pointerId)};
+sv.onpointermove=e=>{if(!drag||drag.k==='tap'||pinch)return;const p=at(e),D=drag,ev=D.ev;
  if(D.k==='new'){const v=clamp(p.v-D.i,.03,.97),l=D.pts.at(-1);if(tool==='line'){if(p.t>l[0])D.pts.push([p.t,v])}else D.pts[1]=[p.t,v];
-  const Y=v=>(D.i+v)*LH,a=D.pts[0],b=D.pts.at(-1);$('ghost').setAttribute('d',tool==='line'?D.pts.map((q,i)=>(i?'L':'M')+q[0]*pps+' '+Y(q[1])).join(''):tool==='cue'?'':tool==='cloud'?`M${a[0]*pps} ${Y(a[1])}H${b[0]*pps}V${Y(b[1])}H${a[0]*pps}Z`:`M${a[0]*pps} ${Y(a[1])}H${b[0]*pps}`);return}
+  const Y=v=>(D.i+v)*LH,a=D.pts[0],b=D.pts.at(-1);$('ghost').setAttribute('d',tool==='line'?D.pts.map((q,i)=>(i?'L':'M')+P.x(q[0])+' '+Y(q[1])).join(''):tool==='cue'?'':tool==='cloud'?`M${P.x(a[0])} ${Y(a[1])}H${P.x(b[0])}V${Y(b[1])}H${P.x(a[0])}Z`:`M${P.x(a[0])} ${Y(a[1])}H${P.x(b[0])}`);return}
  if(D.k==='size'){ev.d=r1(clamp(p.t-ev.t,1,total()-ev.t));if(ev.type==='staff'){ev.bars=Math.max(1,Math.round(ev.d/(mt(ev).bar*bpt(ev))));fixStaff(ev)}draw();return}
  if(D.k!=='move')return;if(!D.moved&&Math.hypot(e.clientX-D.x,e.clientY-D.y)<6)return;D.moved=true;
  ev.t=r1(clamp(D.o.t+p.t-D.a.t,0,total()-(ev.d||0)));
- if(ev.type!=='cue'){let dv=p.v-D.a.v;const ni=clamp(Math.floor(p.v),0,S.lanes.length-1);ev.lane=S.lanes[ni].id;dv-=ni-D.i;
+ if(ev.type!=='cue'){let dv=p.v-D.a.v;const V=vis(),ni=clamp(Math.floor(p.v),0,V.length-1);ev.lane=V[ni].id;dv-=ni-D.i;
   if(ev.type==='hold')ev.y=clamp(D.o.y+dv,.08,.92);
   if(ev.type==='cloud'){dv=clamp(dv,-D.o.y0,1-D.o.y1);ev.y0=D.o.y0+dv;ev.y1=D.o.y1+dv}
   if(ev.type==='line'){const ys=D.o.pts.map(q=>q[1]);dv=clamp(dv,.03-Math.min(...ys),.97-Math.max(...ys));ev.pts=D.o.pts.map(q=>[q[0],Math.round((q[1]+dv)*1000)/1000])}}
  draw()};
-const up=e=>{const D=drag;if(!D)return;drag=null;$('ghost').setAttribute('d','');
- if(D.k==='new'){if(e.type==='pointercancel')return;const a=D.pts[0],b=D.pts.at(-1);let t=a[0],d=b[0]-a[0];const small=Math.abs(d)*pps<10;
-  if(tool==='line'&&small){say('Draw left to right to make a line');return}
-  if(d<0){t=b[0];d=-d}if(small)d=Math.max(8,110/pps);d=Math.min(d,total()-t);let y1=b[1];if(tool==='cloud'&&(small||Math.abs(y1-a[1])<.12)){a[1]=.15;y1=.85}
+const up=e=>{const D=drag;if(!D||pinch)return;drag=null;$('ghost').setAttribute('d','');
+ if(D.k==='tap'){if(e.type!=='pointercancel'&&Math.hypot(e.clientX-D.x,e.clientY-D.y)<12){made=performance.now();pick(D.ev,e)}return}
+ if(D.k==='new'){if(e.type==='pointercancel')return;const a=D.pts[0],b=D.pts.at(-1);let t=a[0],d=b[0]-a[0];const tiny=Math.abs(PZ.x(b[0])-PZ.x(a[0]))<10;
+  if(tool==='line'&&tiny){say('Draw left to right to make a line');return}
+  if(d<0){t=b[0];d=-d}if(tiny)d=Math.max(lv==='notes'?2:8,PZ.t(PZ.x(t)+110)-t);d=Math.min(d,total()-t);let y1=b[1];if(tool==='cloud'&&(tiny||Math.abs(y1-a[1])<.12)){a[1]=.15;y1=.85}
   const pts=tool==='line'?simplify(D.pts,.03).map(q=>[Math.round((q[0]-t)/d*1000)/1000,Math.round(q[1]*1000)/1000]):0;
   const ev=make(tool,D.L,t,d,a[1],y1,pts);act(()=>S.ev.push(ev));made=performance.now();sel={k:'ev',id:ev.id};if(tool!=='line'&&tool!=='cue')setTool('select');draw();if(tool==='select')panel();return}
- if(D.k==='move'&&!D.moved||D.k==='size'||D.k==='move')sel={k:'ev',id:D.ev.id};
+ if(D.k==='move'&&!D.moved&&e.type!=='pointercancel'){mark0=null;made=performance.now();pick(D.ev,e);return}
+ if(D.k==='size'||D.k==='move')sel={k:'ev',id:D.ev.id};
  if(e.type==='pointercancel')Object.assign(D.ev,D.o);
  done();panel()};
 sv.onpointerup=up;sv.onpointercancel=up;
 let made=0;
 sv.onclick=e=>{if(performance.now()-made<400)return;/* the click that ends a drawing gesture */if(tool==='select'&&!e.target.closest('[data-id]')&&sel){const r=sv.getBoundingClientRect();if(e.clientX>=r.left){sel=null;draw();panel()}}};
 const ru=$('ruler');
-ru.onpointerdown=e=>{const rs=e.target.closest('[data-rs]');if(!rs)return;begin();const o=secs().find(o=>o.s.id===rs.dataset.rs);drag={k:'sec',o,x:e.clientX,snap:JSON.stringify(S)};ru.setPointerCapture(e.pointerId)};
-ru.onpointermove=e=>{if(drag?.k!=='sec')return;const d=Math.round(clamp(drag.o.s.d+(e.clientX-drag.x)/pps,5,1200));if(d===drag.d)return;drag.d=d;S=JSON.parse(drag.snap);resizeSec(drag.o.s.id,d);draw();ru.innerHTML=ruler(pps,SCR)};
+ru.onpointerdown=e=>{const rs=e.target.closest('[data-rs]');if(!rs)return;begin();const o=secs().find(o=>o.s.id===rs.dataset.rs);drag={k:'sec',o,x:e.clientX,snap:JSON.stringify(S),m:PZ};ru.setPointerCapture(e.pointerId)};
+ru.onpointermove=e=>{if(drag?.k!=='sec')return;const d=Math.round(clamp(drag.m.t(drag.m.x(drag.o.e)+e.clientX-drag.x)-drag.o.t,5,1200));if(d===drag.d)return;drag.d=d;S=JSON.parse(drag.snap);resizeSec(drag.o.s.id,d);draw();ru.innerHTML=ruler(PZ,SCR,...win)};
 ru.onpointerup=ru.onpointercancel=()=>{if(drag?.k!=='sec')return;const id=drag.o.s.id;drag=null;done();sel={k:'sec',id};draw();panel()};
-ru.onclick=e=>{const s=e.target.closest('[data-sec]');if(s){sel={k:'sec',id:s.dataset.sec};draw();panel()}else if(e.target.id==='seek')seek((e.clientX-ru.getBoundingClientRect().left)/pps)};
+ru.onclick=e=>{const s=e.target.closest('[data-sec]');if(s){sel={k:'sec',id:s.dataset.sec};draw();panel()}else if(e.target.id==='seek')seek(PZ.t(e.clientX-ru.getBoundingClientRect().left))};
 const resizeSec=(id,d)=>{const o=secs().find(o=>o.s.id===id),k=d/o.s.d,dl=d-o.s.d;for(const e of S.ev){if(e.t>=o.e)e.t=r1(e.t+dl);else if(e.t>=o.t){e.t=r1(o.t+(e.t-o.t)*k);if(e.d)e.d=r1(Math.max(1,e.d*k))}}o.s.d=d};
 $('labels').onclick=e=>{if(e.target.closest('#addlane')){addLane(S.lanes.length);return}const b=e.target.closest('[data-lane]');if(b){sel={k:'lane',id:b.dataset.lane};draw();panel()}};
 const addLane=i=>{const n={id:uid(),name:'New part',who:'',kind:'pitch',clef:'treble',lo:60,hi:79};act(()=>S.lanes.splice(i,0,n));sel={k:'lane',id:n.id};draw();panel()};
-const zoom=p=>{const sc=$('scroll'),c=(sc.scrollLeft+(sc.clientWidth-96)/2)/pps;pps=clamp(p,.3,40);draw();sc.scrollLeft=c*pps-(sc.clientWidth-96)/2};
-$('zin').onclick=()=>zoom(pps*1.600);$('zout').onclick=()=>zoom(pps/1.600);const fit=()=>{pps=Math.max(.3,($('scroll').clientWidth-100)/total());draw();$('scroll').scrollLeft=0};$('zfit').onclick=fit;
+const fit=()=>setLevel('whole');
 $('undo').onclick=()=>swap(past,future);$('redo').onclick=()=>swap(future,past);
 $('piece').onclick=()=>{sel=sel?.k==='piece'?null:{k:'piece'};draw();panel()};
 
@@ -317,7 +355,7 @@ const panel=()=>{const a=$('side');if(sel?.k!=='ev'||sel.id!==ed.id){ed.id=sel?.
  if(sel.k==='sec'){const s=S.sections.find(s=>s.id===sel.id);if(!s){sel=null;a.hidden=true;return}const i=S.sections.indexOf(s),Q=()=>S.sections.find(q=>q.id===s.id);
   a.innerHTML=hd('Section')+`<div class="two"><div>${fld('s-name','Name',s.name)}</div><div>${fld('s-d','Length',mm(s.d))}</div></div>`+fld('s-note','Instruction to players',s.note)+`<label>Pitch field</label><div class="pcs">${PC.map((n,k)=>`<button data-pc="${k}" aria-pressed="${s.pcs.includes(k)}">${n}</button>`).join('')}</div>`+opt('s-col','Colour',s.col,['Vermilion','Yellow','Cobalt','Teal','Plum','Coral','Periwinkle','Lime'].map((n,k)=>[k,n]))+
   `<h3>Generate material</h3><p>Fills empty parts using this section's pitch field. Try another replaces only what was generated, never what you drew or changed.</p>`+opt('g-tex','Texture',gen.tex,[['still','Still: held tones'],['drift','Drifting: lines'],['cells','Cellular: boxed notes'],['swarm','Swarming: clouds'],['phase','Phasing: rhythms that slip in and out of sync'],['mix','Mixed']])+sl('g-den','Fullness',gen.den,.1,1,.05)+
-  `<div class="acts"><button id="g-go" class="go">Generate</button><button id="g-again">Try another</button><button id="s-clear">Clear section</button></div><h3>Order</h3><div class="acts"><button id="s-l" ${i?'':'disabled'}>Earlier</button><button id="s-r" ${i<S.sections.length-1?'':'disabled'}>Later</button><button id="s-add">Add after</button><button id="s-dup">Duplicate</button><button id="s-play">Play from here</button><button id="s-del" ${S.sections.length>1?'':'disabled'}>Delete</button></div>`;
+  `<div class="acts"><button id="g-go" class="go">Generate</button><button id="g-again">Try another</button><button id="s-clear">Clear section</button></div><h3>Order</h3><div class="acts"><button id="s-l" ${i?'':'disabled'}>Earlier</button><button id="s-r" ${i<S.sections.length-1?'':'disabled'}>Later</button><button id="s-add">Add after</button><button id="s-dup">Duplicate</button><button id="s-zoom">Zoom to it</button><button id="s-play">Play from here</button><button id="s-del" ${S.sections.length>1?'':'disabled'}>Delete</button></div>`;
   live('s-name',v=>Q().name=v);live('s-note',v=>Q().note=v);
   bind('s-d',(v,x)=>{const n=secParse(v);if(n)resizeSec(s.id,clamp(Math.round(n),5,1200));x.value=mm(Q().d)});bind('s-col',v=>Q().col=+v);
   a.querySelector('.pcs').onclick=x=>{const b=x.target.closest('button');if(!b)return;const k=+b.dataset.pc,on=!Q().pcs.includes(k);act(()=>{const q=Q();q.pcs=on?[...q.pcs,k]:q.pcs.filter(z=>z!==k)});b.setAttribute('aria-pressed',on)};
@@ -327,13 +365,13 @@ const panel=()=>{const a=$('side');if(sel?.k!=='ev'||sel.id!==ed.id){ed.id=sel?.
   $('s-l').onclick=()=>{move(i-1);panel()};$('s-r').onclick=()=>{move(i+1);panel()};
   const ins=(n,copy)=>{act(()=>{const o=secs()[i],inS=S.ev.filter(e=>e.t>=o.t&&e.t<o.e);for(const e of S.ev)if(e.t>=o.e)e.t=r1(e.t+n.d);S.sections.splice(i+1,0,n);if(copy)for(const e of inS)S.ev.push({...JSON.parse(JSON.stringify(e)),id:uid(),t:r1(e.t+o.s.d)})});sel={k:'sec',id:n.id};draw();panel()};
   $('s-add').onclick=()=>ins({id:uid(),name:'New section',d:60,pcs:[...Q().pcs],col:(Q().col+1)%8,note:''});$('s-dup').onclick=()=>ins({...JSON.parse(JSON.stringify(Q())),id:uid(),name:Q().name+' again'},true);
-  $('s-play').onclick=()=>start(secs()[i].t);
+  $('s-zoom').onclick=()=>setLevel('section',secs()[i].t);$('s-play').onclick=()=>start(secs()[i].t);
   $('s-del').onclick=()=>{act(()=>{const o=secs()[i];S.ev=S.ev.filter(e=>e.t<o.t||e.t>=o.e);for(const e of S.ev)if(e.t>=o.e)e.t=r1(e.t-o.s.d);S.sections.splice(i,1)});sel=null;draw();panel()}}
  if(sel.k==='lane'){const l=lane(sel.id);if(!l){sel=null;a.hidden=true;return}const Q=()=>lane(l.id),pit=l.kind==='pitch'||l.kind==='keys';
-  a.innerHTML=hd('Part')+fld('l-name','Name',l.name)+fld('l-who','Who plays it',l.who)+fld('l-n','Players',l.players??'','inputmode="numeric"')+opt('l-kind','Kind',l.kind,[['pitch','Pitched'],['keys','Keyboard or plucked'],['perc','Percussion'],['voice','Voice'],['tape','Electronics']])+(pit?opt('l-clef','Clef',l.clef,[['treble','Treble'],['alto','Alto'],['bass','Bass']])+`<div class="two"><div>${fld('l-lo','Lowest note',noteName(l.lo))}</div><div>${fld('l-hi','Highest note',noteName(l.hi))}</div></div><p>Players may read at any octave. Keep the range to a tenth or so if beginners will play.</p>`:'')+`<div class="acts"><button id="l-mute">${l.mute?'Unmute':'Mute'}</button><button id="l-split">Split into two</button><button id="l-add">Add staff below</button><button id="l-up" ${li(l.id)?'':'disabled'}>Move up</button><button id="l-dn" ${li(l.id)<S.lanes.length-1?'':'disabled'}>Move down</button><button id="l-del" ${S.lanes.length>1?'':'disabled'}>Delete</button></div>`;
+  a.innerHTML=hd('Part')+fld('l-name','Name',l.name)+fld('l-who','Who plays it',l.who)+fld('l-n','Players',l.players??'','inputmode="numeric"')+opt('l-kind','Kind',l.kind,[['pitch','Pitched'],['keys','Keyboard or plucked'],['perc','Percussion'],['voice','Voice'],['tape','Electronics']])+(pit?opt('l-clef','Clef',l.clef,[['treble','Treble'],['alto','Alto'],['bass','Bass']])+`<div class="two"><div>${fld('l-lo','Lowest note',noteName(l.lo))}</div><div>${fld('l-hi','Highest note',noteName(l.hi))}</div></div><p>Players may read at any octave. Keep the range to a tenth or so if beginners will play.</p>`:'')+`<div class="acts"><button id="l-solo" class="go">${focus?'Show all parts':'Work on this part alone'}</button><button id="l-mute">${l.mute?'Unmute':'Mute'}</button><button id="l-split">Split into two</button><button id="l-add">Add staff below</button><button id="l-up" ${li(l.id)?'':'disabled'}>Move up</button><button id="l-dn" ${li(l.id)<S.lanes.length-1?'':'disabled'}>Move down</button><button id="l-del" ${S.lanes.length>1?'':'disabled'}>Delete</button></div>`;
   live('l-name',v=>Q().name=v);live('l-who',v=>Q().who=v);bind('l-n',(v,x)=>{const n=parseInt(v,10);Q().players=n>=0?n:undefined;x.value=Q().players??''});bind('l-kind',v=>{Q().kind=v;if((v==='pitch'||v==='keys')&&!Q().clef)Q().clef='treble';setTimeout(panel)});bind('l-clef',v=>Q().clef=v);
   const nb=(id,k)=>bind(id,(v,x)=>{const n=parseNotes(v)[0],q=Q();if(n&&(k==='lo'?n<q.hi:n>q.lo))q[k]=n;else say('Write a note like C4, with the lowest below the highest');x.value=noteName(q[k])});nb('l-lo','lo');nb('l-hi','hi');
-  $('l-mute').onclick=()=>{act(()=>Q().mute=!Q().mute);panel()};$('l-add').onclick=()=>addLane(li(l.id)+1);
+  $('l-solo').onclick=()=>{setFocus(focus?'':grp(Q()));panel()};$('l-mute').onclick=()=>{act(()=>Q().mute=!Q().mute);panel()};$('l-add').onclick=()=>addLane(li(l.id)+1);
   $('l-split').onclick=()=>{act(()=>{const q=Q(),keys=q.kind==='keys',g=grp(q),n=JSON.parse(JSON.stringify(q)),used=S.lanes.filter(x=>grp(x)===g).length;q.grp=n.grp=g;n.id=uid();
     if(keys&&used===1){const b=q.name;q.name=b+' RH';n.name=b+' LH';n.clef='bass';n.lo=36;n.hi=60}else{const m=q.name.match(/^(.*?)([a-y])$/),b=used>1&&m?m[1]:q.name;if(used===1)q.name=b+'a';n.name=b+String.fromCharCode(97+used)}
     if(q.players>1){n.players=Math.floor(q.players/2);q.players-=n.players}S.lanes.splice(Math.max(...S.lanes.map((x,i)=>grp(x)===g?i:-1))+1,0,n)});panel()};
@@ -355,21 +393,21 @@ const panel=()=>{const a=$('side');if(sel?.k!=='ev'||sel.id!==ed.id){ed.id=sel?.
   a.querySelectorAll('[data-back]').forEach(b=>b.onclick=()=>{const q=Lib.get(b.dataset.back);act(()=>S=JSON.parse(q.json));repanel();say('Back to '+q.title+'. Undo returns to where you were')});
   a.querySelectorAll('[data-vdel]').forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Delete it?';return}Lib.del(b.dataset.vdel);repanel()});
   $('p-roll').onclick=()=>{act(()=>S.seed=1+Math.floor(Math.random()*9999));say('Realisation '+S.seed)};
-  a.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const q=c[b.dataset.c];pos=q.t;zoom(Math.max(pps,4));$('scroll').scrollLeft=q.t*pps-40;if(q.id){sel={k:'ev',id:q.id};draw();panel()}});
+  a.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{const q=c[b.dataset.c];pos=q.t;if(q.id)sel={k:'ev',id:q.id};setLevel(q.id?'notes':'section',q.t,60);if(q.id)panel()});
   $('p-md').onclick=async()=>{const m=sheet();try{await navigator.clipboard.writeText(m);say('Timing sheet copied as Markdown')}catch{$('p-out').hidden=false;$('p-out').value=m;$('p-out').select()}};
-  if(dl){$('p-which').onchange=x=>{prt.which=x.target.value;$('p-rd').hidden=!prt.which};$('p-read').onchange=x=>prt.read=x.target.value;$('p-oct').onchange=x=>prt.oct=x.target.value;$('p-hide').onchange=x=>prt.hide=x.target.checked;$('p-json').onclick=()=>out('json',Format.text(S));$('p-svg').onclick=()=>out('svg',longSvg());$('p-pdf').onclick=pdf}}
+  if(dl){$('p-which').onchange=x=>{prt.which=x.target.value;$('p-rd').hidden=!prt.which};$('p-read').onchange=x=>prt.read=x.target.value;$('p-oct').onchange=x=>prt.oct=x.target.value;$('p-hide').onchange=x=>prt.hide=x.target.checked;$('p-json').onclick=()=>out('json',Format.text(S));$('p-svg').onclick=async()=>{await Engrave.load();out('svg',longSvg())};$('p-pdf').onclick=pdf}}
  $('x').onclick=()=>{if(mark0)done();sel=null;draw();panel()}};
 /* ---------- note entry ---------- */
 const ed={id:'',i:-1,len:24,dot:false,trip:0};
 const noteIcon=n=>`<svg viewBox="0 0 16 24" width="14" height="22" aria-hidden="true"><ellipse cx="6" cy="19" rx="4.500" ry="3" fill="${n>=48?'none':'currentColor'}" stroke="currentColor" stroke-width="1.800"/>${n<96?'<path d="M10.500 18V3" stroke="currentColor" stroke-width="1.600"/>':''}${n<24?'<path d="M10.500 3c0 4 4 4 3.500 9" fill="none" stroke="currentColor" stroke-width="1.600"/>':''}${n<12?'<path d="M10.500 8c0 4 4 4 3.500 9" fill="none" stroke="currentColor" stroke-width="1.600"/>':''}</svg>`;
-const staffPanel=E=>{const v=$('ed'),e=E(),L=lane(e.lane),g=11,H=176,bot=112,clef=L.clef||'treble',{n:N}=score(e),pt=Math.max(1.500,...[Math.min(...N.map(n=>n.len),24)].map(m=>20/m)),tp=bpt(e),p=pt/tp,x0=46,used=N.reduce((a,n)=>a+n.len,0),fill=Math.max(e.fill,Math.floor(used/mt(e).bar)+1),W=x0+fill*mt(e).bar*pt+24;
- v.setAttribute('width',W);v.setAttribute('height',H);v.innerHTML=`<rect width="${W}" height="${H}" fill="transparent"/>`+(L.clef?gl(clef,6,bot,g/250,'var(--ink)'):'')+staffArt(e,p,SCR,x0,bot,L,'var(--ink)',{g,clef,bare:1,sel:ed.i,fill});
- const box=v.parentElement;box.scrollLeft=ed.i>=0&&N[ed.i]?Math.max(0,x0+N.slice(0,ed.i).reduce((a,n)=>a+n.len,0)*pt-box.clientWidth*.6):Math.max(0,x0+used*pt+20-box.clientWidth*.7);
+const staffPanel=E=>{const v=$('ed'),e=E(),L=lane(e.lane),g=11,H=176,bot=112,clef=L.clef||'treble',{n:N}=score(e),tp=bpt(e),x0=46,used=N.reduce((a,n)=>a+n.len,0),M=mt(e).bar,fill=Math.max(e.fill,Math.floor(used/M)+1),me={...e,t:0,fill,bars:fill,d:fill*M*tp},p=Engrave.on?makeMap(14,[L],[me],me.d,g):TimeMap.line(me.d,34/(24*tp)),X=q=>x0+p.x(q*tp),W=X(fill*M)+24;
+ v.setAttribute('width',W);v.setAttribute('height',H);v.innerHTML=`<rect width="${W}" height="${H}" fill="transparent"/>`+(L.clef?gl(clef,6,bot,g/250,'var(--ink)'):'')+staffArt(me,p,SCR,x0,bot,L,'var(--ink)',{g,clef,bare:1,sel:ed.i,fill});
+ const box=v.parentElement;box.scrollLeft=Math.max(0,(ed.i>=0&&N[ed.i]?X(N.slice(0,ed.i).reduce((a,n)=>a+n.len,0)):X(used))-box.clientWidth*.6);
  const redo=()=>{const a=$('side'),y=a.scrollTop;panel();a.scrollTop=y};
  const edit=f=>{act(()=>{const q=E(),n=Notation.parse(q.abc,mt(q).bar);f(n);q.abc=Notation.write(n,mt(q).bar);fixStaff(q)});redo()};
  const size=()=>ed.trip?ed.len*2/3:ed.dot?ed.len*1.500:ed.len;
  const push=(n,p)=>{const q={p,len:size()};if(ed.trip){q.trip=ed.trip===3?1:2;ed.trip--}n.push(q);ed.i=n.length-1};
- v.onclick=x=>{const b=v.getBoundingClientRect(),X=x.clientX-b.left,Y=x.clientY-b.top;let t=0,hit=-1;N.forEach((n,i)=>{const nx=x0+t*pt+15;if(Math.abs(X-nx)<Math.min(18,n.len*pt/2+3))hit=i;t+=n.len});
+ v.onclick=x=>{const b=v.getBoundingClientRect(),X=x.clientX-b.left,Y=x.clientY-b.top,at=q=>x0+p.x(q*tp);let t=0,hit=-1;N.forEach((n,i)=>{const nx=at(t),w=Math.max(12,Math.min(20,(at(t+n.len)-nx)/2));if(Math.abs(X-nx)<w)hit=i;t+=n.len});
   if(hit>=0){ed.i=hit;const q=N[hit],nom=q.trip?q.len*1.500:q.len;ed.dot=[72,36,18].includes(nom);ed.len=ed.dot?nom/1.500:[96,48,24,12,6].includes(nom)?nom:ed.len;ed.trip=0;redo();return}
   const st=L.clef?BOT[clef]+Math.round((bot-Y)/(g/2)):34,M=mt(E()).bar;edit(n=>{let ac=0,t=0;const bar=Math.floor(used/M);for(const q of n){if(Math.floor(t/M)===bar)for(const z of q.p)if(z.st===st)ac=z.ac;t+=q.len}push(n,[{st:clamp(st,14,56),ac}])})};
  document.querySelector('.keys').onclick=x=>{const b=x.target.closest('button');if(!b)return;const i=ed.i;
@@ -434,22 +472,21 @@ const sheet=()=>{let m=`# ${S.title}\n\n${S.by?S.by+'. ':''}Duration ${mm(total(
 const fn=(x,sfx='')=>(S.title.replace(/[^\p{L}\p{N} _-]/gu,'').trim()||'sketch')+sfx+'.'+x;
 const out=async(x,d,sfx)=>{try{await dl.save({filename:fn(x,sfx),data:d});return true}catch(e){if(e?.code!=='declined')say("This view couldn't save the file");return false}};
 const FF='font-family="Helvetica Neue,Arial,sans-serif"';
-const longSvg=()=>{const p=8,W=Math.ceil(total()*p),H=S.lanes.length*LH;return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W+120} ${H+62}" width="${W+120}" height="${H+62}" ${FF}><rect width="100%" height="100%" fill="#fff"/>${S.lanes.map((l,i)=>txt(4,62+i*LH+20,l.name,'font-size="14" font-weight="700"')).join('')}<g transform="translate(110 0)">${ruler(p,PRN)}<g transform="translate(0 62)">${art(p,PRN)}</g></g></svg>`};
+const longSvg=()=>plainly(()=>{const p=makeMap(10,S.lanes),W=Math.ceil(p.W),H=S.lanes.length*LH;return`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W+120} ${H+62}" width="${W+120}" height="${H+62}" ${FF}><rect width="100%" height="100%" fill="#fff"/>${S.lanes.map((l,i)=>txt(4,62+i*LH+20,l.name,'font-size="14" font-weight="700"')).join('')}<g transform="translate(110 0)">${ruler(p,PRN)}<g transform="translate(0 62)">${art(p,PRN)}</g></g></svg>`});
 /* Draw with only some staves, then put the piece back */
 const only=(ids,f)=>{const full=S;S={...full,lanes:full.lanes.filter(l=>ids.includes(l.id)),ev:full.ev.filter(e=>e.type==='cue'||ids.includes(e.lane))};try{return f()}finally{S=full}};
 const wrap=(t,n)=>{const a=[''];for(const w of String(t).split(' '))(a.at(-1)+w).length>n?a.push(w):a[a.length-1]+=(a.at(-1)?' ':'')+w;return a};
 const PW=1800,PH=1273,M=60,LW=130;
-const pages=(which='',read='',oct='auto',hide=true)=>which&&which!=='*'&&read==='auto'?forWho(which).flatMap(q=>pages1(which,q.id,oct,hide,q.names)):pages1(which,read,oct,hide);
+const pages=(...a)=>plainly(()=>pages0(...a));
+const pages0=(which='',read='',oct='auto',hide=true)=>which&&which!=='*'&&read==='auto'?forWho(which).flatMap(q=>pages1(which,q.id,oct,hide,q.names)):pages1(which,read,oct,hide);
 const forWho=g=>{const q=Notation.instruments(groups().find(q=>q.id===g).ls.map(l=>l.who).join(','));return q.length?q:[{id:'',names:[]}]};
-const pages1=(which,read,oct,hide,names)=>which==='*'?groups().filter(q=>q.ls.some(l=>S.ev.some(e=>e.lane===l.id))).flatMap(q=>pages(q.id,read,oct,hide)):which?only(groups().find(q=>q.id===which).ls.map(l=>l.id),()=>sheets(true,read,oct,hide,names)):sheets(false,'','auto',hide);
-/* Where each line of the score ends: early enough to give written notes room, at a barline, and never through a box */
-const breaks=(W,SY)=>{const T=total(),out=[],bw=e=>e.type==='pulse'?150+e.steps*14:e.type==='cell'?Math.max(e.notes.length*17+48,(e.text||'').length*6.800+16):e.type==='poem'?130:0,st=S.ev.filter(e=>e.type==='staff').map(e=>{const m=Math.min(24,...score(e).l.map(n=>n.nom));return{e,bar:mt(e).bar*bpt(e),need:16/(m*bpt(e))}});let a=0;
- while(a<T-.01&&out.length<400){let z=Math.min(a+SY,T);const now=st.filter(q=>q.e.t<=a+.01&&q.e.t+q.e.d>a+.05);
-  for(const q of st)if(q.e.t>a+.01&&q.e.t<z){if(q.e.t>a+SY*.3)z=q.e.t;else now.push(q)}
-  for(const q of now){const s=Math.max(q.bar+Math.max(0,q.e.t-a),W/q.need);z=Math.min(z,a+s)}
-  const c=now.find(q=>q.e.t<z&&q.e.t+q.e.d>z+.01);if(c){const n=Math.floor((z-c.e.t)/c.bar+1e-3),t=c.e.t+n*c.bar;if(t>a+.05)z=t}
-  if(z<T)for(let i=0;i<9;i++){const c=S.ev.filter(e=>bw(e)&&e.t>a+(z-a)*.5&&e.t<z-.01&&e.t+Math.min(e.d,bw(e)*(z-a)/W)>z).map(e=>e.t);if(!c.length)break;z=Math.min(...c)}
-  out.push([a,z]);a=z}return out};
+const pages1=(which,read,oct,hide,names)=>which==='*'?groups().filter(q=>q.ls.some(l=>S.ev.some(e=>e.lane===l.id))).flatMap(q=>pages0(q.id,read,oct,hide)):which?only(groups().find(q=>q.id===which).ls.map(l=>l.id),()=>sheets(true,read,oct,hide,names)):sheets(false,'','auto',hide);
+/* Where each line of the score ends: as much as fits, at a barline, and never through a box */
+const breaks=(W,m)=>{const T=total(),out=[],st=S.ev.filter(e=>e.type==='staff').map(e=>({e,D:mt(e).bar*bpt(e)}));let a=0;
+ while(a<T-.01&&out.length<600){const xa=m.edge(a);let z=T;if(m.W-xa>W)for(let i=0;i<12;i++){if(!i)z=m.t(xa+W);const was=z,q=st.find(q=>q.e.t<z-.01&&q.e.t+q.e.d>z+.01);
+   if(q){let n=Math.floor((z-q.e.t)/q.D+1e-3);while(n>0&&m.edge(q.e.t+n*q.D)>xa+W+.5)n--;const t=q.e.t+n*q.D;z=t>a+.05?t:Math.min(T,q.e.t+(Math.floor((a-q.e.t)/q.D+1e-3)+1)*q.D)}
+   const c=S.ev.filter(e=>{const w=boxNeed(e,lane(e.lane));return w&&e.t>a+(z-a)*.35&&e.t<z-.01&&m.x(e.t)+Math.min(w-20,m.w(e.t,e.d))>m.edge(z)+1}).map(e=>e.t);if(c.length)z=Math.min(...c);if(z===was)break}
+  if(z<=a+.01)z=Math.min(T,m.t(xa+W));out.push([a,z]);a=z}return out};
 const sheets=(one,read,oct,hide,ins=[])=>{const pg=[],n=S.lanes.length,k=one?(n>3?1.150:1.500):((two,full)=>two>=.62?Math.min(1.100,two):Math.min(1,full))((PH-110)/(2*(n*LH+62)+44),(PH-110)/(n*LH+62)),W=(PW-2*M)/k-LW,SY=one?45:Math.round(clamp(75/(k/.8),45,90)),name=S.lanes.map(l=>l.name).join(', '),rd=Notation.READ.find(q=>q.id===read);
  const V=l=>one&&read&&l.clef?Notation.reading(read,l,oct):null;
  // a lane at a time, since each may be read differently
@@ -462,14 +499,15 @@ const sheets=(one,read,oct,hide,ins=[])=>{const pg=[],n=S.lanes.length,k=one?(n>
  pg.push(f);
  let o='',oy=0;const room=(PH-110)/k,flush=()=>{if(o)pg.push(`<rect width="${PW}" height="${PH}" fill="#fff"/>`+txt(PW-M,PH-30,S.title+(one?', '+name+(ins.length?' ('+ins.join(', ')+')':''):'')+'   '+(pg.length+1),'font-size="16" text-anchor="end"')+`<g transform="translate(${M} 50) scale(${k})">${o}</g>`);o='';oy=0};
  const clefAt=(l,q)=>{const v=V(l),c=v?.clef||l.clef;return c?gl(c,LW-34,62+q*LH+66,.026,PRN.ink):''};
- for(const[a,z]of breaks(W,SY)){const busy=S.lanes.filter(l=>S.ev.some(e=>e.lane===l.id&&e.t<z-.05&&e.t+e.d>a+.05)),keep=hide?(busy.length?busy:S.lanes.slice(0,1)):S.lanes,sH=keep.length*LH+62;if(oy&&oy+sH>room)flush();
-  const p=Math.min(W/(z-a),Math.max(W/SY*2.200,...S.ev.filter(e=>e.type==='staff'&&e.t<z&&e.t+e.d>a+.05).map(e=>26/(Math.min(24,...score(e).l.map(n=>n.nom))*bpt(e))))),x0=a*p,w=(z-a)*p,ids=keep.map(l=>l.id);
+ const m=makeMap(W/SY,S.lanes,S.ev,total(),GS,one&&read?V:null);
+ for(const[a,z]of breaks(W,m)){const busy=S.lanes.filter(l=>S.ev.some(e=>e.lane===l.id&&e.t<z-.05&&e.t+e.d>a+.05)),keep=hide?(busy.length?busy:S.lanes.slice(0,1)):S.lanes,sH=keep.length*LH+62;if(oy&&oy+sH>room)flush();
+  const end=z>=total()-.01,w0=(end?m.W:m.edge(z))-m.edge(a),p=m.scaled(Math.min(W/w0,end?1.150:1.450)),x0=p.edge(a),w=(end?p.W:p.edge(z))-x0,ids=keep.map(l=>l.id);
   const body=one&&read?keep.map((l,q)=>{view=V(l);try{return`<g transform="translate(0 ${62+q*LH})">${only([l.id],()=>art(p,PRN,a,z))}</g>`}finally{view=null}}).join(''):`<g transform="translate(0 62)">${only(ids,()=>art(p,PRN,a,z))}</g>`;
-  o+=`<g transform="translate(0 ${oy})">${keep.map((l,q)=>wrap(l.name,13).map((t,i)=>txt(0,62+q*LH+22+i*18,t,'font-size="16" font-weight="700"')).join('')+(l.who&&!one?wrap(l.who,15).slice(0,2).map((t,i)=>txt(0,62+q*LH+40+wrap(l.name,13).length*14-14+i*15,t,'font-size="12" fill="#645e66"')).join(''):'')+clefAt(l,q)).join('')}<svg x="${LW}" y="0" width="${r1(w)}" height="${sH}" viewBox="${r1(x0)} 0 ${r1(w)} ${sH}">${ruler(p,PRN,a)}${body}</svg></g>`;oy+=sH+44}
+  o+=`<g transform="translate(0 ${oy})">${keep.map((l,q)=>wrap(l.name,13).map((t,i)=>txt(0,62+q*LH+22+i*18,t,'font-size="16" font-weight="700"')).join('')+(l.who&&!one?wrap(l.who,15).slice(0,2).map((t,i)=>txt(0,62+q*LH+40+wrap(l.name,13).length*14-14+i*15,t,'font-size="12" fill="#645e66"')).join(''):'')+clefAt(l,q)).join('')}<svg x="${LW}" y="0" width="${r1(w)}" height="${sH}" viewBox="${r1(x0)} 0 ${r1(w)} ${sH}">${ruler(p,PRN,a,z)}${body}</svg></g>`;oy+=sH+44}
  flush();
  return pg.map(q=>`<svg xmlns="http://www.w3.org/2000/svg" width="${PW}" height="${PH}" viewBox="0 0 ${PW} ${PH}" ${FF} fill="#141216">${q}</svg>`)};
 const lib=()=>window.jspdf?Promise.resolve():new Promise((a,b)=>{const s=document.createElement('script');s.src='vendor/jspdf.umd.min.js';s.onload=a;s.onerror=b;document.head.append(s)});
-const makePdf=async(note,...a)=>{await lib();const A4=!!a[0],[w,h]=A4?[297,210]:[420,297],d=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:A4?'a4':'a3',compress:true}),P=pages(...a);for(let i=0;i<P.length;i++){note?.(i+1,P.length);const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(P[i]);await im.decode();const c=document.createElement('canvas');c.width=2700;c.height=1910;c.getContext('2d').drawImage(im,0,0,2700,1910);if(i)d.addPage();d.addImage(c.toDataURL('image/jpeg',.88),'JPEG',0,0,w,h)}return d.output('blob')};
+const makePdf=async(note,...a)=>{await lib();await Engrave.load();const A4=!!a[0],[w,h]=A4?[297,210]:[420,297],d=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:A4?'a4':'a3',compress:true}),P=pages(...a);for(let i=0;i<P.length;i++){note?.(i+1,P.length);const im=new Image();im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(P[i]);await im.decode();const c=document.createElement('canvas');c.width=2700;c.height=1910;c.getContext('2d').drawImage(im,0,0,2700,1910);if(i)d.addPage();d.addImage(c.toDataURL('image/jpeg',.88),'JPEG',0,0,w,h)}return d.output('blob')};
 const pdf=async()=>{const b=$('p-pdf'),w=prt.which,g=groups().find(q=>q.id===w),rd=w&&prt.read&&prt.read!=='auto'?' '+{ct:'C treble',cb:'C bass',ca:'C alto clef',bb:'Bb',eb:'Eb',f:'F',g:'G'}[prt.read]:'';b.disabled=true;try{const d=await makePdf((i,n)=>b.textContent=`Page ${i} of ${n}`,w,prt.read,prt.oct,prt.hide);await out('pdf',d,(w==='*'?' all parts':g?' '+g.name.replace(/[^\p{L}\p{N} _-]/gu,''):'')+rd)}catch(e){console.error(e);say("The PDF wouldn't build here. Try the SVG")}b.disabled=false;b.textContent='Make PDF'};
 
 /* ---------- sound ---------- */
@@ -485,7 +523,7 @@ const pluck=(w,m,d,v,L,pan,mark)=>{const g=ac.createGain(),sus=L.kind==='pitch';
  if(L.kind==='perc'||mark==='x'){n=ac.createBufferSource();n.buffer=nz;const f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=hz(m)*3;f.Q.value=6;n.connect(f);f.connect(g);g.gain.value=v;n.start(w,Math.random());n.stop(w+Math.min(d,.35))}
  else{n=ac.createOscillator();n.type=L.kind==='keys'?'triangle':L.lo<45?'sawtooth':'triangle';n.frequency.value=hz(m);const f=ac.createBiquadFilter();f.frequency.value=Math.min(5000,hz(m)*4);n.connect(f);f.connect(g);n.start(w);n.stop(w+d+.02)}keep(n,g)};
 const note=(w,m,d,v,L)=>{if(L.kind!=='pitch'&&L.kind!=='voice'){pluck(w,m,Math.max(.3,d*1.300),v*1.300,L,0);return}for(let k=0;k<2;k++){const n=ac.createOscillator(),g=ac.createGain(),f=ac.createBiquadFilter();n.type='sawtooth';n.frequency.value=hz(m);n.detune.value=k?7:-7;f.frequency.value=Math.min(4500,hz(m)*3);g.gain.setValueAtTime(0,w);g.gain.linearRampToValueAtTime(v*.55,w+Math.min(.06,d/3));g.gain.setValueAtTime(v*.5,w+d*.85);g.gain.linearRampToValueAtTime(0,w+d+.04);n.connect(f);f.connect(g);outTo(g,k?.3:-.3);n.start(w);n.stop(w+d+.06);keep(n,g)}};
-const long=(e,L,w,off)=>{const d=e.d-off,N=28,s=u=>secAt(e.t+u*e.d).s,at=u=>{let y=e.y;if(e.type==='line'){const P=e.pts;let i=P.findIndex(q=>q[0]>=u);if(i<1)i=1;const a=P[i-1],b=P[i]||a,k=clamp((u-a[0])/((b[0]-a[0])||1),0,1);y=a[1]+(b[1]-a[1])*k*k*(3-2*k)}const m=L.lo+(1-y)*(L.hi-L.lo);return e.type==='hold'||e.steps?snap(m,s(u)):m};
+const long=(e,L,w,off)=>{const d=e.d-off,N=28,s=u=>secAt(e.t+u*e.d).s,at=u=>{let y=e.y;if(e.type==='line')y=lineAt(e.pts,u);const m=L.lo+(1-y)*(L.hi-L.lo);return e.type==='hold'||e.steps?snap(m,s(u)):m};
  const vol=u=>env(e.type==='line'?'swell':e.shape,u)*Math.min(1,u*e.d/.8+.01,(1-u)*e.d/.8+.001);
  for(let k=0;k<3;k++){const n=ac.createOscillator(),g=ac.createGain(),f=ac.createBiquadFilter(),peak=L.kind==='tape'?.045:.07;n.type=L.kind==='tape'?'sine':'sawtooth';n.detune.value=(k-1)*9;f.frequency.value=Math.min(4200,hz(at(off/e.d))*(L.kind==='tape'?8:2.600));n.connect(f);f.connect(g);outTo(g,(k-1)*.5);
   const lag=k*.12;for(let i=0;i<=N;i++){const u=(off+d*i/N)/e.d,x=w+lag+d*i/N;const q=hz(at(u)),v=vol(clamp(u,0,1))*peak;if(!i){n.frequency.setValueAtTime(q,x);g.gain.setValueAtTime(0,x);g.gain.linearRampToValueAtTime(v,x+.05)}else{e.steps?n.frequency.setValueAtTime(q,x):n.frequency.linearRampToValueAtTime(q,x);g.gain.linearRampToValueAtTime(i===N?0:v,x)}}
@@ -503,12 +541,12 @@ const start=async(from,only)=>{stop();const c=ctx();await c.resume();for(const e
  if(from>=total()-.5)from=0;pos=from;queue=plan(from,only);p0=from;t0=c.currentTime+.12;endAt=only?only.t+only.d+.4:total();playing=true;$('play').textContent='Stop';tick();if(playing){timer=setInterval(tick,120);requestAnimationFrame(frame)}};
 const stop=()=>{clearInterval(timer);playing=false;queue=[];for(const n of nodes.slice())try{n.stop()}catch{}nodes=[];$('play').textContent='Play'};
 const seek=t=>{t=clamp(t,0,total());if(playing)start(t);else{pos=t;moveHead()}};
-const frame=()=>{if(!playing)return;pos=clamp(p0+ac.currentTime-t0,0,total());moveHead();const s=$('scroll'),x=pos*pps-s.scrollLeft,w=s.clientWidth-96;if(!drag&&(x>w*.9||x<0)&&total()*pps>w)s.scrollLeft=pos*pps-w*.1;requestAnimationFrame(frame)};
+const frame=()=>{if(!playing)return;pos=clamp(p0+ac.currentTime-t0,0,total());moveHead();const s=$('scroll'),x=PZ.x(pos)-s.scrollLeft,w=room();if(!drag&&!pinch&&(x>w*.9||x<0)&&PZ.W>w+4)s.scrollLeft=PZ.x(pos)-w*.1;requestAnimationFrame(frame)};
 $('play').onclick=()=>playing?stop():start(pos);
 document.addEventListener('keydown',e=>{if(atHome||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const m=e.metaKey||e.ctrlKey;
- if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();$('play').click()}else if(m&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?swap(future,past):swap(past,future)}else if((e.key==='Delete'||e.key==='Backspace')&&sel?.k==='ev'){e.preventDefault();del()}else if(e.key==='Escape'){setTool('select');sel=null;draw();panel()}else if(m&&e.key.toLowerCase()==='d'&&$('dup')){e.preventDefault();$('dup').click()}});
+ if('123'.includes(e.key)&&!m){setLevel(LV[e.key-1])}else if((e.key==='+'||e.key==='=')&&!m)step(1);else if(e.key==='-'&&!m)step(-1);else if(e.key===' '&&e.target.tagName!=='BUTTON'){e.preventDefault();$('play').click()}else if(m&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?swap(future,past):swap(past,future)}else if((e.key==='Delete'||e.key==='Backspace')&&sel?.k==='ev'){e.preventDefault();del()}else if(e.key==='Escape'){setTool('select');sel=null;draw();panel()}else if(m&&e.key.toLowerCase()==='d'&&$('dup')){e.preventDefault();$('dup').click()}});
 /* ---------- drafts ---------- */
-const withS=(D,f)=>{const full=S;S=D;try{return f()}finally{S=full}};
+const withS=(D,f)=>{const full=S;S=D;try{return plainly(f)}finally{S=full}};
 const SCALES={dorian:[0,2,3,5,7,9,10],aeolian:[0,2,3,5,7,8,10],lydian:[0,2,4,6,7,9,11],mixolydian:[0,2,4,5,7,9,10],pentatonic:[0,2,4,7,9],'in':[0,1,5,7,8],whole:[0,2,4,6,8,10],octatonic:[0,1,3,4,6,7,9,10],chromatic:[0,1,2,3,4,5,6,7,8,9,10,11]};
 const SHAPES={
  river:{n:'River',p:'A splash, rivulets, channels breaking off, one wide current, then a lake. Whole tone turning Dorian.',f:1,fields:'Whole tone, then Dorian'},
@@ -572,12 +610,12 @@ const draft=h=>{const lanes=h.parts.filter(l=>l.on!==false).map(({on,...l})=>({.
 const H={title:'',min:10,shape:'river',scale:'any',root:'any',den:.5,parts:lanesDef()};
 try{const q=JSON.parse(Lib.pref('new'));if(q?.parts?.length===H.parts.length)Object.assign(H,q)}catch{}
 let D=null;const keepH=()=>Lib.pref('new',JSON.stringify(H));
-const preview=()=>{const v=$('h-pre');withS(D,()=>{const HH=S.lanes.length*LH,W=HH*(innerWidth<700?1.500:2.400),p=W/total();v.setAttribute('viewBox',`0 0 ${W} ${HH+38}`);v.innerHTML=secs().map(({s,t})=>`<rect x="${r1(t*p)}" width="${r1(s.d*p)}" height="38" fill="${COL[s.col]}"/>`).join('')+`<g transform="translate(0 38)">${art(p,{...SCR,hot:SCR.ink})}</g>`});
+const preview=()=>{const v=$('h-pre');withS(D,()=>{const HH=S.lanes.length*LH,W=HH*(innerWidth<700?1.500:2.400),p=TimeMap.line(total(),W/total());v.setAttribute('viewBox',`0 0 ${W} ${HH+38}`);v.innerHTML=secs().map(({s,t})=>`<rect x="${r1(p.x(t))}" width="${r1(p.w(t,s.d))}" height="38" fill="${COL[s.col]}"/>`).join('')+`<g transform="translate(0 38)">${art(p,{...SCR,hot:SCR.ink})}</g>`});
  $('h-say').textContent=H.shape==='blank'?'An empty page. You can generate material in any section later.':withS(D,()=>`${S.sections.length} sections, ${S.ev.filter(e=>e.type!=='cue').length} ideas, ${mm(total())}`)};
 const redraft=()=>{const fx=SHAPES[H.shape].fields;$('h-scale').disabled=!!fx;$('h-scale').options[0].textContent=fx||'Surprise me';$('h-scale').value=fx?'any':H.scale;for(let i=0;i<8;i++){D=draft(H);if(H.shape==='blank'||D.ev.filter(e=>e.type!=='cue').length>2)break}keepH();preview()};
 const list=()=>{const q=Lib.all('piece');$('h-list').innerHTML=q.length?q.map(x=>`<li><button data-open="${esc(x.id)}"><b>${esc(x.title||'Untitled')}</b><small>${mm(x.len)} long. ${when(x.updated)}</small></button><button data-dup="${esc(x.id)}" aria-label="Duplicate ${esc(x.title)}">Copy</button><button data-rm="${esc(x.id)}" aria-label="Delete ${esc(x.title)}">Delete</button></li>`).join(''):'<li><p>Nothing here yet. Pieces you start will be listed here.</p></li>'};
 const home=()=>{stop();if(mark0)done();atHome=true;Lib.pref('cur',null);cur=null;sel=null;if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch{}panel();$('home').hidden=false;$('home').scrollTop=0;list();redraft()};
-const open=id=>{const q=Lib.get(id);if(!q)return home();let n,o;try{n=JSON.parse(q.json);o=Format.problems(n)}catch{o=['The file is damaged.']}if(o.length){console.warn(o);say("That piece won't open. "+o[0]);if(!atHome||$('home').hidden)home();return}stop();S=n;cur=id;atHome=false;Lib.pref('cur',id);[past,future]=Lib.history(id);sel=null;pos=0;$('home').hidden=true;setTool('select');fit();panel();tag(link().repo)};
+const open=id=>{const q=Lib.get(id);if(!q)return home();let n,o;try{n=JSON.parse(q.json);o=Format.problems(n)}catch{o=['The file is damaged.']}if(o.length){console.warn(o);say("That piece won't open. "+o[0]);if(!atHome||$('home').hidden)home();return}stop();S=n;cur=id;atHome=false;Lib.pref('cur',id);[past,future]=Lib.history(id);sel=null;pos=0;focus='';$('home').hidden=true;setTool('select');fit();panel();tag(link().repo)};
 const create=n=>{const id=uid()+uid();n.updated=Date.now();Lib.put({id,kind:'piece',title:n.title,updated:n.updated,len:n.sections.reduce((a,s)=>a+s.d,0),json:JSON.stringify(n)});open(id)};
 /* Pieces kept in the repo. The list comes from GitHub, or from pieces/index.json where the page can't reach it. Opening one makes your own copy. */
 const REPO=Repo.which(location,'bfk/open-music-sketchpad'),reach=!window.claude;/* inside Claude the page can't call GitHub */
@@ -622,9 +660,10 @@ const buildHome=()=>{$('h-repo').onclick=e=>{const b=e.target.closest('button');
  $('h-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let n;try{n=JSON.parse(await f.text())}catch{say("That isn't a piece saved from here");return}const o=Format.problems(n);if(o.length){console.warn(o);say("That piece won't open. "+o[0]);return}create(n)};
  $('h-list').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.open)open(d.open);if(d.dup){const q=Lib.get(d.dup),n=JSON.parse(q.json);n.title+=' (copy)';n.updated=Date.now();Lib.put({...q,id:uid()+uid(),title:n.title,updated:n.updated,json:JSON.stringify(n)});list()}if(d.rm){if(!d.sure){d.sure=1;b.textContent='Delete it?';return}Lib.del(d.rm);list()}}};
 $('back').onclick=home;
+Engrave.load().then(ok=>{if(ok&&!atHome){draw();if(sel)repanel()}});
 buildHome();{const id=Lib.pref('cur'),want=()=>{try{return decodeURIComponent(location.hash.slice(1))}catch{return''}},first=want();id&&Lib.get(id)?open(id):home();
  /* a link ending in #name opens that piece from the repo */
  shelve().then(()=>{const q=shelf.find(q=>q.name===first);if(!q)return;if(cur&&link().repo===first)fetchPiece(q).then(t=>{if(t&&!link().seen?.includes(Repo.hash(t)))say('The repo has a newer version. Open it from Pieces')});else fromRepo(first)});addEventListener('hashchange',()=>want()&&fromRepo(want()))}
-let lw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==lw){lw=innerWidth;atHome?preview():fit()}});
-if(location.hostname==='localhost'||location.protocol==='file:')window.__t={Format,Repo,fromRepo,link,get S(){return S},get D(){return D},H,Lib,draft,SHAPES,SCALES,withS,secs,total,home,open,create,plan,pages,makePdf,sheet,check,act,gen,generate,example,Notation,get sel(){return sel},get cur(){return cur},load(j){S=j;fit()}};
+let lw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==lw){lw=innerWidth;atHome?preview():setLevel(lv,viewT,room()*.3)}});
+if(location.hostname==='localhost'||location.protocol==='file:')window.__t={Engrave,TimeMap,makeMap,setLevel,setFocus,get lv(){return lv},get P(){return P},get PZ(){return PZ},get Z(){return Z},get focus(){return focus},ed,Format,Repo,fromRepo,link,get S(){return S},get D(){return D},H,Lib,draft,SHAPES,SCALES,withS,secs,total,home,open,create,plan,pages,makePdf,sheet,check,act,gen,generate,example,Notation,get sel(){return sel},get cur(){return cur},load(j){S=j;fit()}};
 }
