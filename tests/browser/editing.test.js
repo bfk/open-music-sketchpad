@@ -71,3 +71,9 @@ test('a loop can fill in, and you choose who moves it on', async () => {
   await p.choose('#i-next', 'cue'); assert.equal(await p.ask("piece.ev[0].next"), 'cue'); assert.deepEqual(await p.ask('Format.problems(JSON.parse(JSON.stringify(piece)))'), []);
   await p.choose('#i-next', 'count'); assert.equal(await p.ask("'next' in piece.ev[0]"), false); await p.fine(); await p.close();
 });
+test('a loop can switch to sixteenths and back without changing what is heard', async () => {
+  const p = await app.page(); await blank(p); await p.ask("makeEdit(()=>{piece.sections[0].d=60;piece.sections[0].pulse=[{at:0,bpm:80}];piece.ev.push({id:'lp',type:'loop',lane:'p1',t:0,d:40,steps:7,on:[0,3,4],notes:[67,69],groups:2,mode:'length',every:1,lens:[7,8,9,10],unfold:'build'})});selected={k:'ev',id:'lp'};setLevel('notes',0,0);showPanel()");
+  const heard = () => p.ask("Phase.notes(steadyLoop(piece.ev[0]).z).map(n=>[n.g,Math.round(n.t*1000)])"), was = await heard();
+  await p.choose('#i-unit', '16'); assert.deepEqual(await p.ask('[piece.ev[0].steps,piece.ev[0].on,piece.ev[0].lens,piece.ev[0].unit]'), [14, [0, 6, 8], [14, 16, 18, 20], 16]); assert.deepEqual(await heard(), was);
+  assert.deepEqual(await p.ask('Format.problems(JSON.parse(JSON.stringify(piece)))'), []); await p.choose('#i-unit', '8'); assert.deepEqual(await heard(), was); await p.fine(); await p.close();
+});

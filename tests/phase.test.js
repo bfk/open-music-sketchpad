@@ -56,3 +56,16 @@ test('the words say the loop keeps its length, and who decides when to move on',
   assert.match(say({ next: 'free' }), /when you like, but stay within one line/); assert.match(say({ next: 'cue' }), /conductor signals/); assert.match(say({ unfold: 'thin' }), /one note into a rest/); assert.match(say({ unfold: 'arch' }), /back up/);
   assert.match(P.words({ ...base, mode: 'length', lens: [8, 9] })[1], /rest for 1 eighth note at the end/); assert.match(P.words({ ...base, mode: 'length', lens: [8, 7] })[1], /leave off the last eighth note/);
 });
+
+/* Sixteenths */
+const fine = { ...four, unit: 16, steps: 16, on: [0, 3, 6, 7, 11, 14] };
+test('a loop of sixteenths runs twice as fast as the same steps in eighths', () => { near(P.stepSec(fine), P.stepSec(four) / 2); near(P.notes(fine)[1].t, 3 * 0.125); });
+test('sixteenths are gathered into beats, and nothing is lost or crosses one', () => {
+  const q = P.written(fine); assert.deepEqual(q.beams, [[0], [3], [6, 7], [11], [14]]); assert.deepEqual(q.notes.map(n => n.len), [2, 1, 1, 1, 1, 2]);
+  assert.deepEqual(P.written({ ...fine, on: [0] }).rests.filter(r => r.len === 4).map(r => r.s), [4, 8, 12]);
+  for (const [steps, measure] of [[16, 16], [14, 14], [32, 16], [28, 14], [15, undefined], [80, 20]]) for (let k = 1; k < 40; k++) {
+    const on = Array.from({ length: steps }, (_, i) => i).filter(i => (i * i * k + i) % 7 < 3 || !i), w = P.written({ ...fine, steps, measure, on }), all = [...w.notes, ...w.rests].sort((a, b) => a.s - b.s);
+    let at = 0; for (const n of all) { assert.equal(n.s, at); at += n.len; const m = measure || steps; assert.equal(Math.floor((n.s % m) / 4), Math.floor(((n.s + n.len - 1) % m) / 4)); } assert.equal(at, steps); assert.deepEqual(w.notes.map(n => n.s), on);
+  }
+});
+test('the words name the right note', () => assert.match(P.words({ ...fine, groups: 2, mode: 'length', lens: [16, 18] })[1], /rest for 2 sixteenth notes/));
