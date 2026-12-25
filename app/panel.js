@@ -332,16 +332,24 @@ const showPanel = () => {
                   Array.from({ length: e.groups }, (_, g) => Phase.loopLen(e, g)).join(' '),
                   'inputmode="text"',
                 ))) +
-        choiceField('i-unfold', 'Unfolding', e.unfold, [
-          ['none', 'Whole pattern throughout'],
-          ['build', 'Build up, note by note'],
-          ['thin', 'Thin out, note by note'],
-          ['arch', 'Build, then thin'],
+        choiceField('i-unfold', 'The rhythm', e.unfold, [
+          ['none', 'Whole rhythm throughout'],
+          ['build', 'Fill in: rests become notes'],
+          ['thin', 'Empty: notes become rests'],
+          ['arch', 'Fill in, then empty'],
         ]) +
+        (e.unfold === 'none'
+          ? ''
+          : choiceField('i-next', 'Players move to the next line', e.next || 'count', [
+              ['count', 'After counting repeats'],
+              ['free', 'When they like'],
+              ['cue', 'When the conductor signals'],
+            ])) +
         (e.groups < 2
           ? ''
           : `<p>${m.length ? `Back in sync after ${formatTime(m[0])}${m[1] ? ', then ' + formatTime(m[1]) : ''}.` : 'These loops take over an hour to meet.'}</p>${m.length && m[0] <= totalTime() - e.t && Math.abs(m[0] - e.d) > 0.2 ? '<div class="acts"><button id="i-meet">End where they meet</button></div>' : ''}`) +
-        `<h3>What players are told</h3><p>${Phase.words(e).map(esc).join('<br>')}</p>`;
+        `<h3>What players are told</h3><p>${Phase.words(steadyLoop(e).z).map(esc).join('<br>')}</p>` +
+        loopPreview(e);
     }
     if (['sample', 'cue', 'note'].includes(e.type))
       h += textField('i-text', e.type === 'sample' ? 'What it is' : 'Text', e.text);
@@ -447,6 +455,11 @@ const showPanel = () => {
       });
       bind('i-unfold', v => {
         E().unfold = v;
+        re();
+      });
+      bind('i-next', v => {
+        if (v === 'count') delete E().next;
+        else E().next = v;
         re();
       });
       bind('i-lev', v => {

@@ -32,6 +32,7 @@
       every: x => num(x) && x > 0,
       lens: x => list(x, n => n > 0),
       unfold: x => ['none', 'build', 'thin', 'arch'].includes(x),
+      next: maybe(x => ['free', 'cue'].includes(x)),
     },
     staff: {
       abc: str,

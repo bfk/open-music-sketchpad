@@ -64,3 +64,10 @@ test('on a phone nothing is too small to tap, and the page never slides sideways
 test('awkward text cannot break the timing sheet', async () => {
   const p = await app.page(); await blank(p); await p.ask("makeEdit(()=>piece.ev.push({id:'n',type:'note',lane:'p1',t:1,d:5,text:args[0]}))", 'a | b \\| c\nd'); const row = (await p.ask('timingSheet()')).split('\n').find(l => l.includes('a \\| b')); assert.ok(row.endsWith('a \\| b \\\\\\| c / d |'), row); await p.close();
 });
+test('a loop can fill in, and you choose who moves it on', async () => {
+  const p = await app.page(); await blank(p); await p.ask("makeEdit(()=>{piece.sections[0].d=60;piece.sections[0].pulse=[{at:0,bpm:80}];piece.ev.push({id:'lp',type:'loop',lane:'p1',t:0,d:40,steps:8,on:[0,3,4,6],notes:[67,69],groups:1,mode:'shift',every:1,lens:[8,9,10,11],unfold:'none'})});selected={k:'ev',id:'lp'};setLevel('notes',0,0);showPanel()");
+  assert.ok(await p.see('#i-unfold'), 'the loop panel is open'); assert.equal(await p.see('#i-next'), null);
+  await p.choose('#i-unfold', 'build'); assert.equal(await p.ask("document.querySelectorAll('.loop-rows rect').length"), 3, 'three new notes are ringed');
+  await p.choose('#i-next', 'cue'); assert.equal(await p.ask("piece.ev[0].next"), 'cue'); assert.deepEqual(await p.ask('Format.problems(JSON.parse(JSON.stringify(piece)))'), []);
+  await p.choose('#i-next', 'count'); assert.equal(await p.ask("'next' in piece.ev[0]"), false); await p.fine(); await p.close();
+});

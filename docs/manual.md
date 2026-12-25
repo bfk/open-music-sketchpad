@@ -200,9 +200,15 @@ A loop is a short rhythm that players repeat. Split into groups, they slide out 
 - **How they drift:**
   - **Slip:** every few times through, a group waits an extra eighth note.
   - **Unequal loops:** each group's loop is a different length.
-- **Unfolding:** build the rhythm up note by note, thin it out, or both.
+- **The rhythm:** play all of it throughout, or let it change line by line.
+  - **Fill in:** start with one note and rests everywhere else. Each line turns a rest into a note.
+  - **Empty:** the reverse. Each line turns a note into a rest.
+  - **Fill in, then empty:** go down the lines, then back up.
+- **Players move to the next line:** after counting repeats, when they like, or when the conductor signals. The app works out the repeats from how long the loop lasts. Playback always counts.
 
-On the page, the groups' lines part and rejoin. A ring marks where they meet, and **End where they meet** stops the loop there. **What players are told** gives you the wording that goes in the printed parts.
+The loop stays the same length the whole time, and the players keep counting through the rests.
+
+On the page, the groups' lines part and rejoin. A ring marks where they meet, and **End where they meet** stops the loop there. **What players are told** shows the wording and the lines they'll see. Each printed part has pages that write out all its loops this way.
 
 ## Parts and instruments
 

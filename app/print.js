@@ -180,24 +180,10 @@ const layOutPages = (one, read, oct, hide, ins = []) => {
       f += textAt(PAGE_MARGIN, y, q, 'font-size="20"');
     }
   if (one) {
-    let v = y + 70;
-    const L = piece.ev.filter(e => e.type === 'loop').sort((a, b) => a.t - b.t);
-    if (L.length) f += textAt(PAGE_MARGIN, v, 'Counting', 'font-size="28" font-weight="700"');
-    for (const e of L) {
-      if (v > PAGE_HEIGHT - 500) break;
-      v += 40;
-      f += textAt(
-        PAGE_MARGIN,
-        v,
-        `${clockTime(e.t)}: loop of ${e.steps} eighth notes${pulseAt(e.t) ? ', ' + pulseAt(e.t) + ' quarter notes a minute' : ''}`,
-        'font-size="22" font-weight="700"',
-      );
-      for (const w of Phase.words(e))
-        for (const q of wrapWords(w, 74)) {
-          v += 27;
-          f += textAt(PAGE_MARGIN, v, q, 'font-size="20"');
-        }
-    }
+    if (piece.ev.some(e => e.type === 'loop'))
+      f +=
+        textAt(PAGE_MARGIN, y + 70, 'Loops', 'font-size="28" font-weight="700"') +
+        textAt(PAGE_MARGIN, y + 108, 'Every loop you play is written out on the next page.', 'font-size="22"');
   }
   y = 300;
   const X = 960;
@@ -240,6 +226,17 @@ const layOutPages = (one, read, oct, hide, ins = []) => {
         textAt(PAGE_MARGIN + 250, PAGE_HEIGHT - 354 + i * 30, q[1], 'font-size="20"')),
   );
   pg.push(f);
+  const footer = () =>
+    textAt(
+      PAGE_WIDTH - PAGE_MARGIN,
+      PAGE_HEIGHT - 30,
+      piece.title +
+        (one ? ', ' + name + (ins.length ? ' (' + ins.join(', ') + ')' : '') : '') +
+        '   ' +
+        (pg.length + 1),
+      'font-size="16" text-anchor="end"',
+    );
+  if (one) for (const q of loopPages(V)) pg.push(q + footer());
   let o = '',
     oy = 0;
   const room = (PAGE_HEIGHT - 110) / k,
@@ -247,15 +244,7 @@ const layOutPages = (one, read, oct, hide, ins = []) => {
       if (o)
         pg.push(
           `<rect width="${PAGE_WIDTH}" height="${PAGE_HEIGHT}" fill="#fff"/>` +
-            textAt(
-              PAGE_WIDTH - PAGE_MARGIN,
-              PAGE_HEIGHT - 30,
-              piece.title +
-                (one ? ', ' + name + (ins.length ? ' (' + ins.join(', ') + ')' : '') : '') +
-                '   ' +
-                (pg.length + 1),
-              'font-size="16" text-anchor="end"',
-            ) +
+            footer() +
             `<g transform="translate(${PAGE_MARGIN} 50) scale(${k})">${o}</g>`,
         );
       o = '';
