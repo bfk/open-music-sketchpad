@@ -19,7 +19,7 @@ The app is plain JavaScript, loaded in the order listed in `app/index.html`. The
 | `piece.js` | The piece being worked on, and undo |
 | `timing.js`, `timemap.js`, `tempo.js` | When things happen, and where that falls on the page |
 | `tap.html`, `tap.js` | Tap a loop, the rhythm scratch pad for phones |
-| `token.html`, `token.js` | The page that takes the GitHub token, kept apart so password managers get it right |
+| `token.html`, `token.js` | The page for choosing a repo and its token, kept apart so password managers get it right |
 | `kept-loop.js`, `kept-loops.js` | Loops kept from it, and using them in a score |
 | `draw.js`, `engrave.js` | Drawing events and notation |
 | `loop-pages.js` | The pages that write out a player's loops, line by line |
@@ -31,15 +31,17 @@ The app is plain JavaScript, loaded in the order listed in `app/index.html`. The
 
 ## Pieces in the repo
 
-Pieces live beside the app that reads them. The start screen lists everything in `pieces/` and `examples/`, and a web address ending in `#name` opens that piece directly. The manual covers [saving to the repo](docs/manual.md#saving-and-sharing).
+The app keeps pieces in a GitHub repo, one file each in `pieces/`. By default that's this one, but it can [connect to any other](docs/manual.md#connecting-to-github), public or private. Any repo will do: the app makes the folders it needs. A web address ending in `#name` opens a piece from this repo, and `#owner/repo/name` opens one from any public repo. The manual covers [saving to the repo](docs/manual.md#saving-and-sharing).
 
-GitHub is the only place a piece is kept. The browser holds the token, and a copy of the work open in the current tab so that a reload doesn't lose it. One-tap saving commits to `main` with that token. Any page on the same `github.io` address could read it, so keep it limited to this repo, with Contents: read and write and nothing else, and a short expiry.
+GitHub is the only place a piece is kept. The browser holds the token, and a copy of the work open in the current tab so that a reload doesn't lose it. One-tap saving commits to the repo's main branch with that token. Any page on the same `github.io` address could read it, so keep it limited to one repo, with Contents: read and write and nothing else, and a short expiry.
 
 `node tools/pieces.js` checks and tidies pieces edited by hand.
 
+Suggestions for a piece are welcome as pull requests. The manual explains [how to collaborate](docs/manual.md#collaborating), and you don't need to be a programmer.
+
 ### Score and parts
 
-When a piece changes on `main`, GitHub prints its score, a part for each instrument and the timing sheet, and puts them on the [scores branch](https://github.com/bfk/open-music-sketchpad/tree/scores). It takes a minute or two. That branch holds only the current set and keeps no history, so PDFs don't build up in the repo. To print them yourself, run `node tools/render.js` with Node 22 and Chrome.
+When a piece in this repo changes on `main`, GitHub prints its score, a part for each instrument and the timing sheet, and puts them on the [scores branch](https://github.com/bfk/open-music-sketchpad/tree/scores). It takes a minute or two. That branch holds only the current set and keeps no history, so PDFs don't build up in the repo. To print them yourself, run `node tools/render.js` with Node 22 and Chrome.
 
 Files hold one event per line, so a pull request shows what changed in the music. See [FORMAT.md](FORMAT.md) for the format, and how to change it.
 

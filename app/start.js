@@ -1,6 +1,6 @@
 /* Sets up the first screen and opens whatever the address names. */
 const buildHome = () => {
-  $('h-man').href = `https://github.com/${REPO}/blob/main/docs/manual.md`;
+  $('h-man').href = `https://github.com/${HOME_REPO}/blob/main/docs/manual.md`;
   $('h-repo').onclick = e => {
     const b = e.target.closest('button');
     if (b) openFromRepo(b.dataset.repo);
@@ -128,21 +128,25 @@ Engrave.load().then(ok => {
 buildHome();
 {
   /* A link ending in #name opens that piece. Work from before a reload of this tab comes first, if it's the same piece. */
-  const name = addressName(),
-    work = readTabCopy();
-  if (work && (work.source?.name || '') === name)
-    openPiece(work.piece, work.source, { undo: work.undo, saved: work.savedAs });
-  else {
+  const at = addressText(),
+    link = readAddress(at),
+    work = readTabCopy(),
+    from = work?.source;
+  if (work && addressOf(from?.name, from?.repo) === at) {
+    const ours = !from || (from.repo || HOME_REPO) === REPO; // or they've connected to another repo since
+    openPiece(work.piece, ours ? from : null, { undo: work.undo, saved: ours ? work.savedAs : '' });
+  } else {
     goHome();
-    if (name) openFromRepo(name);
+    if (link) openFromRepo(link.name, link.repo);
   }
   loadRepoPieces();
   addEventListener('hashchange', () => {
-    const to = addressName(),
+    const to = addressText(),
+      link = readAddress(to),
       was = source?.name || '';
-    if (!to || to === was) return;
+    if (!link || to === addressOf(was)) return;
     setAddress(was);
-    beforeLeaving(() => openFromRepo(to));
+    beforeLeaving(() => openFromRepo(link.name, link.repo));
   });
 }
 let lastWindowWidth = innerWidth;

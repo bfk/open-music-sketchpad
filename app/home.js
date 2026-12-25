@@ -94,6 +94,7 @@ const goHome = () => {
   redoSteps = [];
   selected = null;
   setAddress('');
+  showConnection();
   writeTabCopy();
   showPanel();
   $('home').hidden = false;
@@ -123,13 +124,40 @@ const openPiece = (p, from = null, { undo = [], saved } = {}) => {
   workChanged();
 };
 
-/* ---------- pieces in the repo ---------- */
+/* ---------- the repo ---------- */
 let repoPieces = [];
+const justLeft = !!stored(sessionStorage, 'left');
+stored(sessionStorage, 'left', null);
+/* Which repo, who can see it, and whether this person can save there */
+const showConnection = () => {
+  const chosen = REPO !== HOME_REPO || !!githubToken(),
+    state = !githubToken()
+      ? 'You can open these pieces and play with them. To save your own, connect to GitHub.'
+      : repoInfo.canSave
+        ? 'You can save here.'
+        : "You can open pieces here, but this token can't save.";
+  $('h-whose').textContent = chosen ? 'Your repo' : 'Repo';
+  $('h-conn').innerHTML =
+    `<p class="repo"><a href="https://github.com/${esc(REPO)}" target="_blank" rel="noopener">${esc(REPO)}</a> <span>${repoInfo.private ? 'Private' : 'Public'}</span></p><p>${state}</p>` +
+    (justLeft
+      ? '<p>Disconnected. The token still works until you <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener">delete it on GitHub</a>.</p>'
+      : '') +
+    `<div class="acts">${connectLink('h-connect', chosen ? 'Change' : 'Connect to GitHub', chosen ? 'btn plain' : 'btn')}${chosen ? '<button id="h-leave">Disconnect</button>' : ''}</div>`;
+  if ($('h-leave'))
+    $('h-leave').onclick = () => {
+      const had = !!githubToken();
+      disconnect();
+      if (had) stored(sessionStorage, 'left', '1');
+      location.reload();
+    };
+};
 const loadRepoPieces = async () => {
   const say = h => ($('h-repo').innerHTML = `<li><p>${h}</p></li>`);
   if (!repoPieces.length) say('Asking GitHub');
+  let loops;
   try {
-    repoPieces = (await github.list()).sort((a, b) => !!a.example - !!b.example || (a.name < b.name ? -1 : 1));
+    await refreshRepoInfo();
+    [repoPieces, loops] = await Promise.all([github.list(), github.loops()]);
   } catch (e) {
     console.warn(e);
     if (!repoPieces.length) {
@@ -138,33 +166,55 @@ const loadRepoPieces = async () => {
     }
     return;
   }
+  repoPieces.sort((a, b) => !!a.example - !!b.example || (a.name < b.name ? -1 : 1));
+  if (atHome) showConnection();
   const label = n => (n[0].toUpperCase() + n.slice(1)).replace(/-/g, ' ');
-  $('h-repo').innerHTML = repoPieces
-    .map(
-      q =>
-        `<li><button data-repo="${esc(q.name)}"><b>${esc(label(q.name))}</b><small>${q.example ? 'Example' : 'pieces/' + esc(q.name)}</small></button></li>`,
-    )
+  if (!repoPieces.length) say('No pieces here yet. Open a draft, then save it.');
+  else
+    $('h-repo').innerHTML = repoPieces
+      .map(
+        q =>
+          `<li><button data-repo="${esc(q.name)}"><b>${esc(label(q.name))}</b><small>${q.example ? 'Example' : 'pieces/' + esc(q.name)}</small></button></li>`,
+      )
+      .join('');
+  $('h-loops').hidden = !loops.length;
+  $('h-loops').querySelector('ul').innerHTML = loops
+    .sort()
+    .map(n => `<li><a href="tap.html#${esc(n)}">${esc(label(n))}</a></li>`)
     .join('');
 };
 /* the address names the repo piece that's open, if any */
 const setAddress = n => {
   try {
-    history.replaceState(null, '', location.pathname + location.search + (n ? '#' + n : ''));
+    history.replaceState(null, '', location.pathname + location.search + (n ? '#' + addressOf(n) : ''));
   } catch {}
 };
-const addressName = () => {
+const addressText = () => {
   try {
     return decodeURIComponent(location.hash.slice(1));
   } catch {
     return '';
   }
 };
-const openFromRepo = async name => {
-  const q = repoPieces.find(q => q.name === name) || { name, file: Repo.file(name) };
+/* A piece from another repo opens as a copy. Saving it puts it in yours. */
+const openFromRepo = async (name, repo = REPO) => {
+  const ours = repo === REPO,
+    q = (ours && repoPieces.find(q => q.name === name)) || { name, file: Repo.file(name) };
   try {
-    const got = await github.read(q.file);
-    if (!got) throw Error("It isn't in the repo.");
-    openPiece(readPiece(got.text), q.example ? null : { name, seen: [Repo.hash(got.text)] });
+    let from = github;
+    if (!ours) {
+      const { branch } = await Repo.make(repo, askGitHub, () => '').about();
+      from = Repo.make(
+        repo,
+        askGitHub,
+        () => '',
+        () => branch,
+      );
+    }
+    const got = await from.read(q.file);
+    if (!got) throw Error(ours ? "It isn't in the repo." : `It isn't in ${repo}.`);
+    openPiece(readPiece(got.text), q.example || !ours ? null : { name, seen: [Repo.hash(got.text)], repo });
+    if (!ours) showMessage(`A copy from ${repo}. The original won't change`);
     return true;
   } catch (e) {
     console.warn(e);

@@ -3,7 +3,7 @@
    The browser keeps two things only: the GitHub token, and a copy of the work open in this tab, so that a reload or
    an iPad putting the tab to sleep doesn't lose it. Closing the tab throws that copy away. */
 let connecting = false; // on the way to the page that takes the token
-let source = null, // the repo piece this came from: {name, seen}, where seen holds hashes of the versions it has met
+let source = null, // the repo piece this came from: {name, seen, repo}, where seen holds hashes of the versions it has met
   savedAs = '', // hash of the piece when it was last opened or saved
   saveConflict = null, // {name, text}: somebody else's version, waiting for a decision
   handedOver = null; // {name, hash}: copied for pasting into GitHub, not yet seen there
@@ -43,7 +43,7 @@ const showSaveState = () => {
 /* ---------- saving to the repo ---------- */
 const nameTaken = name => repoPieces.some(q => !q.example && q.name === name);
 const markSaved = (name, hash) => {
-  source = { name, seen: [...(source?.name === name ? source.seen : []), hash].slice(-20) };
+  source = { name, seen: [...(source?.name === name ? source.seen : []), hash].slice(-20), repo: REPO };
   savedAs = hash;
   saveConflict = handedOver = null;
   forgetLeftover();
@@ -71,7 +71,9 @@ const saveToRepo = async (name, message = '', seen = source?.name === name ? sou
       return false;
     }
     markSaved(name, Repo.hash(text));
-    showMessage(q.same ? 'Already up to date' : 'Saved. The PDFs follow in a minute or two');
+    showMessage(
+      q.same ? 'Already up to date' : REPO === HOME_REPO ? 'Saved. The PDFs follow in a minute or two' : 'Saved',
+    );
     if (!nameTaken(name)) loadRepoPieces();
     if (selected?.k === 'piece') refreshPanel();
     return true;
@@ -116,12 +118,12 @@ document.addEventListener('visibilitychange', checkHandover);
 const savePanel = () => {
   const name = saveConflict?.name || source?.name || Repo.slug(piece.title),
     has = !!githubToken();
-  let h = `<h3 id="r-box">Save to the repo</h3><p>${
+  let h = `<h3 id="r-box">Save to ${esc(REPO)}</h3><p>${
     isSaved()
       ? `Saved in <b>pieces/${esc(source.name)}</b>.`
       : source
         ? `There are changes that aren't in <b>pieces/${esc(source.name)}</b> yet.`
-        : "This is a sketch. It isn't saved anywhere, and closing the tab loses it. Saving puts it in the repo, where anyone can see it."
+        : `This is a sketch. It isn't saved anywhere, and closing the tab loses it. Once it's saved, ${whoCanSee()}.`
   }</p>`;
   if (saveConflict) {
     const own = source?.name === saveConflict.name;
@@ -131,14 +133,13 @@ const savePanel = () => {
   if (has)
     h +=
       textField('r-msg', 'What changed', '', 'placeholder="Optional"') +
-      `<div class="acts"><button id="r-save" class="go">Save to repo</button><button id="r-forget">Forget token</button></div>`;
+      `<div class="acts"><button id="r-save" class="go">Save to repo</button></div>`;
   else
-    h += `<div class="acts"><a id="r-hand" class="btn" target="_blank" rel="noopener" href="#">Copy and open GitHub</a></div><p>${
+    h += `<p>Connect to GitHub once, and saving takes one tap.</p><div class="acts">${connectLink('r-token', 'Connect to GitHub')}</div><p>Or do it by hand. ${
       source ? 'On GitHub, select everything, paste, then commit.' : 'On GitHub, paste, then commit.'
-    } Come back here afterwards, and this will show it's saved.</p>
-      <p>Or connect to GitHub once, and saving takes one tap.</p><div class="acts">${tokenLink('Set up one-tap saving')}</div>`;
+    } Come back here afterwards, and this will show it's saved.</p><div class="acts"><a id="r-hand" class="btn plain" target="_blank" rel="noopener" href="#">Copy and open GitHub</a></div>`;
   if (source)
-    h += `<div class="acts"><button id="r-link">Copy a link to this piece</button><a class="btn" target="_blank" rel="noopener" href="https://github.com/${esc(REPO)}/tree/scores/${esc(source.name)}">Score and parts</a></div>
+    h += `<div class="acts"><button id="r-link">Copy a link to this piece</button>${REPO === HOME_REPO ? `<a class="btn" target="_blank" rel="noopener" href="https://github.com/${esc(REPO)}/tree/scores/${esc(source.name)}">Score and parts</a>` : ''}</div>
       <h3>Earlier versions</h3><p>Every save is kept on GitHub.</p><div id="r-past"><div class="acts"><button id="r-list">Show earlier versions</button></div></div>`;
   return h;
 };
@@ -146,11 +147,6 @@ const bindSavePanel = () => {
   const on = (id, f) => $(id) && ($(id).onclick = f),
     name = () => Repo.slug($('r-name').value);
   on('r-save', () => saveToRepo(name(), $('r-msg').value.trim()));
-  on('r-forget', () => {
-    stored(localStorage, 'token', null);
-    refreshPanel();
-    showMessage('Forgotten here. Delete it on GitHub too if you no longer need it');
-  });
   if ($('r-token'))
     $('r-token').onclick = () => {
       connecting = true; // the work comes back with the tab, so there's nothing to warn about
@@ -171,10 +167,15 @@ const bindSavePanel = () => {
     });
   }
   on('r-link', () => {
-    const [o, n] = REPO.split('/'),
-      link = `https://${/github\.io$/.test(location.hostname) ? location.hostname : o + '.github.io'}/${n}/#${source.name}`;
+    const [o, n] = HOME_REPO.split('/'),
+      link = `https://${/github\.io$/.test(location.hostname) ? location.hostname : o + '.github.io'}/${n}/#${addressOf(source.name)}`;
     navigator.clipboard.writeText(link).then(
-      () => showMessage('Link copied. It opens the last version you saved'),
+      () =>
+        showMessage(
+          repoInfo.private
+            ? "Link copied. It's a private repo, so it only opens for people connected to it"
+            : 'Link copied. It opens the last version you saved',
+        ),
       () => showMessage(link),
     );
   });

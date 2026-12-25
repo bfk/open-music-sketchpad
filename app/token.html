@@ -8,19 +8,26 @@
 </head><body>
 <header><h1>Connect to GitHub</h1><a id="t-back" href="index.html">Go back</a></header>
 <main>
-  <p>This lets the app save to the repo in one tap. Your work is still open, and you'll go straight back to it.</p>
+  <p>Your pieces and loops are kept in a repo, which is a folder on GitHub. Choose one here, and the app opens and saves there from now on. If you have work open, it's still there when you go back.</p>
   <form id="t-form" class="signin">
-    <label for="username">Account</label>
-    <input id="username" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label for="username">Repo</label>
+    <input id="username" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="owner/name" required>
     <label for="token">Token</label>
-    <input id="token" name="password" type="password" autocomplete="current-password" required>
+    <input id="token" name="password" type="password" autocomplete="current-password">
+    <p class="hint">Leave this empty to look around a public repo without saving.</p>
     <p id="t-say" role="alert"></p>
     <button type="submit" class="wide go">Connect</button>
   </form>
-  <p>The account name is only there so that your password manager can file the token. The app doesn't use it.</p>
-  <h2>If you don't have a token yet</h2>
-  <p>On GitHub, make a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>. Choose only <b id="t-repo"></b>, give it <b>Contents: read and write</b>, nothing else, and a short expiry.</p>
+  <h2>Making a token</h2>
+  <p>A token is a password for this one job. You make it on GitHub:</p>
+  <ol>
+    <li>Open <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">New fine-grained token</a>. Give it any name and a short expiry.</li>
+    <li>Under <b>Repository access</b>, pick <b>Only select repositories</b>, then <b id="t-repo"></b>.</li>
+    <li>Under <b>Permissions</b>, add <b>Contents</b> and set it to <b>Read and write</b>. Add nothing else.</li>
+    <li>Generate it, copy it, and paste it above.</li>
+  </ol>
   <p>Your browser keeps it, and may forget it, so let your password manager save it too. Any page on <span id="t-host"></span> could read it, so don't use a token that reaches further.</p>
+  <p><a id="t-help" target="_blank" rel="noopener">New to GitHub? Start here.</a></p>
 </main>
 <script src="helpers.js"></script>
 <script src="repo.js"></script>

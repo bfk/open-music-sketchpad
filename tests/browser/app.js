@@ -5,21 +5,26 @@ const ROOT = path.join(__dirname, '../..'), wait = ms => new Promise(r => setTim
 const text = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 /* GitHub, near enough: a list of files, their earlier versions, and a token that has to be right */
-const makeHub = files => {
-  const hub = { files: {}, past: {}, saves: [], down: false }; let n = 0;
+const makeHub = (files = {}, { name = 'bfk/open-music-sketchpad', private: hidden = false, mine = true, others = [] } = {}) => {
+  const hub = { name, others, files: {}, past: {}, saves: [], down: false }; let n = 0;
   const put = (f, body, message, when = '2026-12-24T12:00:00Z') => { const sha = 'c' + ++n; hub.files[f] = { sha, text: body }; (hub.past[f] ??= []).unshift({ sha, text: body, message, when }); };
   for (const [f, body] of Object.entries(files)) put(f, body, 'Add ' + f);
   hub.put = put;
   hub.answer = ({ url, method, headers, postData }) => {
     if (method === 'OPTIONS') return [204, null];
     if (hub.down) return null;
-    const u = new URL(url), p = decodeURIComponent(u.pathname).replace(/^\/repos\/[^/]+\/[^/]+\//, ''), auth = headers.Authorization || headers.authorization;
+    const u = new URL(url), [, repo] = /^\/repos\/([^/]+\/[^/]+)/.exec(decodeURIComponent(u.pathname)), other = others.find(h => h.name === repo);
+    if (other) return other.answer({ url, method, headers, postData });
+    const p = decodeURIComponent(u.pathname).replace(/^\/repos\/[^/]+\/[^/]+\//, ''), auth = headers.Authorization || headers.authorization;
     if (auth && auth !== 'Bearer github_pat_good') return [401, {}];
+    if (repo !== name || (hidden && !auth)) return [404, {}];
+    if (/^\/repos\/[^/]+\/[^/]+$/.test(p)) return [200, { full_name: name, private: hidden, default_branch: 'main', ...(auth ? { permissions: { push: mine } } : {}) }];
     if (p.startsWith('git/trees')) return [200, { tree: Object.keys(hub.files).map(path => ({ path })) }];
     if (p === 'commits') return [200, (hub.past[u.searchParams.get('path')] || []).map(q => ({ sha: q.sha, commit: { message: q.message, committer: { date: q.when } } }))];
     const f = p.replace('contents/', ''), ref = u.searchParams.get('ref');
     if (method === 'PUT') {
       if (!auth) return [401, {}];
+      if (!mine) return [403, {}];
       const b = JSON.parse(postData), body = Buffer.from(b.content, 'base64').toString();
       if ((hub.files[f]?.sha || undefined) !== b.sha) return [409, {}];
       put(f, body, b.message); hub.saves.push({ file: f, message: b.message }); return [200, { commit: {} }];
@@ -43,9 +48,10 @@ const open = async () => {
     await t.call('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }] });
     t.on('Fetch.requestPaused', async ({ requestId, request }) => {
       const a = request.url.startsWith('https://api.github.com/') ? hub.answer(request) : null;
-      if (!a) return t.call('Fetch.failRequest', { requestId, errorReason: 'ConnectionFailed' });
+      const closed = e => { if (!/Session with given id not found|Invalid InterceptionId/.test(e.message)) throw e; }; // the tab went away before its answer came
+      if (!a) return t.call('Fetch.failRequest', { requestId, errorReason: 'ConnectionFailed' }).catch(closed);
       const cors = [['access-control-allow-origin', '*'], ['access-control-allow-headers', '*, authorization'], ['access-control-allow-methods', '*'], ['content-type', 'application/json']];
-      t.call('Fetch.fulfillRequest', { requestId, responseCode: a[0], responseHeaders: cors.map(([name, value]) => ({ name, value })), body: Buffer.from(JSON.stringify(a[1])).toString('base64') });
+      t.call('Fetch.fulfillRequest', { requestId, responseCode: a[0], responseHeaders: cors.map(([name, value]) => ({ name, value })), body: Buffer.from(JSON.stringify(a[1])).toString('base64') }).catch(closed);
     });
     if (before) await t.call('Page.addScriptToEvaluateOnNewDocument', { source: before });
     const p = {

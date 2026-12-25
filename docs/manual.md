@@ -15,9 +15,9 @@ Open music sketchpad is for sketching music that mixes drawing with ordinary not
 - [Parts and instruments](#parts-and-instruments)
 - [Listening and checking](#listening-and-checking)
 - [Saving and sharing](#saving-and-sharing)
+- [Collaborating](#collaborating)
 - [Printing](#printing)
 - [For the conductor and players](#for-the-conductor-and-players)
-- [For a poet or other collaborator](#for-a-poet-or-other-collaborator)
 - [When something goes wrong](#when-something-goes-wrong)
 - [What it can't do yet](#what-it-cant-do-yet)
 
@@ -219,7 +219,7 @@ A scratch pad for rhythms, made for a phone. A phone opens it straight away, and
 2. Tap your rhythm on the pad. It lands on the nearest sixteenth note and repeats straight away, so you can add to it each time round. Tap a box to add or take out a note. The shaded boxes are eighth notes.
 3. Tap **Next** to hear a second part play the same rhythm on a loop of a different length. **Add a part** brings in more, up to four. **Shorter** and **Longer** move by a sixteenth.
 4. **Fill in the rhythm** starts everyone together on one note and adds the rest one at a time. **Empty the rhythm** takes them away.
-5. **Keep** gives it a name and saves it in the repo's `loops` folder, where anyone can see it. Until then it's a sketch, and closing the tab loses it. The first time, it asks for a [GitHub token](#setting-up-one-tap-saving).
+5. **Keep** gives it a name and saves it in the `loops` folder of your repo. Until then it's a sketch, and closing the tab loses it. The first time, it asks you to [connect to GitHub](#connecting-to-github).
 
 To use one in a score, draw a loop, then choose from **Use a loop you kept** in its panel. It takes on the rhythm, the parts and the filling in. It keeps its own notes, place and length, and plays at the score's pulse. Its parts all start together, even if you brought them in one at a time.
 
@@ -255,20 +255,36 @@ These are warnings, not rules. If you meant it, leave it.
 
 ## Saving and sharing
 
-A piece is either a **sketch**, which isn't kept anywhere, or it's **saved in the repo** on GitHub. The button at the top right tells you which: it says **Save** when there's something to lose, and **Saved** when there isn't.
+A piece is either a **sketch**, which isn't kept anywhere, or it's **saved in your repo**, a folder of pieces on GitHub. The button at the top right tells you which: it says **Save** when there's something to lose, and **Saved** when there isn't.
 
 - **To play around,** ignore it. Close the tab and the sketch is gone.
 - **To keep something,** tap **Save**. The first time, you choose a file name.
 
 If you leave with unsaved changes, the app asks first. Reloading the page brings back what you were doing in that tab, but don't count on that instead of saving.
 
-### Setting up one-tap saving
+### Connecting to GitHub
 
-Tap **Save**, then **Set up one-tap saving**. That opens a page of its own, with steps for making a GitHub token. Your work stays open, and you go straight back to it. Give it access to this repo only, with *Contents: read and write* and a short expiry. Never put it in a message or a file.
+You do this once. The right side of the first screen, or the top of it on a phone, shows the repo: which one you're using, whether it's public or private, and whether you can save there.
 
-Your browser keeps the token but may forget it after a while, so let your password manager save it as well. The token page is the only place a password manager should offer to fill anything. If it offers to fill a box in the score, don't let it. The app refuses to save anything that contains a GitHub token.
+1. Tap **Connect to GitHub**.
+2. Type the repo as *owner/name*, or paste its address.
+3. Make a token by following the steps on that page, paste it in, and tap **Connect**.
 
-Without a token, use **Copy and open GitHub**. Paste, then commit. If the piece is already there, select everything before you paste. When you come back to the app, it checks that the piece arrived.
+If you had work open, you go straight back to it. After that, **Save** takes one tap.
+
+- **To use another repo,** tap **Change**. The app works with one at a time.
+- **To look around a public repo** without saving, leave the token empty.
+- **To stop using a repo on this device,** tap **Disconnect**. The token still works until you delete it on GitHub.
+
+A token is a password for this one job. Limit it to one repo, with *Contents: read and write* and a short expiry, and never put it in a message or a file. Your browser may forget it, so let your password manager save it. That page is the only place a password manager should offer to fill anything. The app refuses to save anything that contains a GitHub token.
+
+To save without a token, use **Piece → Copy and open GitHub**. Paste, then commit. If the piece is already there, select everything before you paste. When you come back to the app, it checks that the piece arrived.
+
+### Public or private
+
+In a **public** repo, anyone can see and copy what you save, including every earlier version. In a **private** one, only people you've invited can. Use a private repo for words or music you don't have permission to publish. To make one, choose [New repository](https://github.com/new) on GitHub, pick **Private**, tick **Add a README file**, then connect the app to it.
+
+GitHub makes the [printed scores](#printing) only for pieces in the app's own repo. For any other, use **Piece → Make PDF**.
 
 ### Earlier versions
 
@@ -276,19 +292,74 @@ GitHub keeps every save. **Piece → Show earlier versions** lists them, and **G
 
 ### Sharing
 
-- **Copy a link to this piece** gives you an address to send people. It opens the last version you saved.
+- **Copy a link to this piece** gives you an address to send people. It opens the last version you saved. If your repo is private, it only works for people who are connected to it.
+- A link to a piece in someone else's repo opens a copy. Saving it puts it in yours, and theirs doesn't change.
 - If someone else saved a newer version, the app stops and asks before replacing anything.
 - **Piece → Save to a file** makes a copy that doesn't need GitHub, and **Open a file** on the first screen opens it.
 
-**The repo is public.** Don't save someone else's words or music there until they've agreed. See [pieces/README.md](../pieces/README.md).
+Don't save someone else's words or music in a public repo until they've agreed. See [pieces/README.md](../pieces/README.md).
 
 Audio isn't saved with a piece, only the name of the file. You hear it until you close the page, then you need to choose the file again.
 
 To rename or delete a piece, do it on GitHub, in the `pieces` folder.
 
+## Collaborating
+
+One person owns a piece and decides what goes into it. Everyone else makes suggestions. You don't need to know any code.
+
+### The easy way, without an account
+
+This suits a poet sending words, or anyone trying something once.
+
+1. Open the link you were sent. You're looking at a copy, so nothing you do changes the original.
+2. Tap **Play** and follow the coloured sections.
+3. Make your changes. For words, use the **Poem** tool on the Voice part, and drag the end of a line until the timing feels right. Two words a second is relaxed speech.
+4. Use **Piece → Save to a file**, and send the file back.
+
+The owner opens it with **Open a file** on the first screen.
+
+### The GitHub way, for working together over time
+
+Everyone has their own copy of the whole set of pieces. You change yours, then ask the owner to take your changes. GitHub's words for this take some getting used to:
+
+| GitHub says | It means |
+|---|---|
+| Repo | A folder of pieces that remembers every version |
+| Commit | One save, with a note about what changed |
+| Fork | Your own copy of someone else's repo |
+| Pull request | "Here's what I changed. Would you like it?" |
+| Merge | "Yes, please" |
+
+**Setting up, once**
+
+1. Make a free account at [github.com](https://github.com/signup).
+2. Open the owner's repo there and tap **Fork**, then **Create fork**. You now have your own copy, called *yourname/open-music-sketchpad* or similar.
+3. In the app, [connect to](#connecting-to-github) your copy. It has your name in it, not the owner's.
+
+**Each time**
+
+1. On GitHub, open your copy and tap **Sync fork**, so that you start from the owner's latest version.
+2. In the app, open the piece, make your changes and tap **Save**. They go into your copy, and the owner's doesn't change.
+3. On GitHub, open your copy and tap **Contribute**, then **Open pull request**. Say what you changed and why, and send it.
+
+If you save more changes before the owner answers, they join the same pull request.
+
+**Your copy of a public repo is public too.** Your words can be seen as soon as you save them, before anyone accepts them. If you're not ready for that, send a file instead. Music in this repo is shared under a licence that lets others use it with credit. If you want different terms for your words, agree them first: see [pieces/README.md](../pieces/README.md).
+
+### If you own the piece
+
+GitHub emails you when a pull request arrives.
+
+1. **Hear it first.** Put the other person's name in the piece's address. For a fork made by *sam*, *river* is at `https://bfk.github.io/open-music-sketchpad/#sam/open-music-sketchpad/river`. It opens as a copy.
+2. **Check what it touches.** On the pull request, **Files changed** should list only files in `pieces` or `loops`. If anything else is there, ask before you accept it: it could change the app itself.
+3. **Accept it** with **Merge pull request**, or reply to say what you'd like instead. **Close** turns it down. Nothing changes until you merge.
+4. Reload the piece in the app before you carry on.
+
+You can both work at once, as long as you change different things. If you both change the same event, or add things at the same moment, GitHub reports a conflict and won't merge. The simplest way out is to open both versions and make the change by hand in yours.
+
 ## Printing
 
-When you save a piece to the repo, GitHub makes a full set of PDFs within a minute or two and puts them on the **[scores branch](https://github.com/bfk/open-music-sketchpad/tree/scores)**:
+When you save a piece to the app's own repo, GitHub makes a full set of PDFs within a minute or two and puts them on the **[scores branch](https://github.com/bfk/open-music-sketchpad/tree/scores)**:
 
 - a conductor's score, on A3
 - a part for each instrument, on A4
@@ -324,30 +395,19 @@ For the conductor:
 - **Restart it at the cue after every open section.** The timings start again from 0:00 there.
 - The timing sheet lists every event in order, in case you'd rather work from a list.
 
-## For a poet or other collaborator
-
-You don't need an account to look at a piece or listen to it.
-
-1. Open the link you were sent. Nothing you do changes the original.
-2. Tap **Play** and follow the coloured sections.
-3. Use the **Poem** tool on the Voice part to place a line. Drag its end until the timing feels right. Two words a second is relaxed speech.
-4. To send your work back, use **Piece → Save to a file** and send the file.
-
-Check that you're happy for your words to be public before they go in the repo.
-
 ## When something goes wrong
 
 | Problem | Try |
 |---|---|
 | The app looks out of date | Close the tab and open it again |
-| A piece isn't on the first screen | It was never saved. Only pieces in the repo are listed |
+| A piece isn't on the first screen | It was never saved, or it's in another repo. Check the repo's name at the top of the list |
 | A sample is silent or just hiss | Choose the audio file again. It isn't saved with the piece |
 | A drag scrolls the page instead | Tap the item first, then drag it |
 | Nothing happens when I draw | Check which part you're over, and that a tool is chosen |
 | The staff says *Free time* | There's no pulse there. Tap the Pulse strip to set one |
 | A loop or staff jumps when I move it | It's moving to the nearest beat |
 | Save asks for a token again | The browser forgot it. Fill it in from your password manager |
-| The save is refused | The token has probably expired. Tap **Forget token** and make a new one |
+| The save is refused | The token has probably expired. Tap **Change** on the first screen and paste in a new one |
 | No new PDFs on the scores branch | Wait a couple of minutes, then look at **Scores** under the repo's [Actions](https://github.com/bfk/open-music-sketchpad/actions) |
 
 ## What it can't do yet
