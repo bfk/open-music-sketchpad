@@ -22,6 +22,20 @@ const fitLines = (t, w) => {
   return o;
 };
 const textAt = (x, y, s, o = '') => `<text x="${round1(x)}" y="${round1(y)}" ${o}>${esc(s)}</text>`;
+/* How wide words are when printed */
+const textWidth = (() => {
+  const can = document.createElement('canvas').getContext('2d'),
+    seen = new Map();
+  return (t, size, bold) => {
+    const k = (bold ? 'b' : '') + t;
+    if (!seen.has(k)) {
+      if (seen.size > 5000) seen.clear();
+      can.font = `${bold ? 700 : 400} 100px "Helvetica Neue",Arial,sans-serif`;
+      seen.set(k, can.measureText(t).width);
+    }
+    return (seen.get(k) * size) / 98;
+  };
+})();
 const eventBox = (e, p) => {
   const y = visibleIndex(e.lane) * PART_HEIGHT;
   if (e.type === 'cue') return { x: p.edge(e.t) - 14, y: 0, w: 28, h: visibleParts().length * PART_HEIGHT };
@@ -229,9 +243,12 @@ const drawEvent = (e, p, C, cueNo) => {
   }
   if (e.type === 'cue') {
     const x = p.edge(e.t);
+    /* On paper the triangle and its number have a row of their own: see drawCueRow */
+    if (C === PRINT)
+      return `<path d="M${round1(x)} 0V${b.h}" stroke="${k}" stroke-width="1.500" stroke-dasharray="2 5"/>`;
     o =
       `<path d="M${round1(x)} 16V${b.h}" stroke="${k}" stroke-width="1.500" stroke-dasharray="2 5"/><path d="M${round1(x - 9)} 2h18l-9 15z" fill="${k}"/>` +
-      (p.base > 2.2 || C === PRINT
+      (p.base > 2.2
         ? textAt(
             x + 13,
             14,
@@ -280,7 +297,10 @@ const drawStaff = (e, p, C, x0, bot, L, k, opt = {}) => {
       ? textAt(
           xs +
             3 +
-            (y - bot < -46 && !visibleIndex(e.lane) && piece.ev.some(q => q.type === 'cue' && Math.abs(q.t - e.t) < 1.5)
+            (C !== PRINT &&
+            y - bot < -46 &&
+            !visibleIndex(e.lane) &&
+            piece.ev.some(q => q.type === 'cue' && Math.abs(q.t - e.t) < 1.5)
               ? 26
               : 0),
           y,
@@ -578,7 +598,50 @@ const drawParts = (p, C, from = 0, to = 1e9) => {
   return o;
 };
 /* The pulse everyone shares, under the timings: a tick for every beat where there's room, or nothing where there's no pulse */
-const bandsHeight = C => (C === PRINT ? 84 : 98); /* height of the bands above the parts */
+const bandsHeight = C => (C === PRINT ? 84 : 98) /* height of the bands above the parts */,
+  PRINT_TOP = 84 + 22; /* and on paper, with the row of cues under them */
+/* The cues of one printed line. A name goes right of its triangle, or left if there's no room, or else below. */
+const drawCueRow = (p, from, to) => {
+  const T = totalTime(),
+    left = p.edge(from),
+    right = to >= T ? p.W : p.edge(to),
+    cn = cueNumbers(),
+    cues = piece.ev
+      .filter(e => e.type === 'cue' && e.t >= from - 0.01 && e.t < to - 0.01)
+      .sort((a, b) => a.t - b.t)
+      .map(e => ({ e, x: Math.max(p.edge(e.t), left + 9) }));
+  let used = left;
+  const below = []; /* how far along each row under this one is taken */
+  return cues
+    .map(({ e, x }, i) => {
+      const ink = `font-size="14" font-weight="700" fill="${PRINT.ink}"`,
+        words = cn[e.id] + (e.text ? '  ' + e.text : ''),
+        w = textWidth(words, 14, true),
+        limit = (cues[i + 1]?.x ?? right + 9) - 13;
+      let o = `<path d="M${round1(x - 9)} 87h18l-9 15z" fill="${PRINT.ink}"/>`;
+      if (x + 13 + w <= limit) {
+        o += textAt(x + 13, 100, words, ink);
+        used = x + 13 + w;
+      } else if (x - 13 - w >= used + 4) {
+        o += textAt(x - 13, 100, words, ink + ' text-anchor="end"');
+        used = x + 9;
+      } else {
+        const at = Math.min(x + 6, right - 4 - w);
+        let row = 0;
+        while (below[row] > at) row++;
+        below[row] = at + w + 8;
+        o += textAt(
+          at,
+          PRINT_TOP + 16 + row * 18,
+          words,
+          `${ink} stroke="${PRINT.bg}" stroke-width="4" paint-order="stroke"`,
+        );
+        used = x + 9;
+      }
+      return o;
+    })
+    .join('');
+};
 const drawPulse = (p, C, from, to) => {
   const T = totalTime(),
     y = 62,
@@ -605,8 +668,10 @@ const drawPulse = (p, C, from, to) => {
     o += `<rect data-pulse="${esc(q.sec)}|${q.i}" x="${round1(x)}" y="${y}" width="${round1(w)}" height="${h}" fill="${q.bpm ? C.ink : C.bg}" fill-opacity="${q.bpm ? 0.1 : 0}"/><path d="M${round1(x)} ${y}v${h}" stroke="${C.staff}" pointer-events="none"/>`;
     if (on)
       o += `<rect x="${round1(x + 1.5)}" y="${y + 1.5}" width="${round1(Math.max(1, w - 3))}" height="${h - 3}" fill="none" stroke="${C.hot}" stroke-width="2.500" pointer-events="none"/>`;
-    if (C === PRINT && from > q.t + 0.05) o += lab(p.edge(from), z - p.edge(from), q);
-    else if (q.o === q.t || w > 300) o += lab(x, w, q);
+    if (C === PRINT) {
+      const a = Math.max(x, p.edge(from));
+      o += lab(a, Math.min(z, to >= T ? p.W : p.edge(to)) - a, q);
+    } else if (q.o === q.t || w > 300) o += lab(x, w, q);
     if (C === SCREEN) for (let v = x + 700; v < z - 90; v += 700) o += lab(v, z - v, q);
     if (q.bpm) {
       const b = 60 / q.bpm;
@@ -625,8 +690,9 @@ const drawPulse = (p, C, from, to) => {
   );
 };
 const drawBands = (p, C, from = 0, to = 1e9) => {
-  let o = drawPulse(p, C, from, to);
+  let o = drawPulse(p, C, from, to) + (C === PRINT ? drawCueRow(p, from, to) : '');
   const T = totalTime(),
+    right = to >= T ? p.W : p.edge(to),
     g = [5, 10, 15, 30, 60, 120].find(g => g * p.base >= 52) || 120;
   for (const { s, t, e } of sectionSpans()) {
     if (t > to || e < from) continue;
@@ -637,20 +703,20 @@ const drawBands = (p, C, from = 0, to = 1e9) => {
     o += `<rect data-sec="${esc(s.id)}" x="${round1(x)}" y="0" width="${round1(w)}" height="38" fill="${SECTION_COLOURS[s.col]}"/>`;
     if (on)
       o += `<rect x="${round1(x + 2)}" y="2" width="${round1(Math.max(1, w - 4))}" height="34" fill="none" stroke="${f}" stroke-width="2.500" pointer-events="none"/><path d="M${round1(x + w - 13)} 12v14M${round1(x + w - 8)} 12v14" stroke="${f}" stroke-width="2" pointer-events="none"/>`;
-    const fit = Math.floor((w - 12) / 8.6),
-      cx = from > t + 0.5 && C === PRINT ? p.edge(from) : 0;
-    if (cx && x + w - cx > 60)
-      o += textAt(cx + 7, 24, s.name + ' (cont.)', `font-size="15" font-weight="700" fill="${f}"`);
-    else if (fit > 1)
+    /* the stretch of this section on this line, and what fits in it */
+    const paper = C === PRINT,
+      wide = t => (paper ? textWidth(t, 15, true) : t.length * 8.6),
+      a = paper ? Math.max(x, p.edge(from)) : x,
+      b = paper ? Math.min(x + w, right) : x + w,
+      room = b - a - 12,
+      names = paper && from > t + 0.5 ? [s.name + ' (cont.)', s.name] : [s.name];
+    let name = names.find(t => wide(t) <= room) || s.name;
+    while (wide(name) > room && name.length > 2) name = name.replace(/…$/, '').slice(0, -1).trimEnd() + '…';
+    if (wide(name) <= room)
+      o += textAt(a + 7, 24, name, `font-size="15" font-weight="700" fill="${f}" pointer-events="none"`);
+    if (e <= to + 0.01 && room > wide(name) + (s.open ? 108 : 58))
       o += textAt(
-        x + 7,
-        24,
-        s.name.length > fit ? s.name.slice(0, fit - 1) + '…' : s.name,
-        `font-size="15" font-weight="700" fill="${f}" pointer-events="none"`,
-      );
-    if (w > s.name.length * 8.6 + (s.open ? 120 : 70))
-      o += textAt(
-        x + w - (on ? 20 : 10),
+        b - (on ? 20 : 10),
         24,
         (s.open ? 'about ' : '') + formatTime(s.d),
         `font-size="14" text-anchor="end" fill="${f}" pointer-events="none"`,
@@ -664,13 +730,14 @@ const drawBands = (p, C, from = 0, to = 1e9) => {
       z = q.e >= T ? p.W : p.edge(q.e);
     if (q.s.open) {
       const v = C === PRINT && from > q.t ? p.edge(from) : x0,
-        w = z - v,
+        w = (C === PRINT ? Math.min(z, right) : z) - v,
         t = ['Open: play until the conductor moves on', 'Until the conductor moves on', 'Open'].find(
           t => t.length * 7 + 22 < w,
         );
       o += `<path d="M${round1(x0)} 38v24" stroke="${C.mute}" pointer-events="none"/>`;
       if (t) o += textAt(v + 6, 55, t, `font-size="13" font-weight="700" fill="${C.ink}" pointer-events="none"`);
-      if (w > 44) o += `<path d="M${round1(z - 15)} 45l9 5.500-9 5.500z" fill="${C.ink}" pointer-events="none"/>`;
+      if (w > 44 && z <= right + 1)
+        o += `<path d="M${round1(z - 15)} 45l9 5.500-9 5.500z" fill="${C.ink}" pointer-events="none"/>`;
       last = z - 46;
       continue;
     }
@@ -688,6 +755,7 @@ const drawBands = (p, C, from = 0, to = 1e9) => {
       if (
         (big || (p.s(t) > 70 && p.x(og + (Math.floor(Math.round(t - og) / 5) + 1) * 5) - x >= 46)) &&
         x - last >= 46 &&
+        (C !== PRINT || (x >= p.edge(from) - 1 && x + 38 <= right)) &&
         (x + 34 < z || !sectionSpans()[q.i + 1]?.s.open)
       ) {
         o += textAt(x + 4, 56, clockTime(t + 1e-6), `font-size="13" fill="${C.mute}" pointer-events="none"`);

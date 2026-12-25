@@ -36,3 +36,21 @@ test('loop pages stay on the page, and transpose', async () => {
   const [c, b] = await p.ask(`(()=>withPiece(JSON.parse(args[0]),()=>{const g=partGroups().find(g=>g.ls[0].clef&&piece.ev.some(e=>e.type==='loop'&&e.lane===g.ls[0].id));return withParts([g.ls[0].id],()=>['','bb'].map(r=>loopPages(l=>r?Notation.reading(r,l,'auto'):null).join('')))}))()`, text('pieces/river.json'));
   assert.notEqual(c, b); await p.fine(); await p.close();
 });
+
+/* Every piece of text that runs into another or off the page: on the first pages, and in the strips above the parts */
+const COLLISIONS = `(()=>{const out=[],host=document.createElement('div');host.style.cssText='position:absolute;left:0;top:0;width:1800px';document.body.append(host);
+  const look=(where,page)=>{host.innerHTML=page;const strips=host.querySelectorAll('svg svg'),sets=strips.length?[...strips].map(s=>[s,[...s.children].flatMap(c=>c.tagName==='text'?[c]:c.tagName==='g'&&!c.hasAttribute('transform')?[...c.querySelectorAll('text')]:[])]):[[host.firstChild,[...host.querySelectorAll('text')]]];
+    for(const[box,texts]of sets){const o=box.getBoundingClientRect(),r=texts.map(t=>[t.textContent,t.getBoundingClientRect()]).filter(q=>q[0].trim());
+      r.forEach(([t,a],i)=>{if(a.right>o.right+1||a.bottom>o.bottom+1||a.left<o.left-1)out.push([where,'off the edge',t]);for(const[u,b]of r.slice(i+1))if(Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>5)out.push([where,t,u])})}};
+  withPiece(Upgrade.run(JSON.parse(args[0])),()=>{for(const e of piece.ev)settleEvent(e);pagesFor().forEach((p,i)=>{if(!p.includes('>Your loops'))look('score '+(i+1),p)});for(const g of partGroups())pagesFor(g.id,'auto').forEach((p,i)=>{if(!p.includes('>Your loops<')&&!p.includes('>Your loops, '))look(g.name+' '+(i+1),p)})});host.remove();return out.slice(0,8)})()`;
+const FRONT = `(()=>withPiece(Upgrade.run(JSON.parse(args[0])),()=>[pagesFor(),...partGroups().map(g=>pagesFor(g.id,'auto'))].map(p=>{const d=document.createElement('div');d.innerHTML=p.filter(q=>!q.includes('<svg x=')).join('');return[...d.querySelectorAll('text')].map(t=>t.textContent).join(' ').replace(/\\s+/g,' ')})))()`;
+const crowded = () => {
+  const q = JSON.parse(text('pieces/river.json')); q.title = 'A very long title that goes on for much longer than one line of the first page would ever have room for'; q.by = 'Words by one person, music by another';
+  const [a] = q.sections; q.sections = Array.from({ length: 22 }, (_, i) => ({ ...a, id: 'n' + i, name: i % 5 ? `Section ${i}` : `A section whose name is itself rather long, number ${i}`, d: 12 + (i % 4) * 9, note: `Words for section ${i}. `.repeat(1 + (i % 6)) + `The end of ${i}.` })); delete q.sections[0].starts; q.ev = q.ev.filter(e => e.type !== 'cue'); q.sections.forEach((s, i) => q.ev.push({ id: 'cue' + i, type: 'cue', lane: '', t: q.sections.slice(0, i).reduce((x, y) => x + y.d, 0) + 3, d: 0, text: 'Everyone together now' })); return JSON.stringify(q);
+};
+test('no words collide or run off the page', async () => { const p = await app.page(); for (const j of [...T.find().map(q => text(q.file)), crowded()]) assert.deepEqual(await p.ask(COLLISIONS, j), []); await p.close(); });
+test('the first page lists every section, with all of its description', async () => {
+  const p = await app.page();
+  for (const j of [...T.find().map(q => text(q.file)), crowded()]) { const q = JSON.parse(j); for (const words of await p.ask(FRONT, j)) for (const s of q.sections) for (const t of [s.name, s.note]) assert.ok(words.includes((t || '').replace(/\s+/g, ' ').trim()), `"${t}" is missing from ${words.slice(0, 80)}`); }
+  await p.close();
+});

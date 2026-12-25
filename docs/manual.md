@@ -369,7 +369,9 @@ These are the ones to print for players.
 
 For a quick copy without saving, use **Piece → Make PDF**. Choose the score, every part, or one part in any key. On an iPad or phone, **Share or print it** may appear afterwards. These PDFs are a little less sharp.
 
-You can't control the page layout. The app breaks lines at barlines and leaves out staves that rest for a whole line.
+The first page has the title, who it's by, the parts, the signs, and every section with its description. A long piece runs on to a second page.
+
+You can't control the page layout. The app breaks lines at barlines, starts a new line with a new section where it can, and leaves out staves that rest for a whole line. Conductor cues have their own row above the parts.
 
 ## For the conductor and players
 
