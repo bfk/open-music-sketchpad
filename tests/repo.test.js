@@ -47,3 +47,6 @@ test('kept loops have their own folder, and are never overwritten by accident', 
   const h = hub(), r = Repo.make('a/b', h.get, () => 't'); assert.ok((await r.keepLoop('bus', 'one', 'm')).saved); assert.equal(h.files['loops/bus.json'].text, 'one'); assert.deepEqual(await r.loops(), ['bus']); assert.deepEqual(await r.list(), []);
   assert.equal(await r.readLoop('bus'), 'one'); assert.ok((await r.keepLoop('bus', 'two', 'm')).conflict); assert.ok((await r.keepLoop('bus', 'two', 'm', [Repo.hash('one')])).saved);
 });
+test('nothing that looks like a GitHub token is ever sent', async () => {
+  const h = hub(), r = Repo.make('a/b', h.get, () => 't'), bad = 'github_pat_' + 'A1b2'.repeat(12); await assert.rejects(r.save('river', `{"d":"${bad}"}`, 'm'), /GitHub token in this/); await assert.rejects(r.keepLoop('x', 'fine', bad), /GitHub token in this/); assert.equal(h.calls.length, 0);
+});

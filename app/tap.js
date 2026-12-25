@@ -381,10 +381,9 @@ const showKeep = () => {
     `<b>Keep this loop</b><p>${on.size} note${on.size > 1 ? 's' : ''} in ${meter}, ${parts.length} part${parts.length > 1 ? 's' : ''}${{ none: '', build: ', filling in', thin: ', emptying' }[unfold]}. It's saved in the repo, where anyone can see it. In the sketchpad, a loop's panel can load it.</p>` +
     (ready
       ? `<form id="k-form"><label for="k-name">Name</label><input id="k-name" autocomplete="off" maxlength="50" value="${esc(kept.name)}"><p id="k-say" role="alert"></p><div class="acts"><button type="button" id="k-no">Cancel</button><button class="go">Keep</button></div></form>`
-      : `${tokenForm()}<p id="k-say" role="alert"></p><div class="acts"><button type="button" id="k-no">Not now</button></div>`);
+      : `<p>Connect to GitHub once, and keeping takes one tap. This loop will still be here.</p>${tokenLink('Connect to GitHub')}<p id="k-say" role="alert"></p><div class="acts"><button type="button" id="k-no">Not now</button></div>`);
   const tell = t => ($('k-say').textContent = t);
   $('k-no').onclick = () => $('keeping').close();
-  bindTokenForm(showKeep, tell);
   if (ready)
     $('k-form').onsubmit = async e => {
       e.preventDefault();

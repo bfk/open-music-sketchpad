@@ -28,7 +28,7 @@ test("somebody else's newer version is never overwritten by accident", async () 
 });
 test('a new piece cannot land on top of one with the same name', async () => {
   const p = await app.page({ files, before: TOKEN }); await p.fill('#h-title', 'River'); await p.click('#h-go'); await p.click('#save'); await p.click('#r-save'); await p.until("!!document.querySelector('#r-clash')");
-  assert.match(await p.see('#r-clash'), /already a piece in this folder/); assert.equal(p.hub.saves.length, 0); await p.close();
+  assert.match(await p.see('#r-clash'), /already a piece with this name/); assert.equal(p.hub.saves.length, 0); await p.close();
 });
 test('leaving with changes asks first, and Stay stays', async () => {
   const p = await app.page({ files, before: TOKEN, at: 'river' }); await p.until("source?.name==='river'"); await p.click('#back'); assert.equal(await p.ask('atHome'), true, 'nothing changed, so nothing to ask');
@@ -57,9 +57,23 @@ test('a refused token and a lost connection are explained, and nothing is marked
   const p = await app.page({ files, before: TOKEN.replace('good', 'old'), at: '' }); await p.click('#h-go'); await p.click('#save'); await p.click('#r-save'); await p.until("/refused the token/.test(document.querySelector('#msg').textContent)"); assert.equal(await saved(p), 'Save');
   p.hub.down = true; await p.click('#r-save'); await p.wait(200); assert.equal(await saved(p), 'Save'); await p.close();
 });
-test('only a fine-grained token is accepted, and it can be forgotten', async () => {
-  const p = await app.page({ files }); await p.click('#h-go'); await p.click('#save'); await p.click('#side summary'); await p.fill('#r-token', 'ghp_wide'); await p.click('#r-form button'); assert.equal(await p.ask('githubToken()'), '');
-  await p.fill('#r-token', 'github_pat_good'); await p.click('#r-form button'); assert.equal(await p.ask('githubToken()'), 'github_pat_good'); await p.click('#r-forget'); assert.equal(await p.ask('githubToken()'), ''); await p.fine(); await p.close();
+test('the token has its own page, checks it with GitHub, and brings the work back', async () => {
+  const p = await app.page({ files }), GOOD = 'github_pat_good'; await p.click('#h-go'); await p.ask("makeEdit(()=>{piece.title='Not lost'})"); await p.click('#save');
+  await p.ask("document.querySelector('#r-token').click()"); await p.until("location.pathname.endsWith('token.html') && document.readyState === 'complete' && document.querySelector('#t-form').onsubmit");
+  assert.deepEqual(await p.ask("[...document.querySelectorAll('input,textarea,select')].map(e=>e.autocomplete)"), ['username', 'current-password']);
+  await p.fill('#token', 'ghp_wide'); await p.click('#t-form button'); assert.match(await p.see('#t-say'), /fine-grained/); assert.equal(await p.ask('githubToken()'), '');
+  await p.fill('#token', 'github_pat_old'); await p.click('#t-form button'); await p.until("/refused/.test(document.querySelector('#t-say').textContent)"); assert.equal(await p.ask('githubToken()'), '');
+  await p.fill('#token', GOOD); await p.click('#t-form button'); await p.until("location.pathname.endsWith('index.html') && typeof piece !== 'undefined' && !atHome"); await p.ready();
+  assert.equal(await p.ask('piece.title'), 'Not lost'); assert.equal(await p.ask('githubToken()'), GOOD); assert.equal(await saved(p), 'Save'); await p.click('#save'); await p.click('#r-forget'); assert.equal(await p.ask('githubToken()'), ''); await p.fine(); await p.close();
+});
+test('password managers are told to leave every other page alone, and the token page only goes back to the app', async () => {
+  for (const file of ['index.html', 'tap.html']) { const p = await app.page({ files, file }); assert.equal(await p.ask("document.body.hasAttribute('data-1p-ignore') && !document.querySelector('input[type=password]')"), true, file); await p.close(); }
+  for (const [ask, to] of [['?from=tap', 'tap.html'], ['?from=score#river', 'index.html?score#river'], ['?from=index#rhythm-2', 'index.html#rhythm-2'], ['?from=https://example.com', 'index.html'], ['?from=__proto__#//example.com', 'index.html'], ['', 'index.html']]) {
+    const p = await app.page({ files, file: 'token.html' + ask }); assert.equal(await p.ask("document.querySelector('#t-back').getAttribute('href')"), to); assert.equal(await p.ask("document.body.hasAttribute('data-1p-ignore')"), false); await p.close();
+  }
+});
+test('a token that has strayed into a piece is never saved', async () => {
+  const p = await app.page({ files, before: TOKEN }); await p.click('#h-go'); await p.ask("makeEdit(()=>{piece.title='github_pat_'+'A1b2'.repeat(12)})"); await p.click('#save'); await p.fill('#r-name', 'oops'); await p.click('#r-save'); await p.until("/GitHub token in this/.test(document.querySelector('#msg').textContent)"); assert.equal(p.hub.files['pieces/oops.json'], undefined); assert.equal(await saved(p), 'Save'); await p.close();
 });
 test('pieces left in the browser by an earlier version can be rescued', async () => {
   const old = JSON.parse(files[RIVER]); old.title = 'Old one';

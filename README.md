@@ -19,6 +19,7 @@ The app is plain JavaScript, loaded in the order listed in `app/index.html`. The
 | `piece.js` | The piece being worked on, and undo |
 | `timing.js`, `timemap.js`, `tempo.js` | When things happen, and where that falls on the page |
 | `tap.html`, `tap.js` | Tap a loop, the rhythm scratch pad for phones |
+| `token.html`, `token.js` | The page that takes the GitHub token, kept apart so password managers get it right |
 | `kept-loop.js`, `kept-loops.js` | Loops kept from it, and using them in a score |
 | `draw.js`, `engrave.js` | Drawing events and notation |
 | `loop-pages.js` | The pages that write out a player's loops, line by line |

@@ -60,6 +60,7 @@
     };
     /* seen: hashes of the versions this copy came from or saved. Anything else on GitHub is somebody's newer work, so stop. */
     const write = async (path, text, message, seen = []) => {
+      if (holdsToken(text + message)) throw Object.assign(Error(TOKEN_FOUND), { status: 422 });
       const now = await read(path);
       if (now && hash(now.text) === hash(text)) return { same: true };
       if (now && !seen.includes(hash(now.text))) return { conflict: true, text: now.text };
@@ -96,7 +97,10 @@
           : `https://github.com/${repo}/new/main?filename=${encodeURIComponent(file(name))}`,
     };
   };
-  const api = { hash, slug, file, loopFile, enc, dec, which, make };
+  /* The repo is public, so nothing that looks like a GitHub token is ever sent to it */
+  const holdsToken = t => /github_pat_\w{20}|\bgh[pousr]_\w{30}/.test(t),
+    TOKEN_FOUND = "There's a GitHub token in this. Take it out before saving, because the repo is public.";
+  const api = { holdsToken, TOKEN_FOUND, hash, slug, file, loopFile, enc, dec, which, make };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Repo = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -53,7 +53,7 @@ const open = async () => {
       until: async (what, why = what) => { for (let i = 0; i < 80; i++) { try { if (await t.ask(`!!(${what})`)) return; } catch { } await wait(50); } assert.fail('Waited too long for: ' + why); },
       go: async (hash = '') => { await t.call('Page.navigate', { url: folder + file + (hash ? '#' + hash : '') }); await p.ready(); },
       reload: async () => { await t.call('Page.reload'); await wait(150); await p.ready(); },
-      ready: () => p.until("document.readyState === 'complete' && (document.querySelector('#pad') ? typeof KeptLoop !== 'undefined' : typeof Engrave !== 'undefined' && Engrave.on)", 'the app to start'),
+      ready: () => p.until("document.readyState === 'complete' && (document.querySelector('#t-form') ? !!document.querySelector('#t-form').onsubmit : document.querySelector('#pad') ? typeof KeptLoop !== 'undefined' : typeof Engrave !== 'undefined' && Engrave.on)", 'the app to start'),
       /* the middle of something on screen, scrolled into view */
       where: async s => { const q = await t.ask('(()=>{const e=document.querySelector(args[0]);if(!e||!e.getClientRects().length)return null;e.scrollIntoViewIfNeeded?.();const r=e.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()', s); assert.ok(q, s + ' is not on screen'); return q; },
       mouse: (type, x, y, more = {}) => t.call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...more }),
