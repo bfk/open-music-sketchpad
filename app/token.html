@@ -8,13 +8,14 @@
 </head><body>
 <header><h1>Connect to GitHub</h1><a id="t-back" href="index.html">Go back</a></header>
 <main>
-  <p>Your pieces and loops are kept in a repo, which is a folder on GitHub. Choose one here, and the app opens and saves there from now on. If you have work open, it's still there when you go back.</p>
+  <p>Choose where on GitHub your pieces and loops are saved. The app opens and saves there from now on. If you have work open, it's still there when you go back.</p>
   <form id="t-form" class="signin">
-    <label for="username">Repo</label>
+    <label for="username">Save at</label>
     <input id="username" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="owner/name" required>
+    <p class="hint">An owner, a slash and a name, or paste its address. GitHub calls this a repository.</p>
     <label for="token">Token</label>
     <input id="token" name="password" type="password" autocomplete="current-password">
-    <p class="hint">Leave this empty to look around a public repo without saving.</p>
+    <p class="hint">Leave this empty to look around a public collection without saving.</p>
     <p id="t-say" role="alert"></p>
     <button type="submit" class="wide go">Connect</button>
   </form>

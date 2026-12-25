@@ -94,13 +94,13 @@ const back = async p => { await p.until("location.pathname.endsWith('index.html'
 test('the first screen says which repo it is, and connecting to a private one lists and saves there', async () => {
   const hub = world(), p = await app.page({ hub }); await p.until("document.querySelector('[data-repo=river]')"); assert.match(await p.see('#h-conn'), /bfk\/open-music-sketchpad\s+Public/); assert.match(await p.see('#h-conn'), /connect to GitHub/); assert.equal(await p.see('#h-leave'), null);
   await join(p, 'https://github.com/bfk/quiet/tree/main'); await back(p); await p.until("document.querySelector('[data-repo=secret]')"); assert.match(await p.see('#h-conn'), /bfk\/quiet\s+Private/); assert.match(await p.see('#h-conn'), /can save here/);
-  await p.click('#h-go'); await p.click('#save'); assert.match(await p.ask("document.querySelector('#side').textContent"), /only people you share the repo with/); await p.fill('#r-name', 'draft'); await p.click('#r-save'); await p.until('isSaved()');
+  await p.click('#h-go'); await p.click('#save'); assert.match(await p.ask("document.querySelector('#side').textContent"), /only people you've invited on GitHub/); await p.fill('#r-name', 'draft'); await p.click('#r-save'); await p.until('isSaved()');
   assert.ok(on(hub, PRIVATE).files['pieces/draft.json']); assert.equal(hub.files['pieces/draft.json'], undefined); assert.equal(await p.ask('location.hash'), '#bfk/quiet/draft');
   await p.reload(); await p.until("source?.name === 'draft'"); assert.equal(await saved(p), 'Saved'); await p.click('#back'); await p.click('#h-leave'); await p.wait(200); await back(p); assert.match(await p.see('#h-conn'), /Disconnected/); assert.deepEqual(await p.ask("[githubToken(),REPO,localStorage.getItem('oms:repo')]"), ['', 'bfk/open-music-sketchpad', null]); await p.fine(); await p.close();
 });
 test('a wrong name, a hidden repo and an expired token are explained, and change nothing', async () => {
   const p = await app.page({ hub: world(), file: 'token.html' }), say = async t => { await p.click('#t-form button'); await p.until(`/${t}/.test(document.querySelector('#t-say').textContent)`); };
-  await p.fill('#username', 'nonsense'); await say('look like a repo'); await p.fill('#username', PRIVATE); await say('needs a token'); await p.fill('#token', 'github_pat_old'); await say('refused'); await p.fill('#token', 'github_pat_good'); await p.fill('#username', 'no/body'); await say("find that repo");
+  await p.fill('#username', 'nonsense'); await say("look right"); await p.fill('#username', PRIVATE); await say('needs a token'); await p.fill('#token', 'github_pat_old'); await say('refused'); await p.fill('#token', 'github_pat_good'); await p.fill('#username', 'no/body'); await say("find that");
   p.hub.down = true; await say("be reached"); assert.deepEqual(await p.ask('Object.keys(localStorage)'), []); await p.close();
 });
 test("a repo you can't write to can be looked at, and says so", async () => {
@@ -122,4 +122,9 @@ test('copied links name the repo when they need to', async () => {
 });
 test('kept loops are listed on the first screen, and open in Tap a loop', async () => {
   const loop = { v: 1, name: 'Bus stop', meter: '4/4', steps: 16, on: [0, 3], parts: [0, -2], unfold: 'none' }, p = await app.page({ files: { ...files, 'loops/bus-stop.json': JSON.stringify(loop) } }); await p.until("document.querySelector('#h-loops a')"); await p.click('#h-loops a'); await p.until("location.pathname.endsWith('tap.html') && typeof on !== 'undefined' && on.size === 2"); assert.equal(await p.ask('kept.name'), 'Bus stop'); await p.fine(); await p.close();
+});
+test("the app doesn't say 'repo' to people", async () => {
+  const seen = async (p, where) => assert.doesNotMatch(await p.ask("document.body.innerText + [...document.querySelectorAll('dialog')].map(d=>d.textContent).join(' ')"), /\brepos?\b/i, where);
+  for (const before of ['', TOKEN, `${TOKEN};localStorage.setItem('oms:repo','bfk/quiet')`]) { const p = await app.page({ hub: world(), before }); await p.until("document.querySelector('[data-repo]')"); await seen(p, 'first screen'); await p.click('#h-go'); await p.ask('openSavePanel()'); await seen(p, 'save panel'); await p.close(); }
+  const c = await app.page({ hub: world(), file: 'token.html' }); await seen(c, 'connecting'); await c.close(); const l = await app.page({ hub: world(), file: 'tap.html' }); await l.until("!/Asking/.test(document.querySelector('#list').textContent)"); await seen(l, 'Tap a loop'); await l.ask("on.add(0);showKeep()"); await seen(l, 'keeping'); await l.close();
 });

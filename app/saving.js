@@ -133,7 +133,7 @@ const savePanel = () => {
   if (has)
     h +=
       textField('r-msg', 'What changed', '', 'placeholder="Optional"') +
-      `<div class="acts"><button id="r-save" class="go">Save to repo</button></div>`;
+      `<div class="acts"><button id="r-save" class="go">Save</button></div>`;
   else
     h += `<p>Connect to GitHub once, and saving takes one tap.</p><div class="acts">${connectLink('r-token', 'Connect to GitHub')}</div><p>Or do it by hand. ${
       source ? 'On GitHub, select everything, paste, then commit.' : 'On GitHub, paste, then commit.'
@@ -173,7 +173,7 @@ const bindSavePanel = () => {
       () =>
         showMessage(
           repoInfo.private
-            ? "Link copied. It's a private repo, so it only opens for people connected to it"
+            ? 'Link copied. This collection is private, so it only opens for people connected to it'
             : 'Link copied. It opens the last version you saved',
         ),
       () => showMessage(link),
@@ -241,7 +241,7 @@ const readPiece = text => {
 const beforeLeaving = go => {
   if (!wouldLoseWork()) return go();
   const d = $('leaving');
-  $('leave-save').textContent = source ? 'Save' : 'Save to the repo';
+  $('leave-save').textContent = source ? 'Save' : 'Save to GitHub';
   d.onclose = () => {
     if (d.returnValue === 'leave') go();
     if (d.returnValue === 'save') saveNow().then(ok => ok && go());

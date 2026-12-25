@@ -136,7 +136,7 @@ const showConnection = () => {
       : repoInfo.canSave
         ? 'You can save here.'
         : "You can open pieces here, but this token can't save.";
-  $('h-whose').textContent = chosen ? 'Your repo' : 'Repo';
+  $('h-whose').textContent = chosen ? 'Pieces saved at' : 'Pieces from';
   $('h-conn').innerHTML =
     `<p class="repo"><a href="https://github.com/${esc(REPO)}" target="_blank" rel="noopener">${esc(REPO)}</a> <span>${repoInfo.private ? 'Private' : 'Public'}</span></p><p>${state}</p>` +
     (justLeft
@@ -212,7 +212,7 @@ const openFromRepo = async (name, repo = REPO) => {
       );
     }
     const got = await from.read(q.file);
-    if (!got) throw Error(ours ? "It isn't in the repo." : `It isn't in ${repo}.`);
+    if (!got) throw Error(ours ? "It isn't in this collection." : `It isn't in ${repo}.`);
     openPiece(readPiece(got.text), q.example || !ours ? null : { name, seen: [Repo.hash(got.text)], repo });
     if (!ours) showMessage(`A copy from ${repo}. The original won't change`);
     return true;

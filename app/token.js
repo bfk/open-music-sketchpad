@@ -8,7 +8,7 @@
       (from === 'tap' ? PAGES.tap : from === 'score' ? PAGES.score : PAGES.index) +
       (open ? '#' + encodeURIComponent(addressOf(open.name, open.repo)) : ''),
     say = t => ($('t-say').textContent = t),
-    named = () => ($('t-repo').textContent = Repo.parse($('username').value) || 'your repo');
+    named = () => ($('t-repo').textContent = Repo.parse($('username').value) || 'the one you typed above');
   $('t-back').href = back;
   $('t-host').textContent = location.hostname || 'this site';
   $('t-help').href = `https://github.com/${HOME_REPO}/blob/main/docs/manual.md#collaborating`;
@@ -20,7 +20,7 @@
     const repo = Repo.parse($('username').value),
       token = $('token').value.trim(),
       go = e.submitter || $('t-form').querySelector('button');
-    if (!repo) return say("That doesn't look like a repo. It's an owner, a slash and a name, such as " + HOME_REPO);
+    if (!repo) return say("That doesn't look right. It needs an owner, a slash and a name, such as " + HOME_REPO);
     if (token && !/^github_pat_/.test(token)) return say('Use a fine-grained token. It starts with github_pat_');
     say('');
     go.disabled = true;
@@ -33,8 +33,8 @@
         {
           401: 'GitHub refused this token. It may have expired.',
           404: token
-            ? "GitHub can't find that repo, or this token doesn't cover it."
-            : "GitHub can't find that repo. If it's private, it needs a token.",
+            ? "GitHub can't find that, or this token doesn't cover it."
+            : "GitHub can't find that. If it's private, it needs a token.",
         }[e.status] || (e.status ? e.message : "GitHub can't be reached. Try again."),
       );
     } finally {

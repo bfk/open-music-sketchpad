@@ -54,8 +54,8 @@
       const e = Error(
         {
           401: 'GitHub refused the token. It may have expired.',
-          403: "GitHub said no. The token may not allow writing to this repo, or you've hit its hourly limit.",
-          404: 'Not found on GitHub, or the token does not cover this repo.',
+          403: "GitHub said no. The token may not allow saving here, or you've hit its hourly limit.",
+          404: "Not found on GitHub, or your token doesn't cover this collection.",
           409: 'It changed on GitHub while saving. Try again.',
           422: 'It changed on GitHub while saving. Try again.',
         }[r.status] || `GitHub answered ${r.status}.`,
@@ -128,7 +128,7 @@
   /* Nothing that looks like a GitHub token is ever sent. Most repos are public, and a private one can be opened up later. */
   const holdsToken = t => /github_pat_\w{20}|\bgh[pousr]_\w{30}/.test(t),
     TOKEN_FOUND =
-      "There's a GitHub token in this. Take it out before saving, or anyone who can see the repo could use it.";
+      "There's a GitHub token in this. Take it out before saving, or anyone who can see the piece could use it.";
   const api = { holdsToken, TOKEN_FOUND, hash, slug, file, loopFile, enc, dec, which, parse, make };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Repo = api;
