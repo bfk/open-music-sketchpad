@@ -42,3 +42,7 @@ dialog input{width:100%;height:48px;border:1px solid var(--line);border-radius:8
 .acts{display:flex;gap:8px;margin-top:14px}
 .acts button{flex:1}
 #k-say{color:var(--hot);min-height:22px}
+.signin label{display:block;font-weight:500;margin:14px 0 4px}
+.signin input{width:100%;height:48px;border:1px solid var(--line);border-radius:8px;background:none;padding:0 12px}
+#t-say{color:var(--hot);font-weight:500;min-height:24px;margin:10px 0}
+.btn{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:8px;background:var(--ink);color:var(--bg);text-decoration:none;font-weight:500;margin-top:14px}

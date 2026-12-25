@@ -2,6 +2,7 @@
    A piece is either a sketch, which isn't kept anywhere, or it's saved in the GitHub repo. There's nothing in between.
    The browser keeps two things only: the GitHub token, and a copy of the work open in this tab, so that a reload or
    an iPad putting the tab to sleep doesn't lose it. Closing the tab throws that copy away. */
+let connecting = false; // on the way to the page that takes the token
 let source = null, // the repo piece this came from: {name, seen}, where seen holds hashes of the versions it has met
   savedAs = '', // hash of the piece when it was last opened or saved
   saveConflict = null, // {name, text}: somebody else's version, waiting for a decision
@@ -124,9 +125,9 @@ const savePanel = () => {
   }</p>`;
   if (saveConflict) {
     const own = source?.name === saveConflict.name;
-    h += `<div id="r-clash"><p><b>${own ? 'Someone has saved a newer version' : 'There is already a piece in this folder'}.</b> Nothing was overwritten.</p><div class="acts"><button id="c-new">Save mine beside it</button><button id="c-see">Open the other one</button><button id="c-over">Replace it with mine</button></div></div>`;
+    h += `<div id="r-clash"><p><b>${own ? 'Someone has saved a newer version' : 'There is already a piece with this name'}.</b> Nothing was overwritten.</p><div class="acts"><button id="c-new">Save mine beside it</button><button id="c-see">Open the other one</button><button id="c-over">Replace it with mine</button></div></div>`;
   }
-  h += textField('r-name', 'Folder name', name, 'autocapitalize="off" autocorrect="off" spellcheck="false"');
+  h += textField('r-name', 'File name', name, 'autocapitalize="off" autocorrect="off" spellcheck="false"');
   if (has)
     h +=
       textField('r-msg', 'What changed', '', 'placeholder="Optional"') +
@@ -135,7 +136,7 @@ const savePanel = () => {
     h += `<div class="acts"><a id="r-hand" class="btn" target="_blank" rel="noopener" href="#">Copy and open GitHub</a></div><p>${
       source ? 'On GitHub, select everything, paste, then commit.' : 'On GitHub, paste, then commit.'
     } Come back here afterwards, and this will show it's saved.</p>
-      <details><summary>Set up one-tap saving</summary>${tokenForm()}</details>`;
+      <p>Or connect to GitHub once, and saving takes one tap.</p><div class="acts">${tokenLink('Set up one-tap saving')}</div>`;
   if (source)
     h += `<div class="acts"><button id="r-link">Copy a link to this piece</button><a class="btn" target="_blank" rel="noopener" href="https://github.com/${esc(REPO)}/tree/scores/${esc(source.name)}">Score and parts</a></div>
       <h3>Earlier versions</h3><p>Every save is kept on GitHub.</p><div id="r-past"><div class="acts"><button id="r-list">Show earlier versions</button></div></div>`;
@@ -150,16 +151,18 @@ const bindSavePanel = () => {
     refreshPanel();
     showMessage('Forgotten here. Delete it on GitHub too if you no longer need it');
   });
-  bindTokenForm(() => {
-    refreshPanel();
-    showMessage('Ready. Save now takes one tap');
-  }, showMessage);
+  if ($('r-token'))
+    $('r-token').onclick = () => {
+      connecting = true; // the work comes back with the tab, so there's nothing to warn about
+      writeTabCopy();
+    };
   if ($('r-hand')) {
     const aim = () => ($('r-hand').href = github.page(name(), source?.name === name() || nameTaken(name())));
     aim();
     $('r-name').oninput = aim;
     on('r-hand', () => {
       const text = Format.text(piece);
+      if (Repo.holdsToken(text)) return showMessage(Repo.TOKEN_FOUND);
       handedOver = { name: name(), hash: Repo.hash(text) };
       navigator.clipboard.writeText(text).then(
         () => showMessage('Copied. Paste it on GitHub'),
@@ -245,7 +248,10 @@ const beforeLeaving = go => {
   d.returnValue = '';
   d.showModal();
 };
-addEventListener('beforeunload', e => wouldLoseWork() && e.preventDefault());
+addEventListener('beforeunload', e => wouldLoseWork() && !connecting && e.preventDefault());
+addEventListener('pageshow', () => {
+  connecting = false;
+});
 addEventListener('pagehide', writeTabCopy);
 
 /* ---------- work left by earlier versions of the app, which kept pieces in the browser ----------

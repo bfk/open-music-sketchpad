@@ -12,17 +12,9 @@ const stored = (area, key, value) => {
 const githubToken = () => stored(localStorage, 'token') || '';
 const github = Repo.make(REPO, (u, o) => fetch(u, o), githubToken);
 
-const tokenForm =
-  () => `<p>On GitHub, make a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>. Choose only ${esc(REPO)}, give it Contents: read and write, nothing else, and a short expiry.</p><p>Your browser keeps it, and may forget it, so let your password manager save it too. Any page on ${esc(location.hostname || 'this site')} could read it, so don't use a token that reaches further.</p>
-      <form id="r-form"><input name="username" autocomplete="username" value="${esc(REPO)} token" readonly hidden><label for="r-token">Token</label><input id="r-token" type="password" autocomplete="current-password"><div class="acts"><button>Use this token</button></div></form>`;
-const bindTokenForm = (ready, say) => {
-  if ($('r-form'))
-    $('r-form').onsubmit = e => {
-      e.preventDefault();
-      const v = $('r-token').value.trim();
-      if (!/^github_pat_/.test(v)) return say('Use a fine-grained token. It starts with github_pat_');
-      stored(localStorage, 'token', v);
-      if (!githubToken()) return say("This browser won't keep anything, so one-tap saving can't work here");
-      ready();
-    };
+/* The token has a page to itself, so that password managers can't mistake a box in the score for a sign-in.
+   Leaving for it keeps the work open in this tab. */
+const tokenLink = label => {
+  const from = /tap\.html$/.test(location.pathname) ? 'tap' : /[?&]score\b/.test(location.search) ? 'score' : 'index';
+  return `<a id="r-token" class="btn" href="token.html?from=${from}${esc(location.hash)}">${label}</a>`;
 };

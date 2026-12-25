@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Connect to GitHub</title>
+<script>if(/\.github\.io$/.test(location.hostname)){const m=document.createElement('meta');m.httpEquiv='Content-Security-Policy';m.content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'";document.head.append(m)}</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="tap.css">
+</head><body>
+<header><h1>Connect to GitHub</h1><a id="t-back" href="index.html">Go back</a></header>
+<main>
+  <p>This lets the app save to the repo in one tap. Your work is still open, and you'll go straight back to it.</p>
+  <form id="t-form" class="signin">
+    <label for="username">Account</label>
+    <input id="username" name="username" type="text" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label for="token">Token</label>
+    <input id="token" name="password" type="password" autocomplete="current-password" required>
+    <p id="t-say" role="alert"></p>
+    <button type="submit" class="wide go">Connect</button>
+  </form>
+  <p>The account name is only there so that your password manager can file the token. The app doesn't use it.</p>
+  <h2>If you don't have a token yet</h2>
+  <p>On GitHub, make a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>. Choose only <b id="t-repo"></b>, give it <b>Contents: read and write</b>, nothing else, and a short expiry.</p>
+  <p>Your browser keeps it, and may forget it, so let your password manager save it too. Any page on <span id="t-host"></span> could read it, so don't use a token that reaches further.</p>
+</main>
+<script src="helpers.js"></script>
+<script src="repo.js"></script>
+<script src="github.js"></script>
+<script src="token.js"></script>
+</body></html>

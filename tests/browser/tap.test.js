@@ -34,9 +34,10 @@ test('keeping saves one file, and it can be opened, changed and kept again', asy
 test("somebody else's loop with the same name isn't overwritten", async () => {
   const p = await phone({ before: TOKEN, files: { 'loops/bus-stop.json': 'theirs' } }); await p.ask('openLoop(args[0])', kept); await p.click('#keep'); await p.fill('#k-name', 'Bus stop'); await p.click('#k-form .go'); await p.until("document.querySelector('#k-say').textContent"); assert.match(await p.see('#k-say'), /already a loop/); assert.equal(p.hub.files['loops/bus-stop.json'].text, 'theirs'); await p.close();
 });
-test('without a token it asks for one, and says so when GitHub is down', async () => {
-  const p = await phone(); await p.ask('openLoop(args[0])', kept); await p.click('#keep'); assert.notEqual(await p.see('#r-token'), null); await p.fill('#r-token', 'nonsense'); await p.click('#r-form button'); assert.match(await p.see('#k-say'), /fine-grained/);
-  await p.fill('#r-token', 'github_pat_good'); await p.click('#r-form button'); assert.ok(await p.ask("!!document.querySelector('#k-name')")); await p.fill('#k-name', 'x'); p.hub.down = true; await p.click('#k-form .go'); await p.until("document.querySelector('#k-say').textContent"); assert.match(await p.see('#k-say'), /Nothing was kept/); assert.equal(await p.ask('kept.name'), ''); await p.close();
+test('without a token it sends you to connect, and the loop is still there afterwards', async () => {
+  const p = await phone(); await p.ask('openLoop(args[0])', kept); await p.click('#keep'); await p.ask("document.querySelector('#r-token').click()"); await p.until("location.pathname.endsWith('token.html') && document.readyState === 'complete' && document.querySelector('#t-form').onsubmit");
+  await p.fill('#token', 'github_pat_good'); await p.click('#t-form button'); await p.until("location.pathname.endsWith('tap.html') && document.readyState === 'complete' && typeof on !== 'undefined' && on.size > 0"); assert.deepEqual(await p.ask('notesInOrder()'), kept.on);
+  await p.click('#keep'); await p.fill('#k-name', 'x'); p.hub.down = true; await p.click('#k-form .go'); await p.until("document.querySelector('#k-say').textContent"); assert.match(await p.see('#k-say'), /Nothing was kept/); assert.equal(await p.ask('kept.name'), ''); await p.close();
 });
 test('a reload brings the sketch back, stopped', async () => {
   const p = await phone(); await p.ask('openLoop(args[0])', kept); await p.reload(); assert.deepEqual(await p.ask('[notesInOrder(),parts.map(q=>q.diff),running,isKept()]'), [kept.on, kept.parts, false, false]); await p.click('#again'); await p.reload(); assert.equal(await p.ask('on.size'), 0); await p.close();

@@ -258,15 +258,15 @@ These are warnings, not rules. If you meant it, leave it.
 A piece is either a **sketch**, which isn't kept anywhere, or it's **saved in the repo** on GitHub. The button at the top right tells you which: it says **Save** when there's something to lose, and **Saved** when there isn't.
 
 - **To play around,** ignore it. Close the tab and the sketch is gone.
-- **To keep something,** tap **Save**. The first time, you choose a folder name.
+- **To keep something,** tap **Save**. The first time, you choose a file name.
 
 If you leave with unsaved changes, the app asks first. Reloading the page brings back what you were doing in that tab, but don't count on that instead of saving.
 
 ### Setting up one-tap saving
 
-Tap **Save**, then **Set up one-tap saving**, and follow the steps to make a GitHub token. Give it access to this repo only, with *Contents: read and write* and a short expiry. Never put it in a message or a file.
+Tap **Save**, then **Set up one-tap saving**. That opens a page of its own, with steps for making a GitHub token. Your work stays open, and you go straight back to it. Give it access to this repo only, with *Contents: read and write* and a short expiry. Never put it in a message or a file.
 
-Your browser keeps the token but may forget it after a while, so let your password manager save it as well.
+Your browser keeps the token but may forget it after a while, so let your password manager save it as well. The token page is the only place a password manager should offer to fill anything. If it offers to fill a box in the score, don't let it. The app refuses to save anything that contains a GitHub token.
 
 Without a token, use **Copy and open GitHub**. Paste, then commit. If the piece is already there, select everything before you paste. When you come back to the app, it checks that the piece arrived.
 
