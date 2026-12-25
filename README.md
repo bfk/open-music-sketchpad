@@ -18,10 +18,12 @@ The app is plain JavaScript, loaded in the order listed in `app/index.html`. The
 |---|---|
 | `piece.js` | The piece being worked on, and undo |
 | `timing.js`, `timemap.js`, `tempo.js` | When things happen, and where that falls on the page |
+| `tap.html`, `tap.js` | Tap a loop, the rhythm scratch pad for phones |
+| `kept-loop.js`, `kept-loops.js` | Loops kept from it, and using them in a score |
 | `draw.js`, `engrave.js` | Drawing events and notation |
 | `loop-pages.js` | The pages that write out a player's loops, line by line |
 | `panel.js`, `input.js`, `screen.js` | Editing |
-| `saving.js`, `repo.js` | GitHub |
+| `saving.js`, `github.js`, `repo.js` | GitHub |
 | `stories.js` | The six drafts with a story. To add one, write its sections and what each part does in them |
 
 `format.js`, `notation.js`, `phase.js`, `repo.js`, `tempo.js` and `timemap.js` have no screen code and run in Node too.
@@ -46,6 +48,7 @@ Files hold one event per line, so a pull request shows what changed in the music
 index.html    forwards to the app, for GitHub Pages
 app/          the sketchpad. No build step
 pieces/       real pieces, one file each
+loops/        rhythms kept from Tap a loop, one file each
 examples/     a made-up piece
 docs/         the manual
 tools/        pieces.js checks and tidies pieces, render.js prints them, chrome.js runs Chrome for the printer and the tests
@@ -65,4 +68,4 @@ Work happens on `feature/…` and `fix/…` branches, which can be deleted once 
 
 ## Licence
 
-The code and `examples/` are [MIT](LICENSE). Music in `pieces/` is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) unless a `RIGHTS.md` beside it says otherwise. Poems and samples may have their own terms: see [pieces/README.md](pieces/README.md). Music symbols and their measurements come from [Bravura](https://github.com/steinbergmedia/bravura), under the [SIL Open Font License](licenses/bravura-OFL.txt). Staves are engraved by [VexFlow](https://github.com/vexflow/vexflow), under the [MIT licence](licenses/vexflow-MIT.txt). PDF export uses [jsPDF](https://github.com/parallax/jsPDF), under the [MIT licence](licenses/jspdf-MIT.txt).
+The code and `examples/` are [MIT](LICENSE). Music in `pieces/` and `loops/` is [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) unless a `RIGHTS.md` beside it says otherwise. Poems and samples may have their own terms: see [pieces/README.md](pieces/README.md). Music symbols and their measurements come from [Bravura](https://github.com/steinbergmedia/bravura), under the [SIL Open Font License](licenses/bravura-OFL.txt). Staves are engraved by [VexFlow](https://github.com/vexflow/vexflow), under the [MIT licence](licenses/vexflow-MIT.txt). PDF export uses [jsPDF](https://github.com/parallax/jsPDF), under the [MIT licence](licenses/jspdf-MIT.txt).

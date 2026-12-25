@@ -1,0 +1,44 @@
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17151a);--ink:light-dark(#141216,#f3eff0);--mute:light-dark(#645e66,#aaa2ab);--line:light-dark(#c9c4cb,#4a4450);--pane:light-dark(#f1eff1,#2a2630);--hot:light-dark(#d3301b,#ff6a50)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Schibsted Grotesk",system-ui,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;font-weight:800;margin:0}
+h2{font-size:17px;margin:28px 0 8px}
+a{color:inherit}
+header a{min-height:44px;display:flex;align-items:center}
+main{max-width:520px;margin:0 auto;padding:14px 16px calc(32px + env(safe-area-inset-bottom))}
+button,input{font:inherit;color:inherit}
+button{min-height:48px;border:1px solid var(--line);background:none;border-radius:8px;padding:0 10px;font-weight:500;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+#say{font-size:18px;font-weight:700;line-height:1.35;min-height:50px;margin:0 0 12px}
+.row{display:flex;gap:8px;margin-bottom:12px}
+.row button{flex:1 1 0;padding:0 4px}
+.row [aria-pressed=true],.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wide{width:100%;margin-bottom:12px}
+#pad{width:100%;height:180px;font-size:26px;font-weight:700;border-radius:16px;background:var(--pane);margin-bottom:12px;user-select:none;-webkit-user-select:none}
+#pad.hit{background:#378add;color:#042c53}
+.part{margin-bottom:14px}
+.grid{display:grid;gap:5px}
+.grid button{min-height:0;height:36px;padding:0;border-radius:6px}
+.grid .eighth{background:var(--pane)}
+.strip{display:flex;gap:1px}
+.strip span{height:28px;border:1px solid var(--line);border-radius:3px}
+.part .resting{border-color:var(--c);border-width:2px}
+.grid .on,.strip .on{background:var(--c);border-color:var(--c)}
+.part .now{outline:2.5px solid var(--ink);outline-offset:-1px}
+.controls{display:flex;gap:6px;align-items:center;margin-top:6px}
+.controls span{flex:1}
+.controls button{min-height:44px}
+#list{list-style:none;margin:0;padding:0}
+#list button{width:100%;text-align:left;margin-bottom:8px}
+#list p{color:var(--mute);margin:0}
+#list small{color:var(--mute);margin-left:8px;font-weight:400}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);width:min(440px,calc(100vw - 24px));padding:18px}
+dialog::backdrop{background:#0008}
+dialog p{margin:8px 0}
+dialog label{display:block;font-weight:500;margin:12px 0 4px}
+dialog input{width:100%;height:48px;border:1px solid var(--line);border-radius:8px;background:none;padding:0 12px}
+.acts{display:flex;gap:8px;margin-top:14px}
+.acts button{flex:1}
+#k-say{color:var(--hot);min-height:22px}

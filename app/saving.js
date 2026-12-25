@@ -2,18 +2,6 @@
    A piece is either a sketch, which isn't kept anywhere, or it's saved in the GitHub repo. There's nothing in between.
    The browser keeps two things only: the GitHub token, and a copy of the work open in this tab, so that a reload or
    an iPad putting the tab to sleep doesn't lose it. Closing the tab throws that copy away. */
-const REPO = Repo.which(location, 'bfk/open-music-sketchpad');
-const stored = (area, key, value) => {
-  try {
-    if (value === undefined) return area.getItem('oms:' + key);
-    value === null ? area.removeItem('oms:' + key) : area.setItem('oms:' + key, value);
-  } catch {
-    return null; // storage can be full, or switched off
-  }
-};
-const githubToken = () => stored(localStorage, 'token') || '';
-const github = Repo.make(REPO, (u, o) => fetch(u, o), githubToken);
-
 let source = null, // the repo piece this came from: {name, seen}, where seen holds hashes of the versions it has met
   savedAs = '', // hash of the piece when it was last opened or saved
   saveConflict = null, // {name, text}: somebody else's version, waiting for a decision
@@ -147,8 +135,7 @@ const savePanel = () => {
     h += `<div class="acts"><a id="r-hand" class="btn" target="_blank" rel="noopener" href="#">Copy and open GitHub</a></div><p>${
       source ? 'On GitHub, select everything, paste, then commit.' : 'On GitHub, paste, then commit.'
     } Come back here afterwards, and this will show it's saved.</p>
-      <details><summary>Set up one-tap saving</summary><p>On GitHub, make a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a>. Choose only ${esc(REPO)}, give it Contents: read and write, nothing else, and a short expiry.</p><p>Your browser keeps it, and may forget it, so let your password manager save it too. Any page on ${esc(location.hostname || 'this site')} could read it, so don't use a token that reaches further.</p>
-      <form id="r-form"><input name="username" autocomplete="username" value="${esc(REPO)} token" readonly hidden><label for="r-token">Token</label><input id="r-token" type="password" autocomplete="current-password"><div class="acts"><button>Use this token</button></div></form></details>`;
+      <details><summary>Set up one-tap saving</summary>${tokenForm()}</details>`;
   if (source)
     h += `<div class="acts"><button id="r-link">Copy a link to this piece</button><a class="btn" target="_blank" rel="noopener" href="https://github.com/${esc(REPO)}/tree/scores/${esc(source.name)}">Score and parts</a></div>
       <h3>Earlier versions</h3><p>Every save is kept on GitHub.</p><div id="r-past"><div class="acts"><button id="r-list">Show earlier versions</button></div></div>`;
@@ -163,16 +150,10 @@ const bindSavePanel = () => {
     refreshPanel();
     showMessage('Forgotten here. Delete it on GitHub too if you no longer need it');
   });
-  if ($('r-form'))
-    $('r-form').onsubmit = e => {
-      e.preventDefault();
-      const v = $('r-token').value.trim();
-      if (!/^github_pat_/.test(v)) return showMessage('Use a fine-grained token. It starts with github_pat_');
-      stored(localStorage, 'token', v);
-      if (!githubToken()) return showMessage("This browser won't keep anything, so one-tap saving can't work here");
-      refreshPanel();
-      showMessage('Ready. Save now takes one tap');
-    };
+  bindTokenForm(() => {
+    refreshPanel();
+    showMessage('Ready. Save now takes one tap');
+  }, showMessage);
   if ($('r-hand')) {
     const aim = () => ($('r-hand').href = github.page(name(), source?.name === name() || nameTaken(name())));
     aim();

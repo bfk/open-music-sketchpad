@@ -32,13 +32,13 @@ const makeHub = files => {
 
 /* One Chrome for each test file */
 const open = async () => {
-  const site = await serve(ROOT), chrome = await browser(), base = `http://localhost:${site.address().port}/app/index.html`;
-  const page = async ({ width = 1180, height = 820, touch = false, files = {}, hub = makeHub(files), before = '', at = '' } = {}) => {
+  const site = await serve(ROOT), chrome = await browser(), folder = `http://localhost:${site.address().port}/app/`;
+  const page = async ({ width = 1180, height = 820, touch = false, files = {}, hub = makeHub(files), before = '', at = '', file = 'index.html', phone = false } = {}) => {
     const t = await chrome.tab('about:blank'), errors = [];
     await t.call('Page.enable'); await t.call('Runtime.enable');
     t.on('Runtime.exceptionThrown', e => errors.push(e.exceptionDetails.exception?.description || e.exceptionDetails.text));
     t.on('Page.javascriptDialogOpening', () => { p.asked++; t.call('Page.handleJavaScriptDialog', { accept: true }); });
-    await t.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+    await t.call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: phone, ...(phone ? { screenWidth: width, screenHeight: height } : {}) });
     if (touch) await t.call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await t.call('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }] });
     t.on('Fetch.requestPaused', async ({ requestId, request }) => {
@@ -51,9 +51,9 @@ const open = async () => {
     const p = {
       errors, hub, asked: 0, ask: t.ask, call: t.call, wait, close: t.close,
       until: async (what, why = what) => { for (let i = 0; i < 80; i++) { try { if (await t.ask(`!!(${what})`)) return; } catch { } await wait(50); } assert.fail('Waited too long for: ' + why); },
-      go: async (hash = '') => { await t.call('Page.navigate', { url: base + (hash ? '#' + hash : '') }); await p.ready(); },
+      go: async (hash = '') => { await t.call('Page.navigate', { url: folder + file + (hash ? '#' + hash : '') }); await p.ready(); },
       reload: async () => { await t.call('Page.reload'); await wait(150); await p.ready(); },
-      ready: () => p.until("typeof Engrave !== 'undefined' && Engrave.on && document.readyState === 'complete'", 'the app to start'),
+      ready: () => p.until("document.readyState === 'complete' && (document.querySelector('#pad') ? typeof KeptLoop !== 'undefined' : typeof Engrave !== 'undefined' && Engrave.on)", 'the app to start'),
       /* the middle of something on screen, scrolled into view */
       where: async s => { const q = await t.ask('(()=>{const e=document.querySelector(args[0]);if(!e||!e.getClientRects().length)return null;e.scrollIntoViewIfNeeded?.();const r=e.getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()', s); assert.ok(q, s + ' is not on screen'); return q; },
       mouse: (type, x, y, more = {}) => t.call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...more }),
@@ -65,7 +65,7 @@ const open = async () => {
       fill: async (s, v) => { await p.where(s); await t.ask("(()=>{const e=document.querySelector(args[0]);e.focus();e.value=args[1];e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));e.blur()})()", s, v); await wait(40); },
       choose: (s, v) => p.fill(s, v),
       see: s => t.ask('(()=>{const e=document.querySelector(args[0]);return e&&e.getClientRects().length?e.innerText.trim():null})()', s),
-      fine: async () => { assert.deepEqual(errors, []); assert.deepEqual(await t.ask('[...Engrave.missing]'), [], 'missing music symbols'); }
+      fine: async () => { assert.deepEqual(errors, []); assert.deepEqual(await t.ask("typeof Engrave === 'undefined' ? [] : [...Engrave.missing]"), [], 'missing music symbols'); }
     };
     await p.go(at); return p;
   };

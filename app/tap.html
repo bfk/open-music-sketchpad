@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Tap a loop</title>
+<script>if(/\.github\.io$/.test(location.hostname)){const m=document.createElement('meta');m.httpEquiv='Content-Security-Policy';m.content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'";document.head.append(m)}</script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
+<link rel="stylesheet" href="tap.css">
+</head><body>
+<header><h1>Tap a loop</h1><a href="index.html?score">Score sketchpad</a></header>
+<main>
+  <p id="say" role="status"></p>
+  <div id="meters" class="row" role="group" aria-label="Time signature"></div>
+  <div id="lengths" class="row" role="group" aria-label="Length of the loop"></div>
+  <div id="parts"></div>
+  <button id="pad">Start</button>
+  <div id="change" class="row"><button id="fill">Fill in the rhythm</button><button id="empty">Empty the rhythm</button></div>
+  <button id="add" class="wide">Add a part</button>
+  <button id="next" class="wide">Next: add more parts</button>
+  <div id="run" class="row"><button id="stop"></button><button id="keep" class="go">Keep</button></div>
+  <div id="back" class="row"><button id="retap">Change the rhythm</button><button id="again">Start again</button></div>
+  <section id="kept"><h2>Kept loops</h2><ul id="list"></ul></section>
+</main>
+<dialog id="keeping"><div id="keep-box"></div></dialog>
+<script src="helpers.js"></script>
+<script src="phase.js"></script>
+<script src="repo.js"></script>
+<script src="github.js"></script>
+<script src="kept-loop.js"></script>
+<script src="tap.js"></script>
+</body></html>
