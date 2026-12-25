@@ -36,7 +36,7 @@ const connect = (info, token) => {
 const disconnect = () => {
   for (const k of ['repo', 'repo-info', 'token']) stored(localStorage, k, null);
 };
-const whoCanSee = () => (repoInfo.private ? 'only people you share the repo with can see it' : 'anyone can see it');
+const whoCanSee = () => (repoInfo.private ? "only people you've invited on GitHub can see it" : 'anyone can see it');
 
 /* A piece's address: its name if it's in the app's own repo, and owner/repo/name if it's in another. */
 const addressOf = (name, repo = REPO) => (!name ? '' : repo === HOME_REPO ? name : `${repo}/${name}`);

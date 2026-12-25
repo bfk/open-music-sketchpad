@@ -356,10 +356,10 @@ const listKept = async () => {
   if (!$('list').children.length) line('Asking GitHub');
   try {
     $('where').innerHTML =
-      `In ${esc(REPO)}. ${connectLink('w-change', githubToken() || REPO !== HOME_REPO ? 'Change' : 'Connect to GitHub', '')}`;
+      `Saved at ${esc(REPO)}. ${connectLink('w-change', githubToken() || REPO !== HOME_REPO ? 'Change' : 'Connect to GitHub', '')}`;
     await refreshRepoInfo();
     const names = (await github.loops()).sort();
-    if (!names.length) return line("None yet. When you like one, press Keep and it's saved in your repo.");
+    if (!names.length) return line("None yet. When you like one, press Keep and it's saved here.");
     $('list').innerHTML = names
       .map(n => `<li><button data-loop="${esc(n)}">${esc(n.replace(/-/g, ' '))}</button></li>`)
       .join('');
@@ -382,7 +382,7 @@ const showKeep = () => {
   const box = $('keep-box'),
     ready = !!githubToken();
   box.innerHTML =
-    `<b>Keep this loop</b><p>${on.size} note${on.size > 1 ? 's' : ''} in ${meter}, ${parts.length} part${parts.length > 1 ? 's' : ''}${{ none: '', build: ', filling in', thin: ', emptying' }[unfold]}. It's saved in ${esc(REPO)}, and ${whoCanSee()}. In the sketchpad, a loop's panel can load it.</p>` +
+    `<b>Keep this loop</b><p>${on.size} note${on.size > 1 ? 's' : ''} in ${meter}, ${parts.length} part${parts.length > 1 ? 's' : ''}${{ none: '', build: ', filling in', thin: ', emptying' }[unfold]}. It's saved at ${esc(REPO)}, and ${whoCanSee()}. In the sketchpad, a loop's panel can load it.</p>` +
     (ready
       ? `<form id="k-form"><label for="k-name">Name</label><input id="k-name" autocomplete="off" maxlength="50" value="${esc(kept.name)}"><p id="k-say" role="alert"></p><div class="acts"><button type="button" id="k-no">Cancel</button><button class="go">Keep</button></div></form>`
       : `<p>Connect to GitHub once, and keeping takes one tap. This loop will still be here.</p>${connectLink('r-token', 'Connect to GitHub')}<p id="k-say" role="alert"></p><div class="acts"><button type="button" id="k-no">Not now</button></div>`);
