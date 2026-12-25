@@ -4,7 +4,11 @@
   /* k onsets spread as evenly as possible over n steps, starting on step 0 */
   const euclid = (k, n) => Array.from({ length: k }, (_, i) => Math.floor((i * n) / k));
 
-  const stepSec = e => 30 / e.bpm; // one step is an eighth note. The app passes in the speed and bends the result to the score's pulse
+  /* A step is an eighth note, or a sixteenth if the loop's unit is 16. The app passes in the speed and bends the result to the score's pulse. */
+  const stepSec = e => (e.unit === 16 ? 15 : 30) / e.bpm,
+    noteName = e => (e.unit === 16 ? 'sixteenth note' : 'eighth note'),
+    /* '1 eighth note', '6 sixteenth notes' */
+    count = (e, n) => `${n} ${noteName(e)}${n === 1 ? '' : 's'}`;
 
   /* Length of group g's loop, in steps */
   const loopLen = (e, g) => (e.mode === 'length' ? Math.max(1, e.lens[g] ?? e.steps + g) : e.steps);
@@ -118,9 +122,47 @@
     return out.sort((a, b) => a.t - b.t);
   };
 
+  /* How to write a rhythm down: notes and rests with their lengths in steps, and which notes share a beam.
+     Eighth notes are written one step at a time. Sixteenths are gathered into beats, so an empty beat is one rest. */
+  const written = (e, shown = e.on) => {
+    const has = new Set(shown),
+      notes = [],
+      rests = [],
+      beams = [];
+    if (e.unit !== 16) {
+      for (let s = 0; s < e.steps; s++) {
+        (has.has(s) ? notes : rests).push({ s, len: 1 });
+        if (has.has(s)) has.has(s - 1) ? beams.at(-1).push(s) : beams.push([s]);
+      }
+      return { notes, rests, beams };
+    }
+    const measure = e.measure || e.steps;
+    for (let bar = 0; bar < e.steps; bar += measure)
+      for (let beat = bar; beat < Math.min(bar + measure, e.steps); beat += 4) {
+        const end = Math.min(beat + 4, bar + measure, e.steps);
+        let run = null;
+        for (let s = beat; s < end;) {
+          const free = n =>
+              s + n <= end &&
+              (s - beat) % n === 0 &&
+              Array.from({ length: n }, (_, i) => s + i).every((x, i) => (!i && has.has(s)) || !has.has(x)),
+            len = !has.has(s) && free(4) ? 4 : free(2) ? 2 : 1;
+          if (has.has(s)) {
+            notes.push({ s, len });
+            if (run) run.push(s);
+            else beams.push((run = [s]));
+          } else {
+            rests.push({ s, len });
+            run = null;
+          }
+          s += len;
+        }
+      }
+    return { notes, rests, beams };
+  };
+
   /* What to tell the players, in plain words */
-  const often = n => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`),
-    eighths = n => `${n} eighth ${n > 1 ? 'notes' : 'note'}`;
+  const often = n => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
   const words = e => {
     const o = [];
     for (let g = 0; g < e.groups; g++) {
@@ -129,11 +171,11 @@
       o.push(
         who +
           (e.mode === 'length' && L > e.steps
-            ? `rest for ${eighths(L - e.steps)} at the end of each time through, so your loop is ${L} long.`
+            ? `rest for ${count(e, L - e.steps)} at the end of each time through, so your loop is ${L} long.`
             : e.mode === 'length' && L < e.steps
-              ? `leave off the last ${L < e.steps - 1 ? eighths(e.steps - L) : 'eighth note'}, so your loop is ${L} long.`
+              ? `leave off the last ${L < e.steps - 1 ? count(e, e.steps - L) : noteName(e)}, so your loop is ${L} long.`
               : e.mode === 'shift' && g
-                ? `after ${e.every > 1 ? `every ${e.every} times` : 'each time'} through, wait for ${g} extra ${g > 1 ? 'eighth notes' : 'eighth note'}.`
+                ? `after ${e.every > 1 ? `every ${e.every} times` : 'each time'} through, wait for ${g} extra ${noteName(e)}${g > 1 ? 's' : ''}.`
                 : 'repeat with no gap.'),
       );
     }
@@ -163,7 +205,22 @@
     return o;
   };
 
-  const api = { euclid, stepSec, loopLen, loopStart, offset, meetings, order, lines, lineAt, often, notes, words };
+  const api = {
+    euclid,
+    stepSec,
+    loopLen,
+    loopStart,
+    offset,
+    meetings,
+    order,
+    lines,
+    lineAt,
+    often,
+    written,
+    count,
+    notes,
+    words,
+  };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Phase = api;
 })(typeof self !== 'undefined' ? self : this);

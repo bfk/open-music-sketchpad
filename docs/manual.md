@@ -195,10 +195,10 @@ Slurs can only be typed.
 
 A loop is a short rhythm that players repeat. Split into groups, they slide out of step and come back together.
 
-- **Pattern:** tap the numbered eighth notes to turn them on or off.
+- **Pattern:** tap the numbered notes to turn them on or off. **Smallest note** switches between eighths and sixteenths, without changing how the loop sounds unless notes fall between the eighths.
 - **Groups:** how many ways the part divides, from one to four.
 - **How they drift:**
-  - **Slip:** every few times through, a group waits an extra eighth note.
+  - **Slip:** every few times through, a group waits an extra eighth or sixteenth note.
   - **Unequal loops:** each group's loop is a different length.
 - **The rhythm:** play all of it throughout, or let it change line by line.
   - **Fill in:** start with one note and rests everywhere else. Each line turns a rest into a note.
@@ -208,7 +208,7 @@ A loop is a short rhythm that players repeat. Split into groups, they slide out 
 
 The loop stays the same length the whole time, and the players keep counting through the rests.
 
-On the page, the groups' lines part and rejoin. A ring marks where they meet, and **End where they meet** stops the loop there. **What players are told** shows the wording and the lines they'll see. Each printed part has pages that write out all its loops this way.
+On the page, the groups' lines part and rejoin. A ring marks where they meet, and **End where they meet** stops the loop there. **What players are told** shows the wording and the lines they'll see. Each printed part has pages that write out all its loops this way. A loop of more than 20 notes is too long for the box in the score, so it's only written out there.
 
 ## Parts and instruments
 

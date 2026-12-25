@@ -184,7 +184,7 @@ const timingSheet = () => {
         .join(' ') || 'none'
     }\n\n| Time | Length | Part | Event |\n|---|---|---|---|\n`;
     for (const e of piece.ev.filter(e => e.t >= q.t && e.t < q.e).sort((a, b) => a.t - b.t))
-      m += `| ${clockTime(e.t)} | ${e.go ? 'until the cue' : e.d ? Math.round(e.d) + ' s' : ''} | ${tableCell(partById(e.lane)?.name || 'Conductor')} | ${TYPE_NAMES[e.type]}${e.type === 'cell' || e.type === 'chord' ? ': ' + e.notes.map(pitchesText).join(' ') + (e.text ? ', ' + tableCell(e.text) : '') : e.type === 'loop' ? `: ${e.steps} eighth notes, playing on ${e.on.map(i => i + 1).join(' ')}, ${e.notes.map(pitchesText).join(' ')}. ${Phase.words(steadyLoop(e).z).join(' ')}` : e.type === 'staff' ? `: ${roughLines(e) > 1 ? roughLines(e) + ' lines, ' : ''}${isFree(e) ? 'free time' : `${e.meter}, ${e.fill || e.bars} measures`}. ABC (L:1/8): ${tableCell(e.abc) || 'rests'}` : e.text ? ': ' + tableCell(e.text) : ''} |\n`;
+      m += `| ${clockTime(e.t)} | ${e.go ? 'until the cue' : e.d ? Math.round(e.d) + ' s' : ''} | ${tableCell(partById(e.lane)?.name || 'Conductor')} | ${TYPE_NAMES[e.type]}${e.type === 'cell' || e.type === 'chord' ? ': ' + e.notes.map(pitchesText).join(' ') + (e.text ? ', ' + tableCell(e.text) : '') : e.type === 'loop' ? `: ${Phase.count(e, e.steps)}, playing on ${e.on.map(i => i + 1).join(' ')}, ${e.notes.map(pitchesText).join(' ')}. ${Phase.words(steadyLoop(e).z).join(' ')}` : e.type === 'staff' ? `: ${roughLines(e) > 1 ? roughLines(e) + ' lines, ' : ''}${isFree(e) ? 'free time' : `${e.meter}, ${e.fill || e.bars} measures`}. ABC (L:1/8): ${tableCell(e.abc) || 'rests'}` : e.text ? ': ' + tableCell(e.text) : ''} |\n`;
   }
   return m;
 };

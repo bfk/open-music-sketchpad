@@ -41,6 +41,19 @@ const steadyLoop = e => {
     nom: t => Tempo.quarters(sp, e.t, e.t + t) * k,
   };
 };
+/* Change a loop between eighths and sixteenths without changing how it sounds. Going to eighths, notes in between move to the nearest one. */
+const setLoopUnit = (e, unit) => {
+  if ((e.unit || 8) === unit) return;
+  const finer = unit === 16,
+    scale = n => (finer ? n * 2 : Math.round(n / 2));
+  const steps = Math.max(2, scale(e.steps));
+  e.on = [...new Set(e.on.map(s => (finer ? s * 2 : Math.floor(s / 2))))].filter(s => s < steps).sort((a, b) => a - b);
+  e.lens = e.lens.map(n => Math.max(1, scale(n)));
+  e.steps = steps;
+  if (e.measure) e.measure = Math.max(2, scale(e.measure));
+  if (finer) e.unit = 16;
+  else delete e.unit;
+};
 const loopMeetings = (e, limit = e.d) => {
   const q = steadyLoop(e);
   return Phase.meetings(q.z, q.nom(limit)).map(q.real);
@@ -173,7 +186,9 @@ const minimumWidth = (e, L) =>
       ? 110
       : 40
     : e.type === 'loop'
-      ? (L?.clef ? 44 : 14) + e.steps * 14 + 90
+      ? e.steps > LONGEST_BOXED
+        ? 240
+        : (L?.clef ? 44 : 14) + e.steps * 14 + 90
       : e.type === 'cell'
         ? Math.max(e.notes.length * 17 + 48, L?.clef ? (e.text || '').length * 6.8 + 16 : 0) + 28
         : e.type === 'poem'

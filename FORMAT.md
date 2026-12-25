@@ -18,6 +18,7 @@ In a `cell` or `loop`, each item in `notes` is one pitch, or a list of pitches t
 Optional fields:
 
 - A part's `lines` is 1, 2, 3 or 5. Without it, parts with a clef have five and others have one. A `staff` event can override it, and `heads: "x"` gives it crosses. On fewer than five lines, the notes in `abc` are written as on a treble staff: E, B and f on three lines, G and d on two, B on one.
+- A `loop`'s `steps`, `on` and `lens` count eighth notes, or sixteenths with `unit: 16`. `measure` is how many of them make a measure, for barlines and counting.
 - A `loop` that fills in or empties (`unfold` is `build`, `thin` or `arch`) can have `next`: `"free"` if players move to the next line when they like, or `"cue"` if the conductor signals. Without it, they count repeats.
 - A section's `open: true` means it lasts until the conductor moves on, and `d` is a rough length. An event with `go: true` lasts until then too.
 - A section's `starts` gives the seconds by which a part starts it late, or early if negative, by part `id`.

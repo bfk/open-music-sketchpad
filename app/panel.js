@@ -280,13 +280,20 @@ const showPanel = () => {
         now = pulseAt(e.t);
       h +=
         (now ? '' : "<p>There's no pulse here to count against. Set one in the Pulse strip above the parts.</p>") +
-        `<label>Pattern, in eighth notes</label><div class="pcs steps">${Array.from({ length: e.steps }, (_, i) => `<button data-st="${i}" aria-pressed="${e.on.includes(i)}">${i + 1}</button>`).join('')}</div>` +
+        `<label>Pattern, in ${e.unit === 16 ? 'sixteenth' : 'eighth'} notes</label><div class="pcs steps">${Array.from({ length: e.steps }, (_, i) => `<button data-st="${i}" aria-pressed="${e.on.includes(i)}">${i + 1}</button>`).join('')}</div>` +
         choiceField(
           'i-steps',
           'Loop length',
           e.steps,
-          Array.from({ length: 14 }, (_, i) => [i + 3, i + 3 + ' eighth notes']),
+          Array.from({ length: Math.max(e.unit === 16 ? 32 : 16, e.steps) - 2 }, (_, i) => [
+            i + 3,
+            Phase.count(e, i + 3),
+          ]),
         ) +
+        choiceField('i-unit', 'Smallest note', e.unit || 8, [
+          [8, 'Eighth notes'],
+          [16, 'Sixteenth notes'],
+        ]) +
         (partById(e.lane)?.kind === 'perc'
           ? linesOf(partById(e.lane)) > 1
             ? textField(
@@ -316,7 +323,7 @@ const showPanel = () => {
         (e.groups < 2
           ? ''
           : choiceField('i-mode', 'How they drift', e.mode, [
-              ['shift', 'Slip: wait an extra eighth note now and then'],
+              ['shift', `Slip: wait an extra ${e.unit === 16 ? 'sixteenth' : 'eighth'} note now and then`],
               ['length', 'Unequal loops'],
             ]) +
             (e.mode === 'shift'
@@ -445,6 +452,10 @@ const showPanel = () => {
         n.on = n.on.filter(z => z < n.steps);
         if (!n.on.length) n.on = [0];
         n.lens = [0, 1, 2, 3].map(g => n.steps + g);
+        re();
+      });
+      bind('i-unit', v => {
+        setLoopUnit(E(), +v);
         re();
       });
       num('i-groups', 'groups');

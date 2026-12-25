@@ -33,6 +33,8 @@
       lens: x => list(x, n => n > 0),
       unfold: x => ['none', 'build', 'thin', 'arch'].includes(x),
       next: maybe(x => ['free', 'cue'].includes(x)),
+      unit: maybe(x => x === 16),
+      measure: maybe(x => Number.isInteger(x) && x > 1),
     },
     staff: {
       abc: str,

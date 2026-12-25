@@ -3,20 +3,28 @@
 const loopTitle = (e, stages) =>
   ({ build: 'Fill in', thin: 'Empty', arch: 'Fill in, then empty' })[e.unfold] +
   ({ free: ', in your own time', cue: ', on signals' }[e.next] || ` ×${stages.times}`);
-/* One loop as rows of notation. Returns the height of each row, and how to draw it at a height on the page. */
+/* What to count under each step: 1 2 3 for eighths, 1 e & a for sixteenths. It starts again in each measure. */
+const countAt = (e, s) => {
+  const n = e.measure ? s % e.measure : s;
+  return e.unit === 16 ? (n % 4 ? ' e&a'[n % 4] : n / 4 + 1) : n + 1;
+};
+/* One loop as rows of notation. A long loop takes several staves to a row. Returns the height of a row, and how to draw each one. */
 const loopRows = (e, L, width, g = 9, C = PRINT) => {
   const z = steadyLoop(e).z,
     stages = Phase.lines(z),
     all = [...e.on].sort((a, b) => a - b),
     rows = stages ? stages.on : [all],
     base = L.clef && clefFor(L, e.notes),
+    perStaff = e.steps <= 20 ? e.steps : e.measure ? e.measure * Math.max(1, Math.floor(20 / e.measure)) : 16,
+    staves = Math.ceil(e.steps / perStaff),
     left = 34,
     x0 = left + (L.clef ? 6.8 : 3.8) * g,
-    cw = Math.min(46, (width - x0 - 128) / e.steps),
-    right = x0 + e.steps * cw - cw / 2 + 1.4 * g,
+    cw = Math.min(46, (width - x0 - 128) / perStaff),
     steps = L.clef ? e.notes.flat().map(m => stepOf(m) - BOTTOM_LINE[base]) : [4],
     above = Math.max(4 * g, (Math.max(...steps) * g) / 2) + 3.4 * g,
     below = Math.max(0, (-Math.min(...steps) * g) / 2) + 1.6 * g,
+    counted = staves > 1 ? 30 : 0,
+    one = above + below + counted,
     words = i =>
       !stages || e.next
         ? ''
@@ -24,50 +32,69 @@ const loopRows = (e, L, width, g = 9, C = PRINT) => {
           ? Phase.often(stages.times)
           : stages.middle
             ? Phase.often(stages.middle)
-            : 'to the end';
+            : 'to the end',
+    counts = (y, from = 0) =>
+      Array.from({ length: Math.min(perStaff, e.steps - from) }, (_, i) =>
+        textAt(x0 + i * cw, y, countAt(e, from + i), 'font-size="15" text-anchor="middle" fill="#645e66"'),
+      ).join('');
+  const staff = (y, shown, was, q, label) => {
+    const from = q * perStaff,
+      to = Math.min(e.steps, from + perStaff),
+      right = x0 + (to - from) * cw - cw / 2 + 1.4 * g,
+      bot = y + counted + above,
+      lines = L.clef
+        ? [0, 1, 2, 3, 4].map(q => bot - q * g)
+        : LINE_PITCHES[linesOf(L)].map(m => bot - 2 * g + ((linesOf(L) - 1) / 2 - lineOfPitch(m, linesOf(L))) * 2 * g),
+      a = Math.min(...lines, bot - 3 * g),
+      b = Math.max(...lines, bot - g),
+      dots = x =>
+        [-1, 1]
+          .map(q => `<circle cx="${round1(x)}" cy="${round1((a + b) / 2 + (q * g) / 2)}" r="2.2" fill="${C.ink}"/>`)
+          .join(''),
+      first = !q,
+      last = to === e.steps,
+      bars = [];
+    if (e.measure) for (let s = from + e.measure; s < to; s += e.measure) bars.push(x0 + (s - from - 0.5) * cw);
+    return (
+      (counted ? counts(y + 24, from) : '') +
+      (first && rows.length > 1 ? textAt(0, bot - 1.2 * g, label.n, 'font-size="24" font-weight="700"') : '') +
+      lines.map(q => `<path d="M${left} ${round1(q)}H${round1(right)}" stroke="${C.staff}"/>`).join('') +
+      (first || last
+        ? `<path d="${first ? `M${left} ${round1(a)}V${round1(b)}` : ''}${last ? `M${round1(right)} ${round1(a)}V${round1(b)}` : ''}" stroke="${C.ink}" stroke-width="3"/>`
+        : '') +
+      [...bars, ...(last ? [] : [right])]
+        .map(x => `<path d="M${round1(x)} ${round1(a)}V${round1(b)}" stroke="${C.ink}"/>`)
+        .join('') +
+      (first ? dots(left + 7) : '') +
+      (last ? dots(right - 7) : '') +
+      (L.clef ? symbolAt(base, left + 14, bot, g / 250, C.ink) : '') +
+      rhythmNotes(e, L, {
+        x0,
+        bot,
+        g,
+        cw,
+        base,
+        top: y + counted + 2,
+        high: bot - 5.5 * g,
+        C,
+        k: C.ink,
+        rest: C.ink,
+        shown,
+        ringed: shown.filter(s => !was.includes(s)),
+        from,
+        to,
+      }) +
+      (last && label.words ? textAt(right + 14, (a + b) / 2 + 6, label.words, 'font-size="19" font-weight="700"') : '')
+    );
+  };
   return {
-    counts: y =>
-      Array.from({ length: e.steps }, (_, i) =>
-        textAt(x0 + i * cw, y, i + 1, 'font-size="15" text-anchor="middle" fill="#645e66"'),
-      ).join(''),
-    height: above + below,
+    counts: y => (counted ? '' : counts(y)),
+    height: one * staves,
     rows: rows.map((shown, i) => y => {
-      const bot = y + above,
-        lines = L.clef
-          ? [0, 1, 2, 3, 4].map(q => bot - q * g)
-          : LINE_PITCHES[linesOf(L)].map(
-              m => bot - 2 * g + ((linesOf(L) - 1) / 2 - lineOfPitch(m, linesOf(L))) * 2 * g,
-            ),
-        a = Math.min(...lines, bot - 3 * g),
-        b = Math.max(...lines, bot - g),
-        dots = x =>
-          [-1, 1]
-            .map(q => `<circle cx="${round1(x)}" cy="${round1((a + b) / 2 + (q * g) / 2)}" r="2.2" fill="${C.ink}"/>`)
-            .join(''),
-        was = stages && i ? rows[i - 1] : shown;
-      return (
-        (rows.length > 1 ? textAt(0, bot - 1.2 * g, i + 1, 'font-size="24" font-weight="700"') : '') +
-        lines.map(q => `<path d="M${left} ${round1(q)}H${round1(right)}" stroke="${C.staff}"/>`).join('') +
-        `<path d="M${left} ${round1(a)}V${round1(b)}M${round1(right)} ${round1(a)}V${round1(b)}" stroke="${C.ink}" stroke-width="3"/>` +
-        dots(left + 7) +
-        dots(right - 7) +
-        (L.clef ? symbolAt(base, left + 14, bot, g / 250, C.ink) : '') +
-        rhythmNotes(e, L, {
-          x0,
-          bot,
-          g,
-          cw,
-          base,
-          top: y + 2,
-          high: bot - 5.5 * g,
-          C,
-          k: C.ink,
-          rest: C.ink,
-          shown,
-          ringed: shown.filter(s => !was.includes(s)),
-        }) +
-        (words(i) ? textAt(right + 14, (a + b) / 2 + 6, words(i), 'font-size="19" font-weight="700"') : '')
-      );
+      const was = stages && i ? rows[i - 1] : shown;
+      return Array.from({ length: staves }, (_, q) =>
+        staff(y + q * one, shown, was, q, { n: i + 1, words: words(i) }),
+      ).join('');
     }),
   };
 };
@@ -99,7 +126,7 @@ const loopPages = view => {
       const q = loopRows(e, L, WIDE),
         text = Phase.words(steadyLoop(e).z).flatMap(w => wrapWords(w, 78)),
         pulse = pulseAt(e.t),
-        title = `${clockTime(e.t)}${piece.lanes.length > 1 ? ' ' + L.name : ''}: ${e.steps} eighth notes${pulse ? `, ${pulse} quarter notes a minute` : ''}`,
+        title = `${clockTime(e.t)}${piece.lanes.length > 1 ? ' ' + L.name : ''}: ${Phase.count(e, e.steps)}${pulse ? `, ${pulse} quarter notes a minute` : ''}`,
         head = 30 + text.length * 25 + 26;
       if (y > TOP && y + head + (TOP + head + q.height * q.rows.length > END ? 2 : q.rows.length) * q.height > END)
         next();
