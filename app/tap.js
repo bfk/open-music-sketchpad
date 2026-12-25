@@ -337,13 +337,14 @@ const toKeep = name => ({
 const isKept = () => !!kept.name && on.size > 0 && Repo.hash(KeptLoop.text(toKeep(kept.name))) === kept.hash;
 const writeTabCopy = () =>
   stored(sessionStorage, 'tap', on.size ? JSON.stringify({ loop: toKeep(kept.name || 'Sketch'), kept, view }) : null);
+/* a loop kept in another repo is a sketch here */
 const openLoop = (q, from = { name: '', seen: [], hash: '' }, where = 'parts') => {
   meter = q.meter;
   measures = q.steps / KeptLoop.METERS[q.meter];
   on = new Set(q.on);
   parts = q.parts.map((d, i) => newPart(i, d));
   unfold = q.unfold;
-  kept = from;
+  kept = from.name && (from.repo || HOME_REPO) !== REPO ? { name: '', seen: [], hash: '' } : from;
   view = where;
   changed();
   say(
@@ -354,8 +355,11 @@ const listKept = async () => {
   const line = h => ($('list').innerHTML = `<li><p>${h}</p></li>`);
   if (!$('list').children.length) line('Asking GitHub');
   try {
+    $('where').innerHTML =
+      `In ${esc(REPO)}. ${connectLink('w-change', githubToken() || REPO !== HOME_REPO ? 'Change' : 'Connect to GitHub', '')}`;
+    await refreshRepoInfo();
     const names = (await github.loops()).sort();
-    if (!names.length) return line("None yet. When you like one, press Keep and it's saved in the repo.");
+    if (!names.length) return line("None yet. When you like one, press Keep and it's saved in your repo.");
     $('list').innerHTML = names
       .map(n => `<li><button data-loop="${esc(n)}">${esc(n.replace(/-/g, ' '))}</button></li>`)
       .join('');
@@ -369,7 +373,7 @@ const openKept = async file => {
       q = JSON.parse(text),
       wrong = KeptLoop.problems(q);
     if (wrong.length) throw Error(wrong[0]);
-    openLoop(q, { name: q.name, seen: [Repo.hash(text)], hash: Repo.hash(text) });
+    openLoop(q, { name: q.name, seen: [Repo.hash(text)], hash: Repo.hash(text), repo: REPO });
   } catch (e) {
     say("That loop won't open. " + (e.message || ''));
   }
@@ -378,10 +382,10 @@ const showKeep = () => {
   const box = $('keep-box'),
     ready = !!githubToken();
   box.innerHTML =
-    `<b>Keep this loop</b><p>${on.size} note${on.size > 1 ? 's' : ''} in ${meter}, ${parts.length} part${parts.length > 1 ? 's' : ''}${{ none: '', build: ', filling in', thin: ', emptying' }[unfold]}. It's saved in the repo, where anyone can see it. In the sketchpad, a loop's panel can load it.</p>` +
+    `<b>Keep this loop</b><p>${on.size} note${on.size > 1 ? 's' : ''} in ${meter}, ${parts.length} part${parts.length > 1 ? 's' : ''}${{ none: '', build: ', filling in', thin: ', emptying' }[unfold]}. It's saved in ${esc(REPO)}, and ${whoCanSee()}. In the sketchpad, a loop's panel can load it.</p>` +
     (ready
       ? `<form id="k-form"><label for="k-name">Name</label><input id="k-name" autocomplete="off" maxlength="50" value="${esc(kept.name)}"><p id="k-say" role="alert"></p><div class="acts"><button type="button" id="k-no">Cancel</button><button class="go">Keep</button></div></form>`
-      : `<p>Connect to GitHub once, and keeping takes one tap. This loop will still be here.</p>${tokenLink('Connect to GitHub')}<p id="k-say" role="alert"></p><div class="acts"><button type="button" id="k-no">Not now</button></div>`);
+      : `<p>Connect to GitHub once, and keeping takes one tap. This loop will still be here.</p>${connectLink('r-token', 'Connect to GitHub')}<p id="k-say" role="alert"></p><div class="acts"><button type="button" id="k-no">Not now</button></div>`);
   const tell = t => ($('k-say').textContent = t);
   $('k-no').onclick = () => $('keeping').close();
   if (ready)
@@ -408,7 +412,12 @@ const showKeep = () => {
               ? 'Someone has changed this loop since you opened it. Give yours another name.'
               : "There's already a loop with that name. Choose another.",
           );
-        kept = { name, seen: [...(own ? kept.seen : []), Repo.hash(text)].slice(-20), hash: Repo.hash(text) };
+        kept = {
+          name,
+          seen: [...(own ? kept.seen : []), Repo.hash(text)].slice(-20),
+          hash: Repo.hash(text),
+          repo: REPO,
+        };
         $('keeping').close();
         say(`Kept as ${name}.`);
         changed();
@@ -482,10 +491,16 @@ $('list').onclick = e => {
 };
 document.addEventListener('visibilitychange', () => document.hidden && running && halt());
 parts = [newPart(0)];
-try {
-  const w = JSON.parse(stored(sessionStorage, 'tap'));
-  if (!w || KeptLoop.problems(w.loop).length) throw 0;
-  openLoop(w.loop, w.kept, w.view);
-} catch {
+const asked = /^#([a-z0-9-]+)$/.exec(location.hash)?.[1]; // a link from the sketchpad's first screen
+if (asked) {
+  history.replaceState(null, '', location.pathname);
   startAgain();
-}
+  openKept(asked);
+} else
+  try {
+    const w = JSON.parse(stored(sessionStorage, 'tap'));
+    if (!w || KeptLoop.problems(w.loop).length) throw 0;
+    openLoop(w.loop, w.kept, w.view);
+  } catch {
+    startAgain();
+  }

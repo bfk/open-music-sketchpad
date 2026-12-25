@@ -10,7 +10,7 @@ test('links inside the documents go somewhere', () => {
 });
 test('buttons and menus the manual names are in the app', () => {
   const names = [...manual.matchAll(/\*\*Piece → ([^*]+)\*\*/g)].map(m => m[1]); assert.ok(names.length > 4);
-  for (const n of [...names, 'Try another', 'Open this draft', 'Generate', 'Change it partway', 'End where they meet', 'Work on this part alone', 'Start parts at different times', 'One at a time', 'Hear it', 'Copy and open GitHub', 'Set up one-tap saving', 'Copy a link to this piece', 'Forget token', 'Go back to this', 'Open a file', 'Save to a file']) { assert.ok(manual.includes(n), `the manual doesn't mention ${n}`); assert.ok(app.includes(n), `the app has no ${n}`); }
+  for (const n of [...names, 'Try another', 'Open this draft', 'Generate', 'Change it partway', 'End where they meet', 'Work on this part alone', 'Start parts at different times', 'One at a time', 'Hear it', 'Copy and open GitHub', 'Connect to GitHub', 'Change', 'Disconnect', 'Copy a link to this piece', 'Go back to this', 'Open a file', 'Save to a file']) { assert.ok(manual.includes(n), `the manual doesn't mention ${n}`); assert.ok(app.includes(n), `the app has no ${n}`); }
 });
 test('the typed notes in the manual can be read', () => {
   const N = require('../app/notation.js'), rows = manual.slice(manual.indexOf('### Typing instead'), manual.indexOf('## Loops')).split('\n').filter(l => l.startsWith('| `')); assert.ok(rows.length > 8);

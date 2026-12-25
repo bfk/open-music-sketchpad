@@ -1,5 +1,5 @@
 const { test, before, after } = require('node:test'), assert = require('node:assert');
-const { open, text } = require('./app.js');
+const { open, makeHub, text } = require('./app.js');
 const RIVER = 'pieces/river.json', files = { [RIVER]: text(RIVER), 'examples/ten-minutes.json': text('examples/ten-minutes.json') };
 const TOKEN = "localStorage.setItem('oms:token','github_pat_good')";
 let app; before(async () => { app = await open(); }); after(() => app.close());
@@ -64,7 +64,7 @@ test('the token has its own page, checks it with GitHub, and brings the work bac
   await p.fill('#token', 'ghp_wide'); await p.click('#t-form button'); assert.match(await p.see('#t-say'), /fine-grained/); assert.equal(await p.ask('githubToken()'), '');
   await p.fill('#token', 'github_pat_old'); await p.click('#t-form button'); await p.until("/refused/.test(document.querySelector('#t-say').textContent)"); assert.equal(await p.ask('githubToken()'), '');
   await p.fill('#token', GOOD); await p.click('#t-form button'); await p.until("location.pathname.endsWith('index.html') && typeof piece !== 'undefined' && !atHome"); await p.ready();
-  assert.equal(await p.ask('piece.title'), 'Not lost'); assert.equal(await p.ask('githubToken()'), GOOD); assert.equal(await saved(p), 'Save'); await p.click('#save'); await p.click('#r-forget'); assert.equal(await p.ask('githubToken()'), ''); await p.fine(); await p.close();
+  assert.equal(await p.ask('piece.title'), 'Not lost'); assert.equal(await p.ask('githubToken()'), GOOD); assert.equal(await saved(p), 'Save'); await p.fine(); await p.close();
 });
 test('password managers are told to leave every other page alone, and the token page only goes back to the app', async () => {
   for (const file of ['index.html', 'tap.html']) { const p = await app.page({ files, file }); assert.equal(await p.ask("document.body.hasAttribute('data-1p-ignore') && !document.querySelector('input[type=password]')"), true, file); await p.close(); }
@@ -79,8 +79,47 @@ test('pieces left in the browser by an earlier version can be rescued', async ()
   const old = JSON.parse(files[RIVER]); old.title = 'Old one';
   const p = await app.page({ files, before: `${TOKEN};if(!localStorage.getItem('done')){localStorage.setItem('done',1);localStorage.setItem('oms:r:a',${JSON.stringify(JSON.stringify({ id: 'a', kind: 'piece', title: 'Old one', len: 600, updated: 1, json: JSON.stringify(old) }))});localStorage.setItem('oms:h:a','[]')}` });
   assert.match(await p.see('#h-left'), /Old one/); await p.click('[data-open="a"]'); assert.equal(await p.ask('piece.title'), 'Old one'); assert.equal(await saved(p), 'Save');
-  await p.click('#save'); await p.click('#r-save'); await p.until('isSaved()'); await p.click('#back'); assert.equal(await p.see('#h-left'), null); assert.deepEqual((await p.ask('Object.keys(localStorage)')).sort(), ['done', 'oms:token']); await p.fine(); await p.close();
+  await p.click('#save'); await p.click('#r-save'); await p.until('isSaved()'); await p.click('#back'); assert.equal(await p.see('#h-left'), null); assert.deepEqual((await p.ask('Object.keys(localStorage)')).sort(), ['done', 'oms:repo-info', 'oms:token']); await p.fine(); await p.close();
 });
 test('when GitHub cannot be reached, the first screen says so and still lets you sketch', async () => {
   const p = await app.page({ files }); p.hub.down = true; await p.reload(); await p.until("!!document.querySelector('#h-retry')"); await p.click('#h-go'); assert.equal(await p.ask('atHome'), false); await p.click('#back'); p.hub.down = false; await p.click('#h-retry'); await p.until("!!document.querySelector('[data-repo=river]')"); await p.close();
+});
+
+/* ---------- which repo ---------- */
+const FRIEND = 'friend/open-music-sketchpad', PRIVATE = 'bfk/quiet';
+const world = () => makeHub(files, { others: [makeHub({ [RIVER]: files[RIVER].replace('"A River"', '"With words"') }, { name: FRIEND }), makeHub({ 'pieces/secret.json': files[RIVER].replace('"A River"', '"Secret"') }, { name: PRIVATE, private: true }), makeHub({ [RIVER]: files[RIVER] }, { name: 'else/where', mine: false })] });
+const on = (hub, n) => hub.others.find(h => h.name === n);
+const join = async (p, repo, token = 'github_pat_good') => { await p.ask("document.querySelector('#h-connect, #r-token').click()"); await p.until("location.pathname.endsWith('token.html')"); await p.ready(); await p.fill('#username', repo); if (token) await p.fill('#token', token); await p.click('#t-form button'); };
+const back = async p => { await p.until("location.pathname.endsWith('index.html')"); await p.ready(); };
+test('the first screen says which repo it is, and connecting to a private one lists and saves there', async () => {
+  const hub = world(), p = await app.page({ hub }); await p.until("document.querySelector('[data-repo=river]')"); assert.match(await p.see('#h-conn'), /bfk\/open-music-sketchpad\s+Public/); assert.match(await p.see('#h-conn'), /connect to GitHub/); assert.equal(await p.see('#h-leave'), null);
+  await join(p, 'https://github.com/bfk/quiet/tree/main'); await back(p); await p.until("document.querySelector('[data-repo=secret]')"); assert.match(await p.see('#h-conn'), /bfk\/quiet\s+Private/); assert.match(await p.see('#h-conn'), /can save here/);
+  await p.click('#h-go'); await p.click('#save'); assert.match(await p.ask("document.querySelector('#side').textContent"), /only people you share the repo with/); await p.fill('#r-name', 'draft'); await p.click('#r-save'); await p.until('isSaved()');
+  assert.ok(on(hub, PRIVATE).files['pieces/draft.json']); assert.equal(hub.files['pieces/draft.json'], undefined); assert.equal(await p.ask('location.hash'), '#bfk/quiet/draft');
+  await p.reload(); await p.until("source?.name === 'draft'"); assert.equal(await saved(p), 'Saved'); await p.click('#back'); await p.click('#h-leave'); await p.wait(200); await back(p); assert.match(await p.see('#h-conn'), /Disconnected/); assert.deepEqual(await p.ask("[githubToken(),REPO,localStorage.getItem('oms:repo')]"), ['', 'bfk/open-music-sketchpad', null]); await p.fine(); await p.close();
+});
+test('a wrong name, a hidden repo and an expired token are explained, and change nothing', async () => {
+  const p = await app.page({ hub: world(), file: 'token.html' }), say = async t => { await p.click('#t-form button'); await p.until(`/${t}/.test(document.querySelector('#t-say').textContent)`); };
+  await p.fill('#username', 'nonsense'); await say('look like a repo'); await p.fill('#username', PRIVATE); await say('needs a token'); await p.fill('#token', 'github_pat_old'); await say('refused'); await p.fill('#token', 'github_pat_good'); await p.fill('#username', 'no/body'); await say("find that repo");
+  p.hub.down = true; await say("be reached"); assert.deepEqual(await p.ask('Object.keys(localStorage)'), []); await p.close();
+});
+test("a repo you can't write to can be looked at, and says so", async () => {
+  const p = await app.page({ hub: world() }); await join(p, 'else/where'); await back(p); await p.until("document.querySelector('[data-repo=river]')"); assert.match(await p.see('#h-conn'), /can't save/);
+  await p.click('[data-repo=river]'); await p.until("source?.name === 'river'"); await edit(p); await p.click('#save'); await p.until("/said no/.test(document.querySelector('#msg').textContent)"); assert.equal(await saved(p), 'Save'); await p.close();
+});
+test("a link to a friend's version opens a copy, and saving never touches theirs", async () => {
+  const hub = world(), p = await app.page({ hub, before: TOKEN, at: FRIEND + '/river' }); await p.until("!atHome && piece.title === 'With words'"); assert.equal(await p.ask('source'), null); assert.equal(await saved(p), 'Save'); assert.equal(await p.ask('REPO'), 'bfk/open-music-sketchpad');
+  await p.click('#save'); await p.fill('#r-name', 'river'); await p.click('#r-save'); await p.until("document.querySelector('#r-clash')"); assert.equal(on(hub, FRIEND).saves.length, 0); assert.equal(hub.saves.length, 0); await p.fine(); await p.close();
+});
+test('changing repo with work open keeps the work, as something new', async () => {
+  const hub = world(), p = await app.page({ hub, before: "if(!localStorage.getItem('oms:repo-info'))" + TOKEN, at: 'river' }); await p.until("source?.name === 'river'"); await edit(p); const title = await p.ask('piece.title'), was = await p.ask('pieceHash()'); await p.ask("stored(localStorage,'token',null)"); await p.click('#save'); await p.wait(200); await p.ask("openSavePanel()");
+  await join(p, FRIEND); await back(p); await p.until('!atHome'); assert.deepEqual(await p.ask('[piece.title,pieceHash(),source,REPO]'), [title, was, null, FRIEND]); assert.equal(await saved(p), 'Save'); assert.equal(hub.saves.length, 0); await p.fine(); await p.close();
+});
+test('copied links name the repo when they need to', async () => {
+  const clip = "navigator.clipboard.writeText=async t=>{window.copied=t};" + TOKEN + ";"; for (const [repo, end] of [[null, '/#river'], [FRIEND, '/#' + FRIEND + '/river']]) {
+    const p = await app.page({ hub: world(), before: clip + (repo ? `localStorage.setItem('oms:repo','${repo}')` : '') }); await p.until("document.querySelector('[data-repo=river]')"); await p.click('[data-repo=river]'); await p.until("source?.name === 'river'"); await p.ask('openSavePanel()'); await p.click('#r-link'); assert.ok((await p.ask('copied')).endsWith('/open-music-sketchpad' + end), await p.ask('copied')); assert.equal(await p.ask("/Score and parts/.test(document.querySelector('#side').textContent)"), !repo); await p.close();
+  }
+});
+test('kept loops are listed on the first screen, and open in Tap a loop', async () => {
+  const loop = { v: 1, name: 'Bus stop', meter: '4/4', steps: 16, on: [0, 3], parts: [0, -2], unfold: 'none' }, p = await app.page({ files: { ...files, 'loops/bus-stop.json': JSON.stringify(loop) } }); await p.until("document.querySelector('#h-loops a')"); await p.click('#h-loops a'); await p.until("location.pathname.endsWith('tap.html') && typeof on !== 'undefined' && on.size === 2"); assert.equal(await p.ask('kept.name'), 'Bus stop'); await p.fine(); await p.close();
 });

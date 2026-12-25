@@ -50,3 +50,11 @@ test('kept loops have their own folder, and are never overwritten by accident', 
 test('nothing that looks like a GitHub token is ever sent', async () => {
   const h = hub(), r = Repo.make('a/b', h.get, () => 't'), bad = 'github_pat_' + 'A1b2'.repeat(12); await assert.rejects(r.save('river', `{"d":"${bad}"}`, 'm'), /GitHub token in this/); await assert.rejects(r.keepLoop('x', 'fine', bad), /GitHub token in this/); assert.equal(h.calls.length, 0);
 });
+test('a repo can be typed or pasted, and nothing odd gets through', () => {
+  for (const [a, b] of [['bfk/x', 'bfk/x'], [' https://github.com/bfk/open-music/tree/main?x#y ', 'bfk/open-music'], ['github.com/a/b.git', 'a/b'], ['www.github.com/a/b/', 'a/b']]) assert.equal(Repo.parse(a), b, a);
+  for (const a of ['', 'bfk', 'a/..', '../a', 'https://example.com/a/b', 'a b/c', '/a/b', 'a/b c']) assert.equal(Repo.parse(a), null, a);
+});
+test('it uses the repo\'s own main branch, and an empty repo has no pieces', async () => {
+  const asked = [], get = async (u, o = {}) => { asked.push([o.method || 'GET', u, o.body]); return u.includes('git/trees') ? { ok: false, status: 409 } : u.includes('contents') && !o.method ? { ok: false, status: 404 } : { ok: true, json: async () => ({ full_name: 'a/b', private: true, default_branch: 'trunk', permissions: { push: true } }) }; };
+  const r = Repo.make('a/b', get, () => 't', () => 'trunk'); assert.deepEqual(await r.about(), { repo: 'a/b', private: true, canSave: true, branch: 'trunk' }); assert.equal(asked[0][1], 'https://api.github.com/repos/a/b'); assert.deepEqual(await r.list(), []); await r.save('x', '{}', 'm'); assert.equal(JSON.parse(asked.at(-1)[2]).branch, 'trunk'); assert.ok(asked.every(q => !q[1].includes('main'))); assert.match(r.page('x', true), /edit\/trunk/);
+});
