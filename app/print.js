@@ -20,7 +20,7 @@ const stripSvg = () =>
     const p = makeTimeMap(10, piece.lanes),
       W = Math.ceil(p.W),
       H = piece.lanes.length * PART_HEIGHT;
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W + 120} ${H + 84}" width="${W + 120}" height="${H + 84}" ${FONT}><rect width="100%" height="100%" fill="#fff"/>${piece.lanes.map((l, i) => textAt(4, 84 + i * PART_HEIGHT + 20, l.name, 'font-size="14" font-weight="700"')).join('')}<g transform="translate(110 0)">${drawBands(p, PRINT)}<g transform="translate(0 84)">${drawParts(p, PRINT)}</g></g></svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W + 120} ${H + PRINT_TOP}" width="${W + 120}" height="${H + PRINT_TOP}" ${FONT}><rect width="100%" height="100%" fill="#fff"/>${piece.lanes.map((l, i) => textAt(4, PRINT_TOP + i * PART_HEIGHT + 20, l.name, 'font-size="14" font-weight="700"')).join('')}<g transform="translate(110 0)">${drawBands(p, PRINT)}<g transform="translate(0 ${PRINT_TOP})">${drawParts(p, PRINT)}</g></g></svg>`;
   });
 /* Draw with only some staves, then put the piece back */
 const withParts = (ids, f) => {
@@ -73,8 +73,9 @@ const pagesReading = (which, read, oct, hide, names) =>
           () => layOutPages(true, read, oct, hide, names),
         )
       : layOutPages(false, '', 'auto', hide);
-/* Where each line of the score ends: as much as fits, at a barline, and never through a box */
-const lineBreaks = (W, m) => {
+/* Where each line of the score ends: as much as fits, at a barline, and never through a box.
+   Where a section starts near the end of a line, the line ends there, stretched or squeezed a little to fit. */
+const breakAt = (W, m) => {
   const T = totalTime(),
     out = [],
     st = piece.ev
@@ -88,9 +89,14 @@ const lineBreaks = (W, m) => {
   while (a < T - 0.01 && out.length < 600) {
     const xa = m.edge(a);
     let z = T;
-    if (m.W - xa > W)
+    if (m.W - xa > W * 1.05)
       for (let i = 0; i < 12; i++) {
-        if (!i) z = m.t(xa + W);
+        if (!i) {
+          const near = sectionSpans()
+            .map(q => q.t)
+            .filter(t => t > a + 0.05 && m.edge(t) - xa > W * 0.76 && m.edge(t) - xa < W * 1.05);
+          z = near.length ? near.at(-1) : m.t(xa + W);
+        }
         const was = z,
           q = st.find(q => q.e.t < z - 0.01 && q.e.t + q.e.d > z + 0.01);
         if (q) {
@@ -119,6 +125,17 @@ const lineBreaks = (W, m) => {
   }
   return out;
 };
+/* If that leaves a scrap for the last line, shorter lines before it give it more to hold */
+const lineBreaks = (W, m) => {
+  const all = breakAt(W, m),
+    scrap = q => q.length > 1 && m.W - m.edge(q.at(-1)[0]) < W * 0.25;
+  if (scrap(all))
+    for (const f of [0.96, 0.92, 0.88, 0.84]) {
+      const q = breakAt(W * f, m);
+      if (q.length === all.length && !scrap(q)) return q;
+    }
+  return all;
+};
 const layOutPages = (one, read, oct, hide, ins = []) => {
   const pg = [],
     n = piece.lanes.length,
@@ -126,9 +143,9 @@ const layOutPages = (one, read, oct, hide, ins = []) => {
       ? n > 3
         ? 1.15
         : 1.5
-      : ((two, full) => (two >= 0.62 ? Math.min(1.1, two) : Math.min(1, full)))(
-          (PAGE_HEIGHT - 110) / (2 * (n * PART_HEIGHT + 84) + 44),
-          (PAGE_HEIGHT - 110) / (n * PART_HEIGHT + 84),
+      : ((two, full) => (two >= 0.6 ? Math.min(1.1, two) : Math.min(1, full)))(
+          (PAGE_HEIGHT - 110) / (2 * (n * PART_HEIGHT + PRINT_TOP) + 44),
+          (PAGE_HEIGHT - 110) / (n * PART_HEIGHT + PRINT_TOP),
         ),
     W = (PAGE_WIDTH - 2 * PAGE_MARGIN) / k - LABEL_COLUMN,
     SY = one ? 45 : Math.round(clamp(75 / (k / 0.8), 45, 90)),
@@ -136,106 +153,46 @@ const layOutPages = (one, read, oct, hide, ins = []) => {
     rd = Notation.READ.find(q => q.id === read);
   const V = l => (one && read && l.clef ? Notation.reading(read, l, oct) : null);
   // a lane at a time, since each may be read differently
-  let f =
-    `<rect width="${PAGE_WIDTH}" height="${PAGE_HEIGHT}" fill="#fff"/>` +
-    textAt(PAGE_MARGIN, 150, piece.title, 'font-size="64" font-weight="700"') +
-    textAt(
-      PAGE_MARGIN,
-      200,
-      (piece.by ? piece.by + '   ' : '') + (one ? name + ', ' : 'for open ensemble, ') + totalLabel(),
-      'font-size="26"',
-    ) +
-    textAt(
-      PAGE_MARGIN,
-      234,
-      one && ins.length
-        ? 'For ' + ins.join(', ') + (read && rd.dm ? `, written in ${rd.label.split(':')[0]}` : '')
-        : one && read
-          ? 'Written for ' + rd.label.replace(': ', ' (') + (rd.label.includes(': ') ? ')' : '')
-          : 'In concert pitch',
-      'font-size="22"',
-    );
-  let y = 300;
-  f += textAt(PAGE_MARGIN, y, one ? 'Your part' : 'Parts', 'font-size="28" font-weight="700"');
-  piece.lanes.forEach(l => {
-    y += 38;
-    const v = V(l),
-      t = v?.clef || l.clef;
-    f +=
-      textAt(PAGE_MARGIN, y, l.name, 'font-size="22" font-weight="700"') +
-      textAt(
-        PAGE_MARGIN + 190,
-        y,
-        (l.who || 'Open') +
-          (l.players ? ` (${l.players})` : '') +
-          (l.kind === 'pitch' || l.kind === 'keys'
-            ? `. ${t[0].toUpperCase() + t.slice(1)} clef, ${noteName(l.lo + (v?.dm || 0))} to ${noteName(l.hi + (v?.dm || 0))}`
-            : ''),
-        'font-size="22"',
-      );
-  });
-  if (one && read)
-    for (const q of wrapWords('Play in any octave that suits your instrument.', 74)) {
-      y += 32;
-      f += textAt(PAGE_MARGIN, y, q, 'font-size="20"');
-    }
-  if (one) {
-    if (piece.ev.some(e => e.type === 'loop'))
-      f +=
-        textAt(PAGE_MARGIN, y + 70, 'Loops', 'font-size="28" font-weight="700"') +
-        textAt(PAGE_MARGIN, y + 108, 'Every loop you play is written out on the next page.', 'font-size="22"');
-  }
-  y = 300;
-  const X = 960;
-  f += textAt(X, y, 'Sections', 'font-size="28" font-weight="700"');
-  for (const q of sectionSpans()) {
-    y += 38;
-    if (y > PAGE_HEIGHT - 440) break;
-    f +=
-      `<rect x="${X}" y="${y - 18}" width="22" height="22" fill="${SECTION_COLOURS[q.s.col]}"/>` +
-      textAt(X + 34, y, clockTime(q.t) + '  ' + q.s.name, 'font-size="22" font-weight="700"') +
-      textAt(
-        X + 34 + (clockTime(q.t).length + q.s.name.length) * 13 + 34,
-        y,
-        (q.s.open ? 'open, about ' + formatTime(q.s.d) + '; ' : '') +
-          q.s.pulse.map(p => p.bpm || 'no pulse').join(', then '),
-        'font-size="20" fill="#645e66"',
-      );
-    if (q.s.note) {
-      y += 28;
-      f += textAt(X + 34, y, q.s.note.slice(0, 70), 'font-size="20"');
-    }
-  }
-  f += textAt(PAGE_MARGIN, PAGE_HEIGHT - 388, 'Signs', 'font-size="28" font-weight="700"');
-  [
-    ['Line', 'follow the shape; height is pitch within the part'],
-    ['Wedge', 'one held tone; thickness is loudness'],
-    ['Dots, dashes, crosses', 'short notes, brushed notes, noises; scatter them freely'],
-    ['Lines that part and join', 'groups drifting apart; a ring marks where they meet'],
-    ['Stacked notes', 'play them together, or choose as the words say; hold to the end of the wedge'],
-    ['Strip above the parts', 'the pulse, in quarter notes a minute. No pulse: watch the time and the conductor'],
-    ['Box with arrow', 'repeat the notes as instructed until the arrow ends'],
-    ['Black triangle', 'conductor cue'],
-    ['Open section', 'no fixed length: arrows mean keep going until the cue. The times then start again from 0:00'],
-    ['High, Middle, Low', 'choose your own notes for each line, and keep to them'],
-    ['Crosses on a staff', 'follow the shape, on any pitches'],
-  ].forEach(
-    (q, i) =>
-      (f +=
-        textAt(PAGE_MARGIN, PAGE_HEIGHT - 354 + i * 30, q[0], 'font-size="20" font-weight="700"') +
-        textAt(PAGE_MARGIN + 250, PAGE_HEIGHT - 354 + i * 30, q[1], 'font-size="20"')),
-  );
-  pg.push(f);
-  const footer = () =>
+  const footer = (n = pg.length + 1) =>
     textAt(
       PAGE_WIDTH - PAGE_MARGIN,
       PAGE_HEIGHT - 30,
-      piece.title +
-        (one ? ', ' + name + (ins.length ? ' (' + ins.join(', ') + ')' : '') : '') +
-        '   ' +
-        (pg.length + 1),
+      piece.title + (one ? ', ' + name + (ins.length ? ' (' + ins.join(', ') + ')' : '') : '') + '   ' + n,
       'font-size="16" text-anchor="end"',
     );
+  pg.push(
+    ...frontPages({
+      one,
+      footer,
+      heading: [
+        piece.by,
+        (one ? name + ', ' : 'For open ensemble, ') + totalLabel(),
+        one && ins.length
+          ? 'For ' + ins.join(', ') + (read && rd.dm ? `, written in ${rd.label.split(':')[0]}` : '')
+          : one && read
+            ? 'Written for ' + rd.label.replace(': ', ' (') + (rd.label.includes(': ') ? ')' : '')
+            : 'In concert pitch',
+      ],
+      parts: piece.lanes.map(l => {
+        const v = V(l),
+          t = v?.clef || l.clef;
+        return [
+          l.name,
+          (l.who || 'Open') +
+            (l.players ? ` (${l.players})` : '') +
+            (l.kind === 'pitch' || l.kind === 'keys'
+              ? `. ${t[0].toUpperCase() + t.slice(1)} clef, ${noteName(l.lo + (v?.dm || 0))} to ${noteName(l.hi + (v?.dm || 0))}`
+              : ''),
+        ];
+      }),
+      more: [
+        ...(one && read ? [['', 'Play in any octave that suits your instrument.']] : []),
+        ...(one && piece.ev.some(e => e.type === 'loop')
+          ? [['Loops', 'Every loop you play is written out after this, under Your loops.']]
+          : []),
+      ],
+    }),
+  );
   if (one) for (const q of loopPages(V)) pg.push(q + footer());
   let o = '',
     oy = 0;
@@ -253,13 +210,13 @@ const layOutPages = (one, read, oct, hide, ins = []) => {
   const clefAt = (l, q) => {
     const v = V(l),
       c = v?.clef || l.clef;
-    return c ? symbolAt(c, LABEL_COLUMN - 34, 84 + q * PART_HEIGHT + 66, 0.026, PRINT.ink) : '';
+    return c ? symbolAt(c, LABEL_COLUMN - 34, PRINT_TOP + q * PART_HEIGHT + 66, 0.026, PRINT.ink) : '';
   };
   const m = makeTimeMap(W / SY, piece.lanes, piece.ev, totalTime(), STAFF_SPACE, one && read ? V : null);
   for (const [a, z] of lineBreaks(W, m)) {
     const busy = piece.lanes.filter(l => piece.ev.some(e => e.lane === l.id && e.t < z - 0.05 && e.t + e.d > a + 0.05)),
       keep = hide ? (busy.length ? busy : piece.lanes.slice(0, 1)) : piece.lanes,
-      sH = keep.length * PART_HEIGHT + 84;
+      sH = keep.length * PART_HEIGHT + PRINT_TOP;
     if (oy && oy + sH > room) flush();
     const end = z >= totalTime() - 0.01,
       w0 = (end ? m.W : m.edge(z)) - m.edge(a),
@@ -273,26 +230,26 @@ const layOutPages = (one, read, oct, hide, ins = []) => {
             .map((l, q) => {
               reading = V(l);
               try {
-                return `<g transform="translate(0 ${84 + q * PART_HEIGHT})">${withParts([l.id], () => drawParts(p, PRINT, a, z))}</g>`;
+                return `<g transform="translate(0 ${PRINT_TOP + q * PART_HEIGHT})">${withParts([l.id], () => drawParts(p, PRINT, a, z))}</g>`;
               } finally {
                 reading = null;
               }
             })
             .join('')
-        : `<g transform="translate(0 84)">${withParts(ids, () => drawParts(p, PRINT, a, z))}</g>`;
+        : `<g transform="translate(0 ${PRINT_TOP})">${withParts(ids, () => drawParts(p, PRINT, a, z))}</g>`;
     o += `<g transform="translate(0 ${oy})">${keep
       .map(
         (l, q) =>
           wrapWords(l.name, 13)
-            .map((t, i) => textAt(0, 84 + q * PART_HEIGHT + 22 + i * 18, t, 'font-size="16" font-weight="700"'))
+            .map((t, i) => textAt(0, PRINT_TOP + q * PART_HEIGHT + 22 + i * 18, t, 'font-size="16" font-weight="700"'))
             .join('') +
           (l.who && !one
             ? wrapWords(l.who, 15)
-                .slice(0, 2)
+                .slice(0, 3)
                 .map((t, i) =>
                   textAt(
                     0,
-                    84 + q * PART_HEIGHT + 40 + wrapWords(l.name, 13).length * 14 - 14 + i * 15,
+                    PRINT_TOP + q * PART_HEIGHT + 40 + wrapWords(l.name, 13).length * 14 - 14 + i * 15,
                     t,
                     'font-size="12" fill="#645e66"',
                   ),
