@@ -43,3 +43,7 @@ test('names and repos', () => {
   assert.equal(Repo.slug('Río Fáilte: A River!'), 'rio-failte-a-river'); assert.equal(Repo.slug('…'), 'untitled');
   assert.equal(Repo.which({ hostname: 'bfk.github.io', pathname: '/open-music-sketchpad/app/' }, 'z/z'), 'bfk/open-music-sketchpad'); assert.equal(Repo.which({ hostname: 'localhost', pathname: '/app/' }, 'z/z'), 'z/z');
 });
+test('kept loops have their own folder, and are never overwritten by accident', async () => {
+  const h = hub(), r = Repo.make('a/b', h.get, () => 't'); assert.ok((await r.keepLoop('bus', 'one', 'm')).saved); assert.equal(h.files['loops/bus.json'].text, 'one'); assert.deepEqual(await r.loops(), ['bus']); assert.deepEqual(await r.list(), []);
+  assert.equal(await r.readLoop('bus'), 'one'); assert.ok((await r.keepLoop('bus', 'two', 'm')).conflict); assert.ok((await r.keepLoop('bus', 'two', 'm', [Repo.hash('one')])).saved);
+});

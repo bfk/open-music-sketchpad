@@ -27,6 +27,18 @@ Pitches are concert pitch. In lines, held tones and clouds, height runs from 0 a
 
 `gen: 1` marks an event that was generated and not touched since.
 
+## Kept loops
+
+**Keep** in Tap a loop saves one file, at `loops/<name>.json`. The rules are in [app/kept-loop.js](app/kept-loop.js).
+
+| Field | What it holds |
+|---|---|
+| `v` | Format number, 1 |
+| `name`, `meter` | Its name and time signature |
+| `steps`, `on` | Its length and its notes, in sixteenths |
+| `parts` | Each part's loop length, as a difference from `steps` in sixteenths. The first is 0 |
+| `unfold` | `"none"`, `"build"` or `"thin"` |
+
 ## Changing the format
 
 The app reads this format, and converts the one before it with [app/upgrade.js](app/upgrade.js), so that pieces saved to a file still open. That file holds one step and is replaced each time. A breaking change is one pull request that:

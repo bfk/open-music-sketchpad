@@ -14,7 +14,8 @@
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 50) || 'untitled';
-  const file = n => `pieces/${n}.json`;
+  const file = n => `pieces/${n}.json`,
+    loopFile = n => `loops/${n}.json`;
   const enc = t => {
     let s = '';
     for (const b of new TextEncoder().encode(t)) s += String.fromCharCode(b);
@@ -40,8 +41,8 @@
           401: 'GitHub refused the token. It may have expired.',
           403: "GitHub said no. The token may not allow writing to this repo, or you've hit its hourly limit.",
           404: 'Not found on GitHub, or the token does not cover this repo.',
-          409: 'The piece changed on GitHub while saving. Try again.',
-          422: 'The piece changed on GitHub while saving. Try again.',
+          409: 'It changed on GitHub while saving. Try again.',
+          422: 'It changed on GitHub while saving. Try again.',
         }[r.status] || `GitHub answered ${r.status}.`,
       );
       e.status = r.status;
@@ -57,6 +58,17 @@
         throw e;
       }
     };
+    /* seen: hashes of the versions this copy came from or saved. Anything else on GitHub is somebody's newer work, so stop. */
+    const write = async (path, text, message, seen = []) => {
+      const now = await read(path);
+      if (now && hash(now.text) === hash(text)) return { same: true };
+      if (now && !seen.includes(hash(now.text))) return { conflict: true, text: now.text };
+      const q = await call('contents/' + path, {
+        method: 'PUT',
+        body: JSON.stringify({ message, branch: 'main', content: enc(text), ...(now ? { sha: now.sha } : {}) }),
+      });
+      return { saved: true, url: q.commit?.html_url };
+    };
     return {
       repo,
       read,
@@ -71,24 +83,20 @@
           .map(q => /^(pieces|examples)\/([^/]+)\.json$/.exec(q.path))
           .filter(Boolean)
           .map(m => ({ name: m[2], file: m[0], example: m[1] === 'examples' })),
-      /* seen: hashes of the versions this copy came from or saved. Anything else on GitHub is somebody's newer work, so stop. */
-      save: async (name, text, message, seen = []) => {
-        const now = await read(file(name));
-        if (now && hash(now.text) === hash(text)) return { same: true };
-        if (now && !seen.includes(hash(now.text))) return { conflict: true, text: now.text };
-        const q = await call('contents/' + file(name), {
-          method: 'PUT',
-          body: JSON.stringify({ message, branch: 'main', content: enc(text), ...(now ? { sha: now.sha } : {}) }),
-        });
-        return { saved: true, url: q.commit?.html_url };
-      },
+      save: (name, ...rest) => write(file(name), ...rest),
+      loops: async () =>
+        (await call('git/trees/main?recursive=1')).tree
+          .map(q => /^loops\/([^/]+)\.json$/.exec(q.path)?.[1])
+          .filter(Boolean),
+      readLoop: async name => (await read(loopFile(name)))?.text,
+      keepLoop: (name, ...rest) => write(loopFile(name), ...rest),
       page: (name, exists) =>
         exists
           ? `https://github.com/${repo}/edit/main/${file(name)}`
           : `https://github.com/${repo}/new/main?filename=${encodeURIComponent(file(name))}`,
     };
   };
-  const api = { hash, slug, file, enc, dec, which, make };
+  const api = { hash, slug, file, loopFile, enc, dec, which, make };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Repo = api;
 })(typeof self !== 'undefined' ? self : this);

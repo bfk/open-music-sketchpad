@@ -18,3 +18,7 @@ test('broken pieces are described', () => {
   assert.match(o, /no part called nobody/); assert.match(o, /pts/); assert.match(o, /used twice/);
 });
 test('tidying changes nothing but the order', () => { const p = good(), n = JSON.parse(Format.text(p)); assert.equal(n.ev.length, p.ev.length); assert.deepEqual(n.lanes, p.lanes); assert.deepEqual(n.sections, p.sections); });
+test('every kept loop can be opened, and is named after its file', () => {
+  const K = require('../app/kept-loop.js'), Repo = require('../app/repo.js'), dir = path.join(T.ROOT, 'loops'); if (!fs.existsSync(dir)) return;
+  for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.json'))) { const q = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); assert.deepEqual(K.problems(q), [], f); assert.equal(Repo.slug(q.name) + '.json', f); }
+});

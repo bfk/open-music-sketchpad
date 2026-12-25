@@ -11,6 +11,7 @@ Open music sketchpad is for sketching music that mixes drawing with ordinary not
 - [Putting music on the page](#putting-music-on-the-page)
 - [Writing notes](#writing-notes)
 - [Loops](#loops)
+- [Tap a loop](#tap-a-loop)
 - [Parts and instruments](#parts-and-instruments)
 - [Listening and checking](#listening-and-checking)
 - [Saving and sharing](#saving-and-sharing)
@@ -209,6 +210,20 @@ A loop is a short rhythm that players repeat. Split into groups, they slide out 
 The loop stays the same length the whole time, and the players keep counting through the rests.
 
 On the page, the groups' lines part and rejoin. A ring marks where they meet, and **End where they meet** stops the loop there. **What players are told** shows the wording and the lines they'll see. Each printed part has pages that write out all its loops this way. A loop of more than 20 notes is too long for the box in the score, so it's only written out there.
+
+## Tap a loop
+
+A scratch pad for rhythms, made for a phone. A phone opens it straight away, and the score sketchpad is one link away. On anything bigger, it's **Tap a loop** on the first screen.
+
+1. Pick a time signature and a length: one, two or four measures. Tap **Start** and listen for the count.
+2. Tap your rhythm on the pad. It lands on the nearest sixteenth note and repeats straight away, so you can add to it each time round. Tap a box to add or take out a note. The shaded boxes are eighth notes.
+3. Tap **Next** to hear a second part play the same rhythm on a loop of a different length. **Add a part** brings in more, up to four. **Shorter** and **Longer** move by a sixteenth.
+4. **Fill in the rhythm** starts everyone together on one note and adds the rest one at a time. **Empty the rhythm** takes them away.
+5. **Keep** gives it a name and saves it in the repo's `loops` folder, where anyone can see it. Until then it's a sketch, and closing the tab loses it. The first time, it asks for a [GitHub token](#setting-up-one-tap-saving).
+
+To use one in a score, draw a loop, then choose from **Use a loop you kept** in its panel. It takes on the rhythm, the parts and the filling in. It keeps its own notes, place and length, and plays at the score's pulse. Its parts all start together, even if you brought them in one at a time.
+
+It always plays at 84 quarter notes a minute. If your notes land late, try the phone's speaker, since Bluetooth headphones add a delay.
 
 ## Parts and instruments
 

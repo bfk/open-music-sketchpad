@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Open music sketchpad</title>
+<script>if(!location.hash&&!/[?&]score\b/.test(location.search)&&Math.min(screen.width,screen.height)<500)location.replace('tap.html')</script>
 <script>if(/\.github\.io$/.test(location.hostname)){const m=document.createElement('meta');m.httpEquiv='Content-Security-Policy';m.content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'";document.head.append(m)}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
@@ -31,6 +32,7 @@
   <div class="new">
     <h2>Open music sketchpad</h2>
     <a id="h-man" target="_blank" rel="noopener">Read the manual</a>
+    <a id="h-tap" href="tap.html">Tap a loop</a>
     <div class="pre"><svg id="h-pre" class="art" role="img" aria-label="Preview of the draft"></svg></div>
     <div class="bar"><p id="h-say"></p><button id="h-again">Try another</button><button id="h-go" class="go">Open this draft</button></div>
     <h3>Start from a story</h3>
@@ -84,6 +86,9 @@
 <script src="print.js"></script>
 <script src="sound.js"></script>
 <script src="drafts.js"></script>
+<script src="github.js"></script>
+<script src="kept-loop.js"></script>
+<script src="kept-loops.js"></script>
 <script src="saving.js"></script>
 <script src="home.js"></script>
 <script src="start.js"></script>

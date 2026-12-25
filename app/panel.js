@@ -280,6 +280,7 @@ const showPanel = () => {
         now = pulseAt(e.t);
       h +=
         (now ? '' : "<p>There's no pulse here to count against. Set one in the Pulse strip above the parts.</p>") +
+        `<label for="i-kept">Use a loop you kept</label><select id="i-kept"><option value="">${keptLoops ? (keptLoops.length ? 'Choose one' : 'None kept yet') : 'Asking GitHub'}</option>${(keptLoops || []).map(n => `<option value="${esc(n)}">${esc(n.replace(/-/g, ' '))}</option>`).join('')}</select>` +
         `<label>Pattern, in ${e.unit === 16 ? 'sixteenth' : 'eighth'} notes</label><div class="pcs steps">${Array.from({ length: e.steps }, (_, i) => `<button data-st="${i}" aria-pressed="${e.on.includes(i)}">${i + 1}</button>`).join('')}</div>` +
         choiceField(
           'i-steps',
@@ -454,6 +455,8 @@ const showPanel = () => {
         n.lens = [0, 1, 2, 3].map(g => n.steps + g);
         re();
       });
+      loadKeptLoops().then(changed => changed && $('i-kept') && re());
+      $('i-kept').onchange = () => useKeptLoop(e.id, $('i-kept').value);
       bind('i-unit', v => {
         setLoopUnit(E(), +v);
         re();
