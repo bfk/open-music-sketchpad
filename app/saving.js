@@ -118,7 +118,7 @@ document.addEventListener('visibilitychange', checkHandover);
 const savePanel = () => {
   const name = saveConflict?.name || source?.name || Repo.slug(piece.title),
     has = !!githubToken();
-  let h = `<h3 id="r-box">Save to ${esc(REPO)}</h3><p>${
+  let h = `<h3 id="r-box">Save</h3><p>${
     isSaved()
       ? `Saved in <b>pieces/${esc(source.name)}</b>.`
       : source
@@ -135,12 +135,19 @@ const savePanel = () => {
       textField('r-msg', 'What changed', '', 'placeholder="Optional"') +
       `<div class="acts"><button id="r-save" class="go">Save</button></div>`;
   else
-    h += `<p>Connect to GitHub once, and saving takes one tap.</p><div class="acts">${connectLink('r-token', 'Connect to GitHub')}</div><p>Or do it by hand. ${
-      source ? 'On GitHub, select everything, paste, then commit.' : 'On GitHub, paste, then commit.'
-    } Come back here afterwards, and this will show it's saved.</p><div class="acts"><a id="r-hand" class="btn plain" target="_blank" rel="noopener" href="#">Copy and open GitHub</a></div>`;
+    h +=
+      `<p>Connect to GitHub once, and saving takes one tap.</p><div class="acts">${connectLink('r-token', 'Connect to GitHub')}</div>` +
+      fold(
+        'r-other',
+        'Save without connecting',
+        '<div class="acts tight"><a id="r-hand" class="btn plain" target="_blank" rel="noopener" href="#">Copy and open GitHub</a></div>',
+        {
+          hint: `${source ? 'On GitHub, select everything, paste, then commit.' : 'On GitHub, paste, then commit.'} Come back here afterwards, and this will show it's saved.`,
+        },
+      );
   if (source)
-    h += `<div class="acts"><button id="r-link">Copy a link to this piece</button>${REPO === HOME_REPO ? `<a class="btn" target="_blank" rel="noopener" href="https://github.com/${esc(REPO)}/tree/scores/${esc(source.name)}">Score and parts</a>` : ''}</div>
-      <h3>Earlier versions</h3><p>Every save is kept on GitHub.</p><div id="r-past"><div class="acts"><button id="r-list">Show earlier versions</button></div></div>`;
+    h += `<div class="acts"><button id="r-link">Copy a link to this piece</button>${REPO === HOME_REPO ? `<a class="btn plain" target="_blank" rel="noopener" href="https://github.com/${esc(REPO)}/tree/scores/${esc(source.name)}">Score and parts</a>` : ''}</div>
+      <div id="r-past"><div class="acts tight"><button id="r-list">Show earlier versions</button></div></div>`;
   return h;
 };
 const bindSavePanel = () => {

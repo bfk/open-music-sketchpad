@@ -49,7 +49,7 @@ test('earlier versions come from GitHub, and can be undone', async () => {
   await p.click('#r-past li:last-child [data-past]'); await p.until("piece.title==='A River'"); assert.equal(await saved(p), 'Save'); await p.click('#undo'); assert.equal(await p.ask('piece.title'), 'A River!'); assert.equal(await saved(p), 'Saved'); await p.fine(); await p.close();
 });
 test('without a token, pasting into GitHub by hand is noticed', async () => {
-  const p = await app.page({ files, at: 'river', before: "navigator.clipboard.writeText=async t=>{window.copied=t};document.addEventListener('click',e=>e.target.id==='r-hand'&&e.preventDefault())" }); await p.until("source?.name==='river'"); await edit(p); await p.click('#save');
+  const p = await app.page({ files, at: 'river', before: "navigator.clipboard.writeText=async t=>{window.copied=t};document.addEventListener('click',e=>e.target.id==='r-hand'&&e.preventDefault())" }); await p.until("source?.name==='river'"); await edit(p); await p.click('#save'); await p.click('#r-other summary');
   assert.match(await p.ask("document.querySelector('#r-hand').href"), /edit\/main\/pieces\/river\.json$/); await p.click('#r-hand'); assert.equal(await saved(p), 'Save');
   p.hub.put(RIVER, await p.ask('copied') + '\n', 'By hand'); await p.ask("document.dispatchEvent(new Event('visibilitychange'))"); await p.until('isSaved()'); await p.fine(); await p.close();
 });

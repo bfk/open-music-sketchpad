@@ -27,15 +27,17 @@ const TOOLS = [
   ['poem', 'Poem', '<path d="M4 3v14M9 5h15M9 10h11M9 15h14"/>'],
   ['sample', 'Sample', '<path d="M3 8v4M7 5v10M11 2v16M15 6v8M19 4v12M23 8v4"/>'],
   ['cue', 'Cue', '<path d="M8 3h12l-6 10z" fill="currentColor"/><path d="M14 13v6"/>'],
-  ['note', 'Note', '<path d="M7 4h14M14 4v13"/>'],
+  ['note', 'Text', '<path d="M7 4h14M14 4v13"/>'],
 ];
+/* Pointing, drawing, writing notes, and everything around the notes */
+const TOOL_BREAKS = ['line', 'cell', 'poem'];
 $('tools').innerHTML = TOOLS.map(
   t =>
-    `<button data-tool="${t[0]}"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`,
+    `${TOOL_BREAKS.includes(t[0]) ? '<i></i>' : ''}<button data-tool="${t[0]}"><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${t[2]}</svg>${t[1]}</button>`,
 ).join('');
 const setTool = t => {
   tool = t;
-  for (const b of $('tools').children) b.setAttribute('aria-pressed', b.dataset.tool === t);
+  for (const b of $('tools').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.tool === t);
   $('score').classList.toggle('drawing', t !== 'select');
 };
 $('tools').onclick = e => {

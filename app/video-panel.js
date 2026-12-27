@@ -33,12 +33,12 @@ const clipFields = (starts, id) =>
           ...(c ? [[esc(c.file), esc(c.file)]] : []),
         ]) +
         (c
-          ? `<div class="two"><div>${textField(`${n}-fade`, 'Fade in, seconds', c.fade || 0, 'inputmode="decimal"')}</div><div>${choiceField(
+          ? `<div class="two"><div>${textField(`${n}-fade`, 'Fade in, seconds', c.fade || 0, 'inputmode="decimal"')}</div><div>${pickField(
               `${n}-end`,
               'Then',
               loop ? 'loop' : '',
               [
-                ['', 'Hold the end'],
+                ['', 'Hold'],
                 ['loop', 'Loop'],
               ],
             )}</div></div>` +
@@ -136,8 +136,17 @@ const addVideo = () => {
   refreshPanel();
 };
 
-const sectionVideo = o =>
-  `<details id="s-video" ${piece.video ? 'open' : ''}><summary>Video</summary>${piece.video ? clipChooser(clipStarts(o), 'sv') : '<p>If you have video for this piece, clips can start with its sections and cues.</p><div class="acts"><button id="sv-add">Add a video</button></div>'}</details>`;
+const sectionVideo = o => {
+  const n = piece.video ? clipStarts(o).filter(q => q.e?.clip).length : 0;
+  return fold(
+    's-video',
+    'Video',
+    piece.video
+      ? clipChooser(clipStarts(o), 'sv')
+      : '<p>If you have video for this piece, clips can start with its sections and cues.</p><div class="acts"><button id="sv-add">Add a video</button></div>',
+    { open: !!piece.video, note: piece.video ? (n === 1 ? '1 clip' : `${n} clips`) : 'Optional' },
+  );
+};
 const bindSectionVideo = o => {
   if (piece.video) bindClipChooser(clipStarts(o), 'sv');
   else $('sv-add').onclick = addVideo;
@@ -146,11 +155,21 @@ const cueVideo = e => (piece.video ? clipChooser([{ e, t: e.t, label: 'Clip that
 const bindCueVideo = e => piece.video && bindClipChooser([{ e, t: e.t }], 'cv');
 
 const pieceVideo = () =>
-  `<h3>Video</h3>` +
-  (piece.video
-    ? textField('p-video', 'Folder', piece.video, 'autocapitalize="off" autocorrect="off" spellcheck="false"') +
-      `<p>That's <b>owner/repo/folder</b>, on the repo's ${Clips.BRANCH} branch. Tap a section to choose its clips.</p><div class="acts">${uploadLink()}<button id="p-novideo">Remove the video</button></div>`
-    : '<p>Optional. Clips can start with sections and cues, and play above the score.</p><div class="acts"><button id="p-addvideo">Add a video</button></div>');
+  fold(
+    'p-vid',
+    'Video',
+    piece.video
+      ? textField(
+          'p-video',
+          'Folder',
+          piece.video,
+          'autocapitalize="off" autocorrect="off" spellcheck="false"',
+          `Write it as owner/repo/folder. It's on the repo's ${Clips.BRANCH} branch.`,
+        ) +
+          `<p>Tap a section to choose its clips.</p><div class="acts">${uploadLink()}<button id="p-novideo" class="danger">Remove the video</button></div>`
+      : '<p>Clips can start with sections and cues, and play above the score.</p><div class="acts"><button id="p-addvideo">Add a video</button></div>',
+    { open: !!piece.video, note: piece.video ? '' : 'Optional' },
+  );
 const bindPieceVideo = () => {
   if (!piece.video) {
     $('p-addvideo').onclick = addVideo;

@@ -104,8 +104,20 @@ const redraw = () => {
   $('redo').disabled = !redoSteps.length;
   movePlayhead();
 };
+/* The ball on the playhead bounces on each beat, as in a sing-along. With no pulse it stays down. */
+const stillness = matchMedia('(prefers-reduced-motion:reduce)');
+const ballHeight = () => {
+  const s = playing && !stillness.matches && spans().findLast(q => q.t <= playhead + 0.001);
+  if (!s?.bpm) return 0;
+  const beat = (((playhead - s.t) * s.bpm) / 60) % 1;
+  return 4 * beat * (1 - beat) * 19;
+};
 const movePlayhead = () => {
-  if (screenMap) $('head').style.left = LABEL_WIDTH + screenMap.x(playhead) + 'px';
+  if (screenMap) {
+    const x = LABEL_WIDTH + screenMap.x(playhead);
+    $('head').style.left = x + 'px';
+    $('ball').style.transform = `translate(${x}px, ${-ballHeight()}px)`;
+  }
   $('clock').innerHTML = `${clockTime(playhead)} <small>/ ${totalLabel()}</small>`;
 };
 /* Go to a level, keeping time t at x pixels from the left of the score */

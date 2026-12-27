@@ -27,13 +27,14 @@ const checkPiece = () => {
     cn = piece.ev.filter(e => e.type === 'cue');
   for (const q of sectionSpans()) {
     if (!cn.some(c => Math.abs(c.t - q.t) < 4))
-      o.push({ t: q.t, m: `${q.s.name} starts at ${clockTime(q.t)} with no conductor cue.` });
-    if (!q.s.pcs.length) o.push({ t: q.t, m: `${q.s.name} has no pitches in its field.` });
+      o.push({ g: 'cue', t: q.t, m: `${q.s.name} starts at ${clockTime(q.t)} with no conductor cue.` });
+    if (!q.s.pcs.length) o.push({ g: 'pitches', t: q.t, m: `${q.s.name} has no pitches in its field.` });
   }
   for (const e of pu) {
     const L = partById(e.lane);
     if (e.type === 'loop' && L.players && e.groups > 1 && L.players / e.groups < 2)
       o.push({
+        g: 'alone',
         t: e.t,
         id: e.id,
         m: `The ${L.name} loop at ${clockTime(e.t)} splits ${L.players} player${L.players > 1 ? 's' : ''} into ${e.groups} groups, so someone counts alone.`,
@@ -41,6 +42,7 @@ const checkPiece = () => {
     const stages = e.type === 'loop' && !e.next && Phase.lines(steadyLoop(e).z);
     if (stages && Math.max(stages.times, stages.middle) > 8)
       o.push({
+        g: 'count',
         t: e.t,
         id: e.id,
         m: `The ${L.name} loop at ${clockTime(e.t)} asks players to count up to ${Math.max(stages.times, stages.middle)} repeats. A conductor's signal, or moving when they like, would be easier.`,
@@ -48,16 +50,27 @@ const checkPiece = () => {
     const what = `The ${L.name} ${e.type === 'loop' ? 'loop' : 'staff'} at ${clockTime(e.t)}`,
       on = pulseAt(e.t),
       cut = spans().find(q => q.t > e.t + 0.01 && q.t < e.t + e.d - 0.3 && q.bpm !== on);
-    if (e.type === 'loop' && !on) o.push({ t: e.t, id: e.id, m: what + ' has no pulse to count against.' });
+    if (e.type === 'loop' && !on) o.push({ g: 'pulse', t: e.t, id: e.id, m: what + ' has no pulse to count against.' });
     else if (cut && !cut.bpm)
-      o.push({ t: cut.t, id: e.id, m: what + ` is still going when the pulse stops at ${clockTime(cut.t)}.` });
+      o.push({
+        g: 'pulse',
+        t: cut.t,
+        id: e.id,
+        m: what + ` is still going when the pulse stops at ${clockTime(cut.t)}.`,
+      });
     else if (cut && !on)
-      o.push({ t: cut.t, id: e.id, m: what + ` is in free time, but a pulse starts under it at ${clockTime(cut.t)}.` });
+      o.push({
+        g: 'pulse',
+        t: cut.t,
+        id: e.id,
+        m: what + ` is in free time, but a pulse starts under it at ${clockTime(cut.t)}.`,
+      });
   }
   for (const e of piece.ev) {
     const q = e.type === 'cue' || !partById(e.lane) ? null : sectionOf(e);
     if (q?.s.open && !e.go && e.t + e.d > q.e + 0.5)
       o.push({
+        g: 'open',
         t: e.t,
         id: e.id,
         m: `Something in ${partById(e.lane).name} runs past the end of ${q.s.name}, which has no fixed length.`,
@@ -91,6 +104,7 @@ const checkPiece = () => {
         });
       if (ls.length)
         o.push({
+          g: 'fermata',
           t: at,
           id: e.id,
           m: `The fermata in ${partById(e.lane).name} at ${clockTime(at)} stops the pulse, but ${partById(ls[0].lane).name} is still counting.`,
@@ -102,6 +116,7 @@ const checkPiece = () => {
       const w = e.text.split(/\s+/).filter(Boolean).length / e.d;
       if (w > 2.5)
         o.push({
+          g: 'fast',
           t: e.t,
           id: e.id,
           m: `Poem line at ${clockTime(e.t)} needs ${round1(w)} words a second. Relaxed speech is nearer 2.`,
@@ -117,6 +132,7 @@ const checkPiece = () => {
         n = new Set(b.map(x => x.lane)).size;
       if (n >= 4)
         o.push({
+          g: 'cover',
           t: e.t,
           id: e.id,
           m: `${n} parts are playing under the poem line at ${clockTime(e.t)}. The words may not carry.`,
@@ -131,6 +147,7 @@ const checkPiece = () => {
             : [];
     if (L && ms.some(m => m < L.lo || m > L.hi))
       o.push({
+        g: 'range',
         t: e.t,
         id: e.id,
         m: `The ${L.name} ${e.type === 'staff' ? 'staff' : e.type} at ${clockTime(e.t)} goes outside the part's range.`,
@@ -147,11 +164,38 @@ const checkPiece = () => {
     }
     if (g > 120)
       o.push({
+        g: 'rest',
         t: at,
         m: `${L.name} rests for ${formatTime(g)} from ${clockTime(at)}. That's long for a group to sit out.`,
       });
   }
   return o.sort((a, b) => a.t - b.t);
+};
+/* Three or more of the same kind share a heading, with a time for each. Tapping one goes there and says the rest. */
+const CHECK_KINDS = {
+  cue: 'Sections with no cue',
+  pitches: 'Sections with no pitches',
+  alone: 'Someone counts alone',
+  count: 'A lot of repeats to count',
+  pulse: 'Loops and staves that clash with the pulse',
+  open: 'Runs past an open section',
+  fermata: 'Fermatas while others are counting',
+  fast: 'Words too quick to say',
+  cover: 'Words that may not carry over the parts',
+  range: "Notes outside a part's range",
+  rest: 'Long rests',
+};
+const checksList = c => {
+  const kinds = [...new Set(c.map(q => q.g))].map(g => c.map((q, i) => [q, i]).filter(([q]) => q.g === g));
+  return c.length
+    ? kinds
+        .map(k =>
+          k.length < 3
+            ? `<ul class="chk">${k.map(([q, i]) => `<li><button data-c="${i}">${esc(q.m)}</button></li>`).join('')}</ul>`
+            : `<div class="chips"><p><b>${CHECK_KINDS[k[0][0].g]}</b> ${k.length}</p>${k.map(([q, i]) => `<button data-c="${i}" title="${esc(q.m)}">${clockTime(q.t)}</button>`).join('')}</div>`,
+        )
+        .join('')
+    : '<p>Nothing to flag.</p>';
 };
 const partStarts = q => {
   const a = piece.lanes.map(l => [l, sectionSpansFor(l.id)[q.i].t - q.t]).filter(z => Math.abs(z[1]) > 0.05);

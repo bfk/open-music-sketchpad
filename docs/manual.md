@@ -44,10 +44,20 @@ Under **Pitches**, a shape lets you choose any scale. River and Murmuration offe
 From top to bottom, above the music:
 
 - **Sections**, the coloured bands. Tap one to change it.
-- **Timings**. Tap here to move the playhead.
+- **Timings**. Tap here to move the playhead. The red ball on it bounces on every beat while the music plays, and stays down where there's no pulse.
 - **Pulse**. Tap it to set how fast the conductor beats, or that there's no pulse.
 
 Part names are down the left. Tap one to change the part. The drawing tools are along the bottom.
+
+### Settings
+
+Tap almost anything to open its settings. They all work the same way:
+
+- The stripe along the top, and whatever is chosen, take the colour of the section you're in. Parts and the piece itself are blue.
+- Red buttons make a sound. A black button is the main thing to do.
+- A **?** beside a name explains it. Tap it again to put the explanation away.
+- Groups with an arrow fold away.
+- **Delete** never asks if you're sure, because **Undo** brings everything back.
 
 ### Three views
 
@@ -86,15 +96,17 @@ The **pitch field** is the set of notes the section draws on. Generated material
 
 **Video** chooses the clips that start in this section, if the piece [has a video](#video).
 
-**Order**, at the bottom, moves, duplicates, adds and deletes sections, with their music.
+The groups below that fold away. Each stays as you left it when you move to another section.
+
+**Order**, at the bottom, moves, duplicates and adds sections, with their music. **Clear section** and **Delete section** are below it.
 
 ### Let the app fill some in
 
-Under **Generate material**, choose a texture and how full it should be, then tap **Generate**. It only fills parts that are empty in that section. **Try another** replaces what was generated, but never anything you drew or changed.
+Open **Generate material**, choose a texture and how full it should be, then tap **Generate**. It only fills parts that are empty in that section. **Try another** replaces what was generated, but never anything you drew or changed.
 
 ### Sections with no fixed length
 
-Tick **Open** when the players improvise and the conductor decides when to move on.
+Switch on **Open** when the players improvise and the conductor decides when to move on.
 
 - The length becomes a guess, used for the page and for playback.
 - Anything that reaches the end gets an arrow, meaning keep going until the cue. You can turn that on or off for each item.
@@ -133,7 +145,7 @@ Choose a tool, then drag along a part. Tapping also works for everything except 
 | **Poem** | Speak the words | The width shows how long the line should take |
 | **Sample** | Play a sound file | Only the name is saved, not the audio |
 | **Cue** | Watch the conductor | Goes across every part, and is numbered |
-| **Note** | Read an instruction | Plain text on one part |
+| **Text** | Read an instruction | Plain text on one part |
 
 In cells and loops, join notes with a plus sign to play them together: `C4+E4+G4`. C4 is middle C.
 
@@ -243,9 +255,9 @@ You start with four pitched parts, percussion, keyboard, voice and electronics. 
 
 **Play** gives you a rough idea of timing, density and balance, not of how it will sound. **Hear it** plays one item. A sample with no audio is a quiet noise.
 
-Clouds and cells come out differently every time in performance. **Piece → New realisation** gives you another version of that chance to listen to.
+Clouds and cells come out differently every time in performance. **Piece → New realisation** scatters them again, so you can hear another version.
 
-**Piece → Check for players** looks for trouble, and tapping a problem takes you to it. It flags things such as:
+**Piece → Check for players** looks for trouble, and tapping a problem takes you to it. If there are several of the same kind, you get one heading with a time for each. It flags things such as:
 
 - a section that starts without a cue
 - notes outside a part's range
@@ -316,7 +328,7 @@ If you had work open, you go straight back to it. After that, **Save** takes one
 
 A token is a password for this one job. Limit it to one repository, with *Contents: read and write* and a short expiry, and never put it in a message or a file. Your browser may forget it, so let your password manager save it. That page is the only place a password manager should offer to fill anything. The app refuses to save anything that contains a GitHub token.
 
-To save without a token, use **Piece → Copy and open GitHub**. Paste, then commit. If the piece is already there, select everything before you paste. When you come back to the app, it checks that the piece arrived.
+To save without a token, open **Piece → Save without connecting** and tap **Copy and open GitHub**. Paste, then commit. If the piece is already there, select everything before you paste. When you come back to the app, it checks that the piece arrived.
 
 ### Public or private
 
