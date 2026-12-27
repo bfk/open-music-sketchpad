@@ -1,4 +1,4 @@
-/* What you see: the three views, scrolling, pinching and redrawing. */
+/* What you see: the three zoom levels, scrolling, pinching and redrawing. */
 const LABEL_WIDTH = 96,
   scroller = $('scroll'),
   visibleWidth = () => Math.max(200, scroller.clientWidth - LABEL_WIDTH - 4),
@@ -99,7 +99,9 @@ const redraw = () => {
   $('corner').innerHTML = focusGroup
     ? '<button id="allparts">All parts</button>'
     : esc(totalLabel() + ' long') + '<span>Pulse</span>';
-  for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.lv === viewLevel);
+  for (const b of $('views').querySelectorAll('[data-lv]')) b.setAttribute('aria-pressed', b.dataset.lv === viewLevel);
+  $('out').disabled = viewLevel === 'whole';
+  $('in').disabled = viewLevel === 'notes';
   $('undo').disabled = !undoSteps.length;
   $('redo').disabled = !redoSteps.length;
   movePlayhead();
@@ -112,13 +114,20 @@ const ballHeight = () => {
   const beat = (((playhead - s.t) * s.bpm) / 60) % 1;
   return 4 * beat * (1 - beat) * 19;
 };
+const setText = (x, t) => {
+  if (x.textContent !== t) x.textContent = t;
+};
 const movePlayhead = () => {
   if (screenMap) {
     const x = LABEL_WIDTH + screenMap.x(playhead);
     $('head').style.left = x + 'px';
     $('ball').style.transform = `translate(${x}px, ${-ballHeight()}px)`;
   }
-  $('clock').innerHTML = `${clockTime(playhead)} <small>/ ${totalLabel()}</small>`;
+  const o = sectionAt(playhead);
+  setText($('clock').firstChild, o.s.name);
+  setText($('clock').lastChild, clockTime(playhead));
+  $('prev').disabled = playhead <= 0;
+  $('next').disabled = o.i === piece.sections.length - 1;
 };
 /* Go to a level, keeping time t at x pixels from the left of the score */
 const LEVELS = ['whole', 'section', 'notes'];
@@ -143,6 +152,12 @@ const setLevel = (n, t, x) => {
   viewTime = clamp(screenMap.t(scroller.scrollLeft + visibleWidth() * 0.3), 0, totalTime() - 0.01);
   paintScore();
 };
+/* Bring time t into view. Section view turns to t's own section, fitted to the width */
+const showTime = t => {
+  if (viewLevel === 'section') return setLevel('section', t, 0);
+  const x = screenMap.x(t) - scroller.scrollLeft;
+  if (x < 0 || x > visibleWidth() * 0.9) scroller.scrollLeft = screenMap.x(t) - visibleWidth() * 0.1;
+};
 const setFocus = g => {
   const t = screenMap ? screenMap.t(scroller.scrollLeft + visibleWidth() * 0.3) : 0;
   focusGroup = g;
@@ -166,7 +181,7 @@ new ResizeObserver(() => {
 }).observe(scroller);
 $('views').onclick = e => {
   const b = e.target.closest('button');
-  if (b) setLevel(b.dataset.lv);
+  if (b) b.dataset.lv ? setLevel(b.dataset.lv) : stepLevel(b.id === 'in' ? 1 : -1);
 };
 $('corner').onclick = e => {
   if (e.target.closest('#allparts')) setFocus('');

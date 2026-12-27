@@ -47,7 +47,7 @@ test('parts can start a section one at a time', async () => {
   assert.equal(await p.ask(`sectionAt(${t}+1,'p1').i`), 2); assert.equal(await p.ask(`sectionAt(${t}+1,'p4').i`), 1); await p.click('#s-tog'); assert.equal(await p.ask('anyStaggered()'), false); await p.fine(); await p.close();
 });
 test('playback starts, moves and stops', async () => {
-  const p = await app.page(); await show(p); await p.click('#play'); await p.until('playhead>.2'); await p.click('#play'); assert.equal(await p.ask('playing'), false); assert.ok(await p.ask('planPlayback(0).length') > 500); await p.fine(); await p.close();
+  const p = await app.page(); await show(p); await p.click('#play'); await p.until('playhead>.2'); await p.click('#play'); assert.equal(await p.ask('playing'), false); assert.ok(await p.ask('playhead>.2'), 'pausing went back to the start'); assert.ok(await p.ask('planPlayback(0).length') > 500); await p.fine(); await p.close();
 });
 test('fingers: pinching steps the view, scrolling never moves the music, and dragging needs a tap first', async () => {
   const p = await app.page({ touch: true }); await show(p); const pinch = (a, b, y = 300) => p.fingers([[700 - a / 2, y], [700 + a / 2, y]], [[700 - b / 2, y], [700 + b / 2, y]]);

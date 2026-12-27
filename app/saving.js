@@ -114,7 +114,7 @@ const checkHandover = async () => {
 };
 document.addEventListener('visibilitychange', checkHandover);
 
-/* ---------- the save part of the Piece panel ---------- */
+/* ---------- the save part of the piece settings ---------- */
 const savePanel = () => {
   const name = saveConflict?.name || source?.name || Repo.slug(piece.title),
     has = !!githubToken();

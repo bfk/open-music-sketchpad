@@ -298,7 +298,7 @@ const playNext = () => {
   if (now >= playUntil) stopPlaying();
 };
 const showPlaying = on => {
-  $('play').textContent = on ? 'Stop' : 'Play';
+  $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
   $('play').classList.toggle('on', on);
 };
 const startPlaying = async (from, only) => {
@@ -360,11 +360,47 @@ const followPlayhead = () => {
   const s = $('scroll'),
     x = screenMap.x(playhead) - s.scrollLeft,
     w = visibleWidth();
-  if (!dragging && !pinch && (x > w * 0.9 || x < 0) && screenMap.W > w + 4)
-    s.scrollLeft = screenMap.x(playhead) - w * 0.1;
+  if (!dragging && !pinch && (x > w * (viewLevel === 'section' ? 1 : 0.9) || x < 0) && screenMap.W > w + 4)
+    showTime(playhead);
   requestAnimationFrame(followPlayhead);
 };
 $('play').onclick = () => (playing || waiting ? stopPlaying() : startPlaying(playhead));
+/* Back goes to the start of this section, or to the one before if it has only just begun */
+const goTo = t => {
+    seekTo(t);
+    showTime(t);
+  },
+  stepSection = d => {
+    const a = sectionSpans(),
+      { i, t } = sectionAt(playhead),
+      n = d > 0 ? i + 1 : playhead > t + 2 ? i : i - 1;
+    if (n < a.length) goTo(a[Math.max(0, n)].t);
+  };
+$('prev').onclick = () => stepSection(-1);
+$('next').onclick = () => stepSection(1);
+/* After a tap, the space bar goes back to playing and pausing rather than pressing the same button again */
+for (const id of ['transport', 'views'])
+  $(id).addEventListener('click', e => e.detail && e.target.closest('button')?.blur());
+/* Tap the time to type another. It counts on the same clock as the one on show, which starts again after an open section */
+const editClock = on => {
+  $('clock').hidden = on;
+  $('goto').hidden = !on;
+};
+$('clock').onclick = () => {
+  editClock(true);
+  $('goto').dataset.from = clockStart(playhead);
+  $('goto').value = clockTime(playhead);
+  $('goto').focus();
+  $('goto').select();
+};
+$('goto').onblur = () => editClock(false);
+$('goto').onkeydown = e => {
+  if (e.key !== 'Enter' && e.key !== 'Escape') return;
+  const n = e.key === 'Enter' ? parseTime(e.target.value) : 0;
+  if (n == null) return showMessage('Type a time such as 1:30');
+  if (e.key === 'Enter') goTo(clamp(n + +e.target.dataset.from, 0, totalTime() - 0.01));
+  e.target.blur();
+};
 document.addEventListener('keydown', e => {
   if (atHome || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   const m = e.metaKey || e.ctrlKey;
@@ -372,6 +408,7 @@ document.addEventListener('keydown', e => {
     setLevel(LEVELS[e.key - 1]);
   } else if ((e.key === '+' || e.key === '=') && !m) stepLevel(1);
   else if (e.key === '-' && !m) stepLevel(-1);
+  else if ((e.key === '[' || e.key === ']') && !m) stepSection(e.key === ']' ? 1 : -1);
   else if (e.key === ' ' && e.target.tagName !== 'BUTTON') {
     e.preventDefault();
     $('play').click();
