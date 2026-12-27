@@ -14,6 +14,7 @@ Open music sketchpad is for sketching music that mixes drawing with ordinary not
 - [Tap a loop](#tap-a-loop)
 - [Parts and instruments](#parts-and-instruments)
 - [Listening and checking](#listening-and-checking)
+- [Video](#video)
 - [Saving and sharing](#saving-and-sharing)
 - [Collaborating](#collaborating)
 - [Printing](#printing)
@@ -253,6 +254,20 @@ Clouds and cells come out differently every time in performance. **Piece → New
 
 These are warnings, not rules. If you meant it, leave it.
 
+## Video
+
+A piece can have a video, made of clips that start on the conductor's cues. It shows above the score. **Play** runs the two together, and moving the playhead moves the picture.
+
+- **Full screen** shows only the picture. Tap it to stop or start.
+- **Hide video** gives the space back to the score, and **Show video** brings it back.
+- Nothing downloads until you press Play. The first clip has to arrive before the music starts, and the rest come as you go. Video uses a lot of data, so use wifi if you can.
+
+Each clip plays, then holds in a loop until the next cue. So if you make a section longer or shorter, the picture still changes with the music. What's inside a clip doesn't change.
+
+To add one to your own piece, put the clips in a public GitHub repo, as [FORMAT.md](../FORMAT.md#video) describes. In **Piece → Where the clips are**, write the place as `owner/repo/folder`. Then tap each cue and choose the clip that starts there.
+
+The app can't make video, and it doesn't play your own files from this device.
+
 ## Saving and sharing
 
 A piece is either a **sketch**, which isn't kept anywhere, or it's **saved in your collection** on GitHub. The button at the top right tells you which: it says **Save** when there's something to lose, and **Saved** when there isn't.
@@ -410,6 +425,7 @@ For the conductor:
 | A loop or staff jumps when I move it | It's moving to the nearest beat |
 | Save asks for a token again | The browser forgot it. Fill it in from your password manager |
 | The save is refused | The token has probably expired. Tap **Change** on the first screen and paste in a new one |
+| The music plays without the video | The message on the black strip says why. If GitHub is busy, wait a few minutes |
 | No new PDFs on the scores branch | Wait a couple of minutes, then look at **Scores** under [Actions](https://github.com/bfk/open-music-sketchpad/actions) |
 
 ## What it can't do yet

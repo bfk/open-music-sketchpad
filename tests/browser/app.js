@@ -6,7 +6,7 @@ const text = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 /* GitHub, near enough: a list of files, their earlier versions, and a token that has to be right */
 const makeHub = (files = {}, { name = 'bfk/open-music-sketchpad', private: hidden = false, mine = true, others = [] } = {}) => {
-  const hub = { name, others, files: {}, past: {}, saves: [], down: false }; let n = 0;
+  const hub = { name, others, files: {}, past: {}, saves: [], down: false, raw: {}, asked: [] }; let n = 0;
   const put = (f, body, message, when = '2026-12-24T12:00:00Z') => { const sha = 'c' + ++n; hub.files[f] = { sha, text: body }; (hub.past[f] ??= []).unshift({ sha, text: body, message, when }); };
   for (const [f, body] of Object.entries(files)) put(f, body, 'Add ' + f);
   hub.put = put;
@@ -47,6 +47,11 @@ const open = async () => {
     if (touch) await t.call('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await t.call('Fetch.enable', { patterns: [{ urlPattern: 'https://*' }] });
     t.on('Fetch.requestPaused', async ({ requestId, request }) => {
+      const RAW = 'https://raw.githubusercontent.com/', file = request.url.startsWith(RAW) && !hub.down ? request.url.slice(RAW.length) : '';
+      if (file) { // as GitHub sends it: any site may read it, but it isn't called video
+        hub.asked.push(file); const body = hub.raw[file];
+        return t.call('Fetch.fulfillRequest', { requestId, responseCode: body ? 200 : 404, responseHeaders: [['access-control-allow-origin', '*'], ['content-type', 'application/octet-stream'], ['x-content-type-options', 'nosniff']].map(([name, value]) => ({ name, value })), body: Buffer.from(body || '').toString('base64') }).catch(() => {});
+      }
       const a = request.url.startsWith('https://api.github.com/') ? hub.answer(request) : null;
       const closed = e => { if (!/Session with given id not found|Invalid InterceptionId/.test(e.message)) throw e; }; // the tab went away before its answer came
       if (!a) return t.call('Fetch.failRequest', { requestId, errorReason: 'ConnectionFailed' }).catch(closed);

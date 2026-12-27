@@ -23,11 +23,12 @@ The app is plain JavaScript, loaded in the order listed in `app/index.html`. The
 | `kept-loop.js`, `kept-loops.js` | Loops kept from it, and using them in a score |
 | `draw.js`, `engrave.js` | Drawing events and notation |
 | `loop-pages.js` | The pages that write out a player's loops, line by line |
+| `clips.js`, `video.js` | Which video clip shows when, and playing it above the score |
 | `panel.js`, `input.js`, `screen.js` | Editing |
 | `saving.js`, `github.js`, `repo.js` | GitHub |
 | `stories.js` | The six drafts with a story. To add one, write its sections and what each part does in them |
 
-`format.js`, `notation.js`, `phase.js`, `repo.js`, `tempo.js` and `timemap.js` have no screen code and run in Node too.
+`clips.js`, `format.js`, `notation.js`, `phase.js`, `repo.js`, `tempo.js` and `timemap.js` have no screen code and run in Node too.
 
 ## Pieces in the repo
 
@@ -42,6 +43,10 @@ Suggestions for a piece are welcome as pull requests. The manual explains [how t
 ### Score and parts
 
 When a piece in this repo changes on `main`, GitHub prints its score, a part for each instrument and the timing sheet, and puts them on the [scores branch](https://github.com/bfk/open-music-sketchpad/tree/scores). It takes a minute or two. That branch holds only the current set and keeps no history, so PDFs don't build up in the repo. To print them yourself, run `node tools/render.js` with Node 22 and Chrome.
+
+### Video
+
+A piece can have video clips that start on its cues. They live on the [video branch](https://github.com/bfk/open-music-sketchpad/tree/video), so they stay out of the way of changes to the app and the pieces. A plain `git clone` fetches that branch too, about 260 MB. To leave it out, use `git clone --single-branch`. [FORMAT.md](FORMAT.md#video) says how a piece names its clips.
 
 Files hold one event per line, so a pull request shows what changed in the music. See [FORMAT.md](FORMAT.md) for the format, and how to change it.
 
@@ -63,11 +68,11 @@ references/   links to scores worth studying
 
 `node --test tests/*.test.js 'tests/browser/*.test.js'`
 
-The first set needs only Node 22. The browser set also needs Chrome. It works the real app, with a stand-in for GitHub: editing, touch, saving, drafts and printing. There's nothing to install for either.
+The first set needs only Node 22. The browser set also needs Chrome. It works the real app, with a stand-in for GitHub: editing, touch, saving, drafts, printing and video. There's nothing to install for either.
 
 ## Branches
 
-Work happens on `feature/…` and `fix/…` branches, which can be deleted once merged. Never delete `scores`: it holds the current PDFs.
+Work happens on `feature/…` and `fix/…` branches, which can be deleted once merged. Never delete `scores` or `video`, and never merge them: they hold the current PDFs and the video clips.
 
 ## Licence
 

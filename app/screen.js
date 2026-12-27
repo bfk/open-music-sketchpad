@@ -72,6 +72,7 @@ const paintScore = () => {
 const redraw = () => {
   $('ttl').textContent = piece.title || 'Untitled';
   if (atHome) return;
+  showVideo();
   for (const e of piece.ev) settleEvent(e);
   if (focusGroup && !piece.lanes.some(l => groupOf(l) === focusGroup)) focusGroup = '';
   const V = visibleParts(),

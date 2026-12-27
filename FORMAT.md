@@ -21,11 +21,34 @@ Optional fields:
 - A `loop`'s `steps`, `on` and `lens` count eighth notes, or sixteenths with `unit: 16`. `measure` is how many of them make a measure, for barlines and counting.
 - A `loop` that fills in or empties (`unfold` is `build`, `thin` or `arch`) can have `next`: `"free"` if players move to the next line when they like, or `"cue"` if the conductor signals. Without it, they count repeats.
 - A section's `open: true` means it lasts until the conductor moves on, and `d` is a rough length. An event with `go: true` lasts until then too.
+- `video` on the piece says where its clips are, and `clip` on a `cue` names the one it starts. See [Video](#video).
 - A section's `starts` gives the seconds by which a part starts it late, or early if negative, by part `id`.
 
 Pitches are concert pitch. In lines, held tones and clouds, height runs from 0 at the top of the part's range to 1 at the bottom. Audio isn't stored: a sample keeps only its name.
 
 `gen: 1` marks an event that was generated and not touched since.
+
+## Video
+
+A piece's `video` is `owner/repo/folder`. The clips are in that folder of the repo's `video` branch, which has to be public. A cue's `clip` is a name from the folder's `clips.json`. A cue without one leaves the picture as it was. The rules are in [app/clips.js](app/clips.js).
+
+```json
+{
+  "v": 1,
+  "clips": {
+    "night": {"file": "night.mp4", "from": 72, "to": 92, "fade": 4, "bytes": 20947740}
+  }
+}
+```
+
+| Field | What it holds |
+|---|---|
+| `file` | An MP4 in the same folder, under 100 MB |
+| `from`, `to` | The hold, in seconds. After playing to `to`, the clip goes round from `from` until the next cue |
+| `fade` | Seconds to fade in over the clip before |
+| `bytes` | Optional. The app adds these up to say how much there is to download |
+
+For a hold to come round without a jump, the picture at `to` has to match the picture at `from`, and the file has to run on for 2 more seconds. The app crosses from one to the other there.
 
 ## Kept loops
 
