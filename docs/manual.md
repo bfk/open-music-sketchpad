@@ -41,6 +41,16 @@ Under **Pitches**, a shape lets you choose any scale. River and Murmuration offe
 
 ![A whole piece on one screen](images/whole.png)
 
+### The bar along the top
+
+- **Undo** and **Redo**.
+- **Playing:** back a section, play or pause, and on a section. Back goes to the start of this section first, then to the one before.
+- **Where the playhead is:** the section, and the time. Scrolling the score doesn't move it. Tap it to type another time, such as `1:30`. The clock starts again after an [open section](#sections-with-no-fixed-length), and so does the time you type.
+- **Zoom:** three levels, or a magnifying glass to go out and in on a narrow screen.
+- **Settings** is for the whole piece: its title, parts, saving, checking and printing.
+
+### The score
+
 From top to bottom, above the music:
 
 - **Sections**, the coloured bands. Tap one to change it.
@@ -59,17 +69,19 @@ Tap almost anything to open its settings. They all work the same way:
 - Groups with an arrow fold away.
 - **Delete** never asks if you're sure, because **Undo** brings everything back.
 
-### Three views
+### Zoom
 
-| View | Use it for |
+| Level | Use it for |
 |---|---|
-| **Whole** | The shape of the piece |
+| **Piece** | The shape of the piece |
 | **Section** | Drawing, moving and arranging, one section at a time |
-| **Notes** | Reading and writing notation. Written notes get the room they need, so the seconds are unevenly spaced |
+| **Detail** | Reading and writing notation. Written notes get the room they need, so the seconds are unevenly spaced |
+
+In **Section**, going back or on a section turns the page too, and so does the music as it plays.
 
 ### On a touch screen
 
-- Spread two fingers on the score to go in a view, pinch to come out, or slide them together to move around.
+- Spread two fingers on the score to zoom in a level, pinch to come out, or slide them together to move around.
 - Tap something to select it. Then drag it to move it. A finger can't move anything it hasn't selected first, so scrolling is safe.
 - Drag the red dot at the end of a selected item to change its length.
 - If you use a pencil, your fingers scroll while the pencil draws.
@@ -78,9 +90,10 @@ Tap almost anything to open its settings. They all work the same way:
 
 | Key | Does |
 |---|---|
-| Space | Play or stop |
-| 1, 2, 3 | Whole, Section, Notes |
-| + and − | Go in or out a view |
+| Space | Play or pause |
+| [ and ] | Back or on a section |
+| 1, 2, 3 | Zoom to Piece, Section, Detail |
+| + and − | Zoom in or out |
 | Ctrl or ⌘ + Z | Undo. Add Shift to redo |
 | Ctrl or ⌘ + D | Duplicate what's selected |
 | Delete | Delete what's selected |
@@ -249,15 +262,15 @@ You start with four pitched parts, percussion, keyboard, voice and electronics. 
 - **For drums**, use *Unpitched percussion* with one, two or three lines.
 - **Work on this part alone** hides the others and makes this one bigger.
 
-**Piece** lists every part and its instruments together, which is quicker for a big change.
+**Settings** lists every part and its instruments together, which is quicker for a big change.
 
 ## Listening and checking
 
 **Play** gives you a rough idea of timing, density and balance, not of how it will sound. **Hear it** plays one item. A sample with no audio is a quiet noise.
 
-Clouds and cells come out differently every time in performance. **Piece → New realisation** scatters them again, so you can hear another version.
+Clouds and cells come out differently every time in performance. **Settings → New realisation** scatters them again, so you can hear another version.
 
-**Piece → Check for players** looks for trouble, and tapping a problem takes you to it. If there are several of the same kind, you get one heading with a time for each. It flags things such as:
+**Settings → Check for players** looks for trouble, and tapping a problem takes you to it. If there are several of the same kind, you get one heading with a time for each. It flags things such as:
 
 - a section that starts without a cue
 - notes outside a part's range
@@ -328,24 +341,24 @@ If you had work open, you go straight back to it. After that, **Save** takes one
 
 A token is a password for this one job. Limit it to one repository, with *Contents: read and write* and a short expiry, and never put it in a message or a file. Your browser may forget it, so let your password manager save it. That page is the only place a password manager should offer to fill anything. The app refuses to save anything that contains a GitHub token.
 
-To save without a token, open **Piece → Save without connecting** and tap **Copy and open GitHub**. Paste, then commit. If the piece is already there, select everything before you paste. When you come back to the app, it checks that the piece arrived.
+To save without a token, open **Settings → Save without connecting** and tap **Copy and open GitHub**. Paste, then commit. If the piece is already there, select everything before you paste. When you come back to the app, it checks that the piece arrived.
 
 ### Public or private
 
 In a **public** collection, anyone can see and copy what you save, including every earlier version. In a **private** one, only people you've invited can. Use a private one for words or music you don't have permission to publish. To make one, choose [New repository](https://github.com/new) on GitHub, pick **Private**, tick **Add a README file**, then connect the app to it.
 
-GitHub makes the [printed scores](#printing) only for pieces in the app's own collection. For any other, use **Piece → Make PDF**.
+GitHub makes the [printed scores](#printing) only for pieces in the app's own collection. For any other, use **Settings → Make PDF**.
 
 ### Earlier versions
 
-GitHub keeps every save. **Piece → Show earlier versions** lists them, and **Go back to this** opens one. Undo returns you to where you were. The old version only replaces the current one if you save it.
+GitHub keeps every save. **Settings → Show earlier versions** lists them, and **Go back to this** opens one. Undo returns you to where you were. The old version only replaces the current one if you save it.
 
 ### Sharing
 
 - **Copy a link to this piece** gives you an address to send people. It opens the last version you saved. If your collection is private, it only works for people who are connected to it.
 - A link to a piece in someone else's collection opens a copy. Saving it puts it in yours, and theirs doesn't change.
 - If someone else saved a newer version, the app stops and asks before replacing anything.
-- **Piece → Save to a file** makes a copy that doesn't need GitHub, and **Open a file** on the first screen opens it.
+- **Settings → Save to a file** makes a copy that doesn't need GitHub, and **Open a file** on the first screen opens it.
 
 Don't save someone else's words or music in a public collection until they've agreed. See [pieces/README.md](../pieces/README.md).
 
@@ -364,7 +377,7 @@ This suits a poet sending words, or anyone trying something once.
 1. Open the link you were sent. You're looking at a copy, so nothing you do changes the original.
 2. Tap **Play** and follow the coloured sections.
 3. Make your changes. For words, use the **Poem** tool on the Voice part, and drag the end of a line until the timing feels right. Two words a second is relaxed speech.
-4. Use **Piece → Save to a file**, and send the file back.
+4. Use **Settings → Save to a file**, and send the file back.
 
 The owner opens it with **Open a file** on the first screen.
 
@@ -417,7 +430,7 @@ When you save a piece to the app's own collection, GitHub makes a full set of PD
 
 These are the ones to print for players.
 
-For a quick copy without saving, use **Piece → Make PDF**. Choose the score, every part, or one part in any key. On an iPad or phone, **Share or print it** may appear afterwards. These PDFs are a little less sharp.
+For a quick copy without saving, use **Settings → Make PDF**. Choose the score, every part, or one part in any key. On an iPad or phone, **Share or print it** may appear afterwards. These PDFs are a little less sharp.
 
 The first page has the title, who it's by, the parts, the signs, and every section with its description. A long piece runs on to a second page.
 

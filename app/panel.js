@@ -968,7 +968,7 @@ const showPanel = () => {
   if (selected.k === 'piece') {
     const c = checkPiece();
     a.innerHTML =
-      panelHeading('Piece', `${totalLabel()}${playerCount() ? `, ${playerCount()} players` : ''}`) +
+      panelHeading('Piece settings', `${totalLabel()}${playerCount() ? `, ${playerCount()} players` : ''}`) +
       textField('p-title', 'Title', piece.title) +
       textField('p-by', 'Composer', piece.by) +
       savePanel() +

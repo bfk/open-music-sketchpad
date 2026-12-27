@@ -11,12 +11,22 @@
 <header>
   <button id="back"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 4-6 6 6 6"/></svg><span>Pieces</span></button>
   <h1 id="ttl"></h1>
-  <button id="play">Play</button>
-  <span id="clock"></span>
   <button class="ic" id="undo" aria-label="Undo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 4 3.500 8.500 8 13M4 8.500h8a4.500 4.500 0 0 1 0 9H9"/></svg></button>
   <button class="ic" id="redo" aria-label="Redo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 4 4.500 4.500L12 13M16 8.500H8a4.500 4.500 0 0 0 0 9h3"/></svg></button>
-  <div id="views" role="group" aria-label="Zoom"><button data-lv="whole">Whole</button><button data-lv="section">Section</button><button data-lv="notes">Notes</button></div>
-  <button id="piece"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h7m5 0h2M3 14h2m5 0h7"/><circle cx="12.500" cy="6" r="2.500"/><circle cx="7.500" cy="14" r="2.500"/></svg>Piece</button>
+  <div id="transport" role="group" aria-label="Playing">
+    <button class="ic" id="prev" aria-label="Previous section"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M4 4h2.500v12H4zM16 4v12L7.500 10z"/></svg></button>
+    <button id="play" aria-label="Play"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path class="go" d="M5.500 3v14L17 10z"/><path class="stay" d="M4.500 3.500h4v13h-4zM11.500 3.500h4v13h-4z"/></svg></button>
+    <button class="ic" id="next" aria-label="Next section"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M13.500 4H16v12h-2.500zM4 4v12l8.500-6z"/></svg></button>
+    <button id="clock" title="Go to a time"><span></span><b></b></button>
+    <input id="goto" aria-label="Go to a time" autocomplete="off" hidden>
+  </div>
+  <div id="views" role="group" aria-label="Zoom">
+    <button class="ic" id="out" aria-label="Zoom out"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500"/><path d="m12.500 12.500 5 5M6 8.500h5"/></svg></button>
+    <span aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500"/><path d="m12.500 12.500 5 5"/></svg></span>
+    <button data-lv="whole">Piece</button><button data-lv="section">Section</button><button data-lv="notes">Detail</button>
+    <button class="ic" id="in" aria-label="Zoom in"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="8.500" cy="8.500" r="5.500"/><path d="m12.500 12.500 5 5M6 8.500h5M8.500 6v5"/></svg></button>
+  </div>
+  <button id="piece" aria-label="Settings"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 6h7m5 0h2M3 14h2m5 0h7"/><circle cx="12.500" cy="6" r="2.500"/><circle cx="7.500" cy="14" r="2.500"/></svg><span>Settings</span></button>
   <button id="save">Save</button>
 </header>
 

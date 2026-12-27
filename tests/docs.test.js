@@ -9,7 +9,7 @@ test('links inside the documents go somewhere', () => {
   }
 });
 test('buttons and menus the manual names are in the app', () => {
-  const names = [...manual.matchAll(/\*\*Piece → ([^*]+)\*\*/g)].map(m => m[1]); assert.ok(names.length > 4);
+  const names = [...manual.matchAll(/\*\*Settings → ([^*]+)\*\*/g)].map(m => m[1]); assert.ok(names.length > 4);
   for (const n of [...names, 'Try another', 'Open this draft', 'Generate', 'Change it partway', 'End where they meet', 'Work on this part alone', 'Start parts at different times', 'One at a time', 'Hear it', 'Copy and open GitHub', 'Connect to GitHub', 'Change', 'Disconnect', 'Copy a link to this piece', 'Go back to this', 'Open a file', 'Save to a file', 'Add a video', 'Add clips on GitHub', 'Look again', 'Clip at the start', 'Hide words', 'Full screen']) { assert.ok(manual.includes(n), `the manual doesn't mention ${n}`); assert.ok(app.includes(n), `the app has no ${n}`); }
 });
 test('the typed notes in the manual can be read', () => {
