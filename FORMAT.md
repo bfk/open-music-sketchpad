@@ -30,25 +30,21 @@ Pitches are concert pitch. In lines, held tones and clouds, height runs from 0 a
 
 ## Video
 
-A piece's `video` is `owner/repo/folder`. The clips are in that folder of the repo's `video` branch, which has to be public. A cue's `clip` is a name from the folder's `clips.json`. A cue without one leaves the picture as it was. The rules are in [app/clips.js](app/clips.js).
+A video is optional. A piece's `video` is `owner/repo/folder`: the clips are MP4 files in that folder of the repo's `video` branch, which has to be public. A `cue` can have a `clip`, which starts there. A cue without one leaves the picture as it was.
 
 ```json
-{
-  "v": 1,
-  "clips": {
-    "night": {"file": "night.mp4", "from": 72, "to": 92, "fade": 4, "bytes": 20947740}
-  }
-}
+{"id":"e1","type":"cue","lane":"","t":0,"d":0,"text":"","clip":{"file":"night.mp4","fade":4,"from":72,"to":92}}
 ```
 
 | Field | What it holds |
 |---|---|
-| `file` | An MP4 in the same folder, under 100 MB |
-| `from`, `to` | The hold, in seconds. After playing to `to`, the clip goes round from `from` until the next cue |
-| `fade` | Seconds to fade in over the clip before |
-| `bytes` | Optional. The app adds these up to say how much there is to download |
+| `file` | The file's name in the folder. Letters, numbers, spaces, hyphens, underscores, dots and round brackets |
+| `fade` | Optional. Seconds to fade in over the clip before |
+| `from`, `to` | Optional, and always together. After playing to `to`, the clip goes round from `from` until the next clip starts. Without them it stays on its last picture |
 
-For a hold to come round without a jump, the picture at `to` has to match the picture at `from`, and the file has to run on for 2 more seconds. The app crosses from one to the other there.
+For a loop to come round without a jump, the picture at `to` has to match the picture at `from`, and the file should run on for 2 more seconds. The app crosses from one to the other there.
+
+The rules are in [app/clips.js](app/clips.js).
 
 ## Kept loops
 

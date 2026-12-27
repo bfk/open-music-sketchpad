@@ -106,6 +106,7 @@ const goHome = () => {
 const openPiece = (p, from = null, { undo = [], saved } = {}) => {
   stopPlaying();
   piece = p;
+  videoFor = null;
   source = from;
   saveConflict = handedOver = null;
   leftoverId = null;

@@ -1,11 +1,14 @@
 const test = require('node:test'), assert = require('node:assert');
 const Clips = require('../app/clips.js'), Format = require('../app/format.js'), T = require('../tools/pieces.js');
-const clip = { file: 'a.mp4', from: 72, to: 92, fade: 4 };
-test('a clip runs, then goes round its hold for as long as it takes', () => {
-  assert.equal(Clips.placeIn(clip, 0), 0); assert.equal(Clips.placeIn(clip, 91), 91); assert.equal(Clips.placeIn(clip, 92), 72); assert.equal(Clips.placeIn(clip, 113), 73); assert.equal(Clips.laps(clip, 113), 2);
+const clip = { file: 'a.mp4', from: 72, to: 92, fade: 4 }, once = { file: 'a.mp4' };
+test('a clip runs, then goes round its loop for as long as it takes', () => {
+  assert.equal(Clips.placeIn(clip, 0), 0); assert.equal(Clips.placeIn(clip, 91), 91); assert.equal(Clips.placeIn(clip, 92), 72); assert.equal(Clips.placeIn(clip, 113), 73); assert.equal(Clips.laps(clip, 113), 2); assert.equal(Clips.placeIn(once, 113), 113);
+});
+test("a loop is kept inside the file's real length", () => {
+  assert.equal(Clips.fit(clip, 94), clip); assert.deepEqual(Clips.fit(clip, 80), { ...clip, to: 80 }); assert.deepEqual(Clips.fit(clip, 60), { file: 'a.mp4', fade: 4 }); assert.equal(Clips.fit(once, 5), once);
 });
 test('a cue without a clip leaves the picture alone', () => {
-  const ev = [{ type: 'cue', id: 'a', t: 0, clip: 'x' }, { type: 'cue', id: 'b', t: 5 }, { type: 'cue', id: 'c', t: 9, clip: 'y' }, { type: 'note', id: 'd', t: 9.5, clip: 'z' }];
+  const x = { file: 'x.mp4' }, ev = [{ type: 'cue', id: 'a', t: 0, clip: x }, { type: 'cue', id: 'b', t: 5 }, { type: 'cue', id: 'c', t: 9, clip: x }, { type: 'note', id: 'd', t: 9.5, clip: x }];
   assert.equal(Clips.cueAt(ev, 0).id, 'a'); assert.equal(Clips.cueAt(ev, 7).id, 'a'); assert.equal(Clips.cueAt(ev, 60).id, 'c'); assert.equal(Clips.cueAt(ev.slice(1), 6), null);
 });
 test('the words on the picture are the lines being spoken', () => {
@@ -17,17 +20,15 @@ test('the words on the picture are the lines being spoken', () => {
   assert.deepEqual(Clips.wordsAt({ ...p, lanes: [{ ...lanes[0], mute: true }, lanes[1]] }, 21), [{ who: 'Shore', text: 'both' }]);
 });
 test('clips only ever come from a video branch on GitHub', () => {
-  const at = Clips.place('bfk/open-music-sketchpad/feel-my-goosebumps'); assert.equal(Clips.address(at, 'clips.json'), 'https://raw.githubusercontent.com/bfk/open-music-sketchpad/video/feel-my-goosebumps/clips.json');
+  const at = Clips.place('bfk/open-music-sketchpad/feel-my-goosebumps'); assert.equal(Clips.address(at, 'My clip (2).mp4'), 'https://raw.githubusercontent.com/bfk/open-music-sketchpad/video/feel-my-goosebumps/My%20clip%20(2).mp4');
   for (const bad of ['', 'one/two', 'https://example.com/a/b', 'a/../b', 'a/b/../c', 'a/b/c?d', null, 5]) assert.equal(Clips.place(bad), null, String(bad));
+  for (const bad of ['../a.mp4', 'a/b.mp4', '.mp4', 'a.exe', 'a.mp4?x', '', null]) assert.equal(Clips.isFile(bad), false, String(bad));
 });
-test('mistakes in a list of clips are described', () => {
-  assert.deepEqual(Clips.problems({ v: 1, clips: { a: clip } }), []); assert.equal(Clips.problems({}).length, 1);
-  assert.match(Clips.problems({ v: 1, clips: { a: { ...clip, file: '../a.mp4' }, b: { ...clip, to: 73 } } }).join(' '), /a: file.*b: from and to/);
+test('a piece can have a video, and each cue a clip. Mistakes are described', () => {
+  const p = T.read(T.find().find(q => q.name === 'river')), cue = p.ev.find(e => e.type === 'cue'); p.video = 'a/b/c'; cue.clip = once; assert.deepEqual(Format.problems(p), []); cue.clip = clip; assert.deepEqual(Format.problems(p), []); assert.match(Format.text(p), /"video": "a\/b\/c"/);
+  for (const bad of ['night', {}, { file: '../x.mp4' }, { ...clip, to: 72.5 }, { file: 'a.mp4', from: 3 }, { ...clip, fade: -1 }]) { cue.clip = bad; assert.match(Format.problems(p).join(' '), /cue at .*clip/, JSON.stringify(bad)); }
+  p.video = 'http://x'; assert.match(Format.problems(p).join(' '), /owner\/repo\/folder/);
 });
-test('a piece can have a video, and each cue a clip', () => {
-  const p = T.read(T.find()[0]); p.video = 'a/b/c'; p.ev.find(e => e.type === 'cue').clip = 'night'; assert.deepEqual(Format.problems(p), []); assert.match(Format.text(p), /"video": "a\/b\/c"/);
-  p.video = 'http://x'; p.ev.find(e => e.type === 'cue').clip = '../x'; assert.match(Format.problems(p).join(' '), /owner\/repo\/folder.*clip/);
-});
-test('a piece with a video names a clip that it starts with', () => {
+test('a piece in the repo with a video starts with a clip', () => {
   for (const q of T.find()) { const p = T.read(q); if (p.video) assert.equal(Clips.cues(p.ev)[0]?.t, 0, q.file); }
 });

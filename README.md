@@ -23,7 +23,7 @@ The app is plain JavaScript, loaded in the order listed in `app/index.html`. The
 | `kept-loop.js`, `kept-loops.js` | Loops kept from it, and using them in a score |
 | `draw.js`, `engrave.js` | Drawing events and notation |
 | `loop-pages.js` | The pages that write out a player's loops, line by line |
-| `clips.js`, `video.js` | Which video clip shows when, and playing it above the score |
+| `clips.js`, `video.js`, `video-panel.js` | Which video clip shows when, playing it above the score, and choosing clips |
 | `panel.js`, `input.js`, `screen.js` | Editing |
 | `saving.js`, `github.js`, `repo.js` | GitHub |
 | `stories.js` | The six drafts with a story. To add one, write its sections and what each part does in them |
@@ -46,7 +46,7 @@ When a piece in this repo changes on `main`, GitHub prints its score, a part for
 
 ### Video
 
-A piece can have video clips that start on its cues. They live on the [video branch](https://github.com/bfk/open-music-sketchpad/tree/video), so they stay out of the way of changes to the app and the pieces. A plain `git clone` fetches that branch too, about 260 MB. To leave it out, use `git clone --single-branch`. [FORMAT.md](FORMAT.md#video) says how a piece names its clips.
+A piece can have a video, though most won't. It's made of clips that start on the conductor's cues, and you [choose them in the app](docs/manual.md#video). The files live on the [video branch](https://github.com/bfk/open-music-sketchpad/tree/video), so they stay out of the way of changes to the app and the pieces. A plain `git clone` fetches that branch too, about 260 MB. To leave it out, use `git clone --single-branch`. There's one folder for each piece, with the same name as the piece.
 
 Files hold one event per line, so a pull request shows what changed in the music. See [FORMAT.md](FORMAT.md) for the format, and how to change it.
 

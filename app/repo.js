@@ -116,6 +116,16 @@
           .filter(Boolean)
           .map(m => ({ name: m[2], file: m[0], example: m[1] === 'examples' })),
       save: (name, ...rest) => write(file(name), ...rest),
+      /* the video clips in a folder of its video branch: [{file, size}], or null if there's no such folder */
+      clips: async folder => {
+        try {
+          const q = await call(`contents/${encodeURIComponent(folder)}?ref=video`);
+          return q.filter(q => q.type === 'file' && /\.mp4$/i.test(q.name)).map(q => ({ file: q.name, size: q.size }));
+        } catch (e) {
+          if (e.status === 404) return null;
+          throw e;
+        }
+      },
       loops: async () => (await paths()).map(q => /^loops\/([^/]+)\.json$/.exec(q)?.[1]).filter(Boolean),
       readLoop: async name => (await read(loopFile(name)))?.text,
       keepLoop: (name, ...rest) => write(loopFile(name), ...rest),

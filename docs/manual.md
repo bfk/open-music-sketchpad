@@ -84,6 +84,8 @@ Tap a section's band to set its name, length, colour and **instruction to player
 
 The **pitch field** is the set of notes the section draws on. Generated material uses it, and so does playback for held tones and clouds. It doesn't change notes you've already chosen.
 
+**Video** chooses the clips that start in this section, if the piece [has a video](#video).
+
 **Order**, at the bottom, moves, duplicates, adds and deletes sections, with their music.
 
 ### Let the app fill some in
@@ -256,18 +258,38 @@ These are warnings, not rules. If you meant it, leave it.
 
 ## Video
 
-A piece can have a video, made of clips that start on the conductor's cues. It shows above the score. **Play** runs the two together, and moving the playhead moves the picture.
+![A piece with its video open, and the settings for a section's clips](images/video.png)
 
-- Poem lines appear over the picture when they're due, because the app can't speak them. If there's more than one voice, each line says whose it is. **Hide words** takes them away.
+A piece can have a video, made of clips that start on the conductor's cues. It's optional, and most pieces won't have one.
+
+### Watching
+
+If a piece has a video, there's a **Video** strip above the score. Tap it to open or close it. It starts closed.
+
+- **Play** runs the picture and the music together. Moving the playhead moves the picture.
+- Poem lines appear with the picture when they're due, because the app can't speak them. If there's more than one voice, each line says whose it is. **Hide words** takes them away.
 - **Full screen** shows only the picture and the words. Tap it to stop or start.
-- **Hide video** gives the space back to the score, and **Show video** brings it back.
-- Nothing downloads until you press Play. The first clip has to arrive before the music starts, and the rest come as you go. Video uses a lot of data, so use wifi if you can.
+- Clips only download while the video is open and playing. The first one has to arrive before the music starts, and the rest come as you go. Video uses a lot of data, so use wifi if you can.
 
-Each clip plays, then holds in a loop until the next cue. So if you make a section longer or shorter, the picture still changes with the music. What's inside a clip doesn't change.
+To send someone a link that opens with the video showing, put `?video` before the `#`, like this: `https://bfk.github.io/open-music-sketchpad/app/?video#feel-my-goosebumps`
 
-To add one to your own piece, put the clips in a public GitHub repo, as [FORMAT.md](../FORMAT.md#video) describes. In **Piece → Where the clips are**, write the place as `owner/repo/folder`. Then tap each cue and choose the clip that starts there.
+### Adding clips
 
-The app can't make video, and it doesn't play your own files from this device.
+1. Open a section's settings, then **Video**, and tap **Add a video**. This gives the piece a folder with the same name.
+2. Tap **Add clips on GitHub** and upload your MP4 files there. GitHub's website takes files of up to 25 MB. Anyone can see them, so only add video you're allowed to share.
+3. Back in the app, tap **Look again**. Your clips are now in the menus.
+4. In each section, choose the **Clip at the start**. If the section has other cues inside it, each has a menu of its own.
+
+Each clip has two settings:
+
+- **Fade in** is how many seconds it takes to replace the clip before. Use 0 for a cut.
+- **Then** is what happens when it runs out. **Hold the end** stays on the last picture. **Loop** goes round between two times you choose, until the next clip starts. For a loop that doesn't jump, those two moments should look the same.
+
+If you make a section longer or shorter, the picture still changes with the music. What's inside a clip doesn't change.
+
+GitHub needs a branch called `video` in your repo before you can upload to it. This repo has one. In your own, make it once from the list of branches on GitHub. **Piece** shows the folder, and lets you use another one or remove the video. Removing it doesn't delete any files.
+
+The app can't make or edit video.
 
 ## Saving and sharing
 
@@ -426,7 +448,7 @@ For the conductor:
 | A loop or staff jumps when I move it | It's moving to the nearest beat |
 | Save asks for a token again | The browser forgot it. Fill it in from your password manager |
 | The save is refused | The token has probably expired. Tap **Change** on the first screen and paste in a new one |
-| The music plays without the video | The message on the black strip says why. If GitHub is busy, wait a few minutes |
+| The music plays without the video | Check that the **Video** strip is open. If a clip won't load, the black area says why. If GitHub is busy, wait a few minutes |
 | No new PDFs on the scores branch | Wait a couple of minutes, then look at **Scores** under [Actions](https://github.com/bfk/open-music-sketchpad/actions) |
 
 ## What it can't do yet
