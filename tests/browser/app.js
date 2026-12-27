@@ -22,6 +22,7 @@ const makeHub = (files = {}, { name = 'bfk/open-music-sketchpad', private: hidde
     if (p.startsWith('git/trees')) return [200, { tree: Object.keys(hub.files).map(path => ({ path })) }];
     if (p === 'commits') return [200, (hub.past[u.searchParams.get('path')] || []).map(q => ({ sha: q.sha, commit: { message: q.message, committer: { date: q.when } } }))];
     const f = p.replace('contents/', ''), ref = u.searchParams.get('ref');
+    if (ref === 'video') { const at = `${name}/video/${f}/`, all = Object.keys(hub.raw).filter(q => q.startsWith(at)); return all.length ? [200, all.map(q => ({ name: q.slice(at.length), type: 'file', size: hub.raw[q].length }))] : [404, {}]; }
     if (method === 'PUT') {
       if (!auth) return [401, {}];
       if (!mine) return [403, {}];

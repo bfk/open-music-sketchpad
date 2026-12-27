@@ -46,7 +46,7 @@
     },
     poem: { text: str },
     sample: { text: str, gain: unit },
-    cue: { text: str, clip: maybe(Clips.isName) },
+    cue: { text: str, clip: maybe(x => !Clips.problems(x).length) },
     note: { text: str },
   };
 

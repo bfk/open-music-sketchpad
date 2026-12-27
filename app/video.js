@@ -1,15 +1,14 @@
 /* The piece's video, above the score. The sound keeps the time and the picture follows it. */
-let videoFor = '', // the place the list below came from
-  clipList = null,
-  videoHidden = false,
+let videoFor = null, // the place the clips below came from, or null when a piece has just been opened
+  videoOpen = false,
+  openAtFirst = /[?&]video\b/.test(location.search), // a link can ask for the video to be open
   wordsHidden = false,
   videoWanted = false, // nothing is downloaded until someone presses Play
-  videoError = '',
   shots = []; // what's on screen, oldest first. Usually one, or two while they cross
 const clipFiles = new Map();
 
 const sizeText = n => (n > 1e6 ? Math.round(n / 1e6) + ' MB' : Math.ceil(n / 1e3) + ' KB');
-const videoOn = () => !!Clips.place(piece.video) && !videoHidden && !atHome;
+const videoOn = () => !!Clips.place(piece.video) && videoOpen && !atHome;
 const sayVideo = t => {
   $('v-say').textContent = t;
   $('v-say').hidden = !t;
@@ -23,49 +22,41 @@ const forgetClips = () => {
   for (const f of clipFiles.values()) f.drop();
   clipFiles.clear();
 };
-const loadClipList = () => {
-  const at = Clips.place(piece.video),
-    want = piece.video;
+/* What's in the piece's folder on GitHub: [{file, size}], or null if there's no folder there yet. Asked once, unless told to look again. */
+let folderFor = '',
+  folderAsked = null;
+const videoFolder = (again = false) => {
+  const at = Clips.place(piece.video);
   if (!at) return Promise.resolve(null);
-  clipList ??= fetch(Clips.address(at, 'clips.json'))
-    .then(r => {
-      if (!r.ok) throw Error(r.status === 404 ? `There are no clips at ${want}.` : `GitHub answered ${r.status}.`);
-      return r.json();
-    })
-    .then(q => {
-      const o = Clips.problems(q);
-      if (o.length) throw Error('The list of clips has a mistake. ' + o[0]);
-      return q.clips;
-    })
-    .catch(e => {
-      console.warn(e);
-      if (videoFor === want) {
-        clipList = null;
-        videoError = e instanceof TypeError ? "The video couldn't be reached." : e.message;
-        sayVideo(videoError);
-      }
-      return null;
-    });
-  return clipList;
+  if (!folderAsked || folderFor !== piece.video || again) {
+    folderFor = piece.video;
+    const from = at.repo === REPO ? github : Repo.make(at.repo, askGitHub, () => '');
+    folderAsked = from.clips(at.folder);
+    folderAsked.catch(() => (folderAsked = null));
+  }
+  return folderAsked;
 };
 /* GitHub sends clips as plain data, so a player won't take the address. Fetched whole, they can be told they're video, and seeking never waits. */
 const clipFile = (name, after) => {
   if (clipFiles.has(name)) return clipFiles.get(name);
   const stop = new AbortController(),
-    f = { url: '', clip: null, failed: false };
+    f = { url: '', failed: false, why: '' };
   f.drop = () => {
     stop.abort();
     if (f.url) URL.revokeObjectURL(f.url);
   };
   f.ready = Promise.resolve(after)
-    .then(loadClipList)
-    .then(async list => {
+    .then(async () => {
       if (stop.signal.aborted) return;
-      f.clip = list?.[name];
-      if (!f.clip) throw Error(list ? `There's no clip called ${name}.` : videoError);
-      const r = await fetch(Clips.address(Clips.place(piece.video), f.clip.file), { signal: stop.signal });
+      const r = await fetch(Clips.address(Clips.place(piece.video), name), { signal: stop.signal });
       if (!r.ok)
-        throw Error(r.status === 429 ? 'GitHub is busy. Try again in a few minutes.' : `The clip ${name} won't load.`);
+        throw Error(
+          r.status === 429
+            ? 'GitHub is busy. Try again in a few minutes.'
+            : r.status === 404
+              ? `${name} isn't at ${piece.video}.`
+              : `${name} won't load.`,
+        );
       const data = await r.arrayBuffer();
       if (!stop.signal.aborted) f.url = URL.createObjectURL(new Blob([data], { type: 'video/mp4' }));
     })
@@ -73,7 +64,8 @@ const clipFile = (name, after) => {
       if (stop.signal.aborted) return;
       console.warn(e);
       f.failed = true;
-      sayVideo(e instanceof TypeError ? "The video couldn't be reached." : e.message);
+      f.why = e instanceof TypeError ? "The video couldn't be reached." : e.message;
+      if (Clips.cueAt(piece.ev, playhead)?.clip.file === name) sayVideo(f.why);
     });
   clipFiles.set(name, f);
   return f;
@@ -83,7 +75,7 @@ const keepClips = t => {
   const all = Clips.cues(piece.ev),
     now = Clips.cueAt(piece.ev, t),
     i = now ? all.indexOf(now) : -1,
-    near = new Set(all.slice(Math.max(0, i), i + 3).map(e => e.clip));
+    near = new Set(all.slice(Math.max(0, i), i + 3).map(e => e.clip.file));
   for (const s of shots) near.add(s.name);
   for (const [n, f] of clipFiles)
     if (!near.has(n) || (f.failed && !playing)) {
@@ -94,10 +86,36 @@ const keepClips = t => {
   for (const n of near) before = clipFile(n, before).ready;
 };
 
-/* One cue's clip. While it holds, a second copy starts the loop again underneath the end of the first. */
+/* Keep one copy of a clip at the right place. A jump stops the picture for as long as the device needs to make it, which can be
+   most of a second. Jumping whenever it's a little out would never end, so small gaps close by playing slightly fast or slow.
+   A jump aims ahead by as long as the last one took, and the next has to wait. */
+let jumpTakes = 0.2;
+const JUMP_IF_OUT = 1,
+  JUMP_AGAIN_AFTER = 3000;
+const follow = (v, at) => {
+  if (v.readyState < 1) return;
+  if (v.duration) at = Math.min(at, v.duration - 0.04);
+  at = Math.max(0, at);
+  if (!playing) {
+    if (!v.paused) v.pause();
+    if (!v.seeking && Math.abs(v.currentTime - at) > 0.05 && v.aim !== at) v.currentTime = v.aim = at;
+    return;
+  }
+  v.aim = null;
+  if (v.paused && !v.ended) v.play().catch(() => {});
+  if (v.seeking) return;
+  const out = at - v.currentTime,
+    now = performance.now();
+  if (Math.abs(out) > JUMP_IF_OUT && now - (v.jumped ?? -Infinity) > JUMP_AGAIN_AFTER) {
+    v.jumped = now;
+    v.addEventListener('seeked', () => (jumpTakes = clamp((performance.now() - now) / 1000, 0, 2)), { once: true });
+    v.currentTime = at + jumpTakes;
+  } else v.playbackRate = Math.abs(out) < 0.06 ? 1 : 1 + clamp(out * 0.6, -0.3, 0.3);
+};
+
+/* One cue's clip. If it loops, a second copy starts again from the beginning of the loop as the first runs out. */
+const shotKey = cue => JSON.stringify([cue.id, cue.t, cue.clip]);
 const makeShot = (cue, f, fade) => {
-  const c = f.clip,
-    span = c.to - c.from;
   const copy = () => {
     const v = document.createElement('video');
     v.muted = v.playsInline = true;
@@ -107,48 +125,51 @@ const makeShot = (cue, f, fade) => {
     v.onloadeddata = v.onseeked = () => !playing && followVideo();
     return v;
   };
-  let began = playhead,
+  let c = cue.clip,
+    began = playhead,
     v = copy(),
     twin = null,
-    lap = Clips.laps(c, playhead - cue.t);
+    lap = 0;
   $('v-picture').append(v);
-  const follow = (v, at) => {
-    if (v.readyState && !v.seeking && Math.abs(v.currentTime - at) > (playing ? 0.25 : 0.04))
-      v.currentTime = Math.max(0, at);
-    if (playing && v.paused && !v.ended) v.play().catch(() => {});
-    if (!playing && !v.paused) v.pause();
-  };
   return {
-    cue: cue.id,
-    name: cue.clip,
+    key: shotKey(cue),
+    name: cue.clip.file,
     get full() {
       return +v.style.opacity >= 1;
     },
+    get ready() {
+      return v.readyState >= 2 && !v.seeking && +v.style.opacity > 0;
+    },
     show: () => {
-      const since = playhead - cue.t;
+      if (v.readyState < 1) return;
+      c = Clips.fit(cue.clip, v.duration);
+      const since = playhead - cue.t,
+        span = Clips.loops(c) ? c.to - c.from : 0;
       if (playhead < began) began = -Infinity; // moved back
-      if (since - lap * span < (lap ? c.from : 0) || since - lap * span > c.to + 1.5 * Clips.OVERLAP)
+      if (span && (since - lap * span < (lap ? c.from : 0) || since - lap * span > c.to + 1.5 * Clips.OVERLAP))
         lap = Clips.laps(c, since);
       const at = since - lap * span,
-        over = at - c.to;
+        over = span ? at - c.to : -Infinity;
       if (over > -4 && !twin) v.after((twin = copy()));
       if (twin && over < 0) {
         twin.style.opacity = 0;
-        twin.pause();
-        if (twin.readyState && !twin.seeking && Math.abs(twin.currentTime - c.from) > 0.04) twin.currentTime = c.from;
+        if (!twin.paused) twin.pause();
+        if (twin.readyState && !twin.seeking && Math.abs(twin.currentTime - c.from) > 0.05 && twin.aim !== c.from)
+          twin.currentTime = twin.aim = c.from;
       } else if (twin) {
         follow(twin, at - span);
         twin.style.opacity = v.style.opacity * clamp(over / Clips.OVERLAP, 0, 1);
         if (over >= Clips.OVERLAP) {
           remove(v);
           v = twin;
+          v.style.opacity = 1;
           twin = null;
           lap++;
           return;
         }
       }
       follow(v, at);
-      if (v.readyState >= 2) v.style.opacity = fade ? clamp((playhead - began) / fade, 0.001, 1) : 1;
+      if (v.readyState >= 2 && !v.seeking) v.style.opacity = fade ? clamp((playhead - began) / fade, 0.001, 1) : 1;
     },
     end: () => [v, twin].forEach(q => q && remove(q)),
   };
@@ -179,89 +200,102 @@ const followVideo = () => {
   const cue = Clips.cueAt(piece.ev, playhead),
     top = shots.at(-1);
   if (!cue) clearShots();
-  else if (top?.cue !== cue.id) {
+  else if (top?.key !== shotKey(cue)) {
     keepClips(playhead);
-    const f = clipFile(cue.clip);
+    const f = clipFile(cue.clip.file);
     if (f.url) {
       sayVideo('');
       /* a clip fades in when it's reached by playing. After a jump it just appears */
       const reached = playing && (playhead - cue.t < 1 || playhead - playedFrom > 1);
       if (!reached) clearShots();
-      shots.push(makeShot(cue, f, reached ? f.clip.fade : 0));
-    } else if (!playing) f.ready.then(() => !playing && f.url && followVideo());
+      shots.push(makeShot(cue, f, reached ? cue.clip.fade || 0 : 0));
+    } else if (f.failed) sayVideo(f.why);
+    else if (!playing) f.ready.then(() => !playing && f.url && followVideo());
   }
   for (const s of shots) s.show();
   if (shots.length > 1 && shots.at(-1).full) for (const s of shots.splice(0, shots.length - 1)) s.end();
 };
-/* Before the sound starts: wait for the picture, but not for ever */
+/* Before the sound starts: have the picture there and in its place, but don't wait for ever */
 const readyVideo = async t => {
   if (!videoOn()) return;
   videoWanted = true;
-  if (!Clips.cues(piece.ev).length) return;
   keepClips(t);
   const cue = Clips.cueAt(piece.ev, t),
-    f = cue && clipFile(cue.clip);
-  if (!f || f.url || f.failed) return;
-  sayVideo('Loading the video');
-  await Promise.race([f.ready, new Promise(ok => setTimeout(ok, 30000))]);
+    f = cue && clipFile(cue.clip.file);
+  if (!f || f.failed) return;
+  const pause = ms => new Promise(ok => setTimeout(ok, ms)),
+    mine = playRequest;
+  if (!f.url) {
+    sayVideo('Loading the video');
+    await Promise.race([f.ready, pause(30000)]);
+  }
+  for (let i = 0; i < 80 && mine === playRequest && f.url && videoOn(); i++) {
+    followVideo();
+    if (shots.at(-1)?.ready) return;
+    await pause(50);
+  }
 };
 const restVideo = () => {
   for (const s of shots) s.show();
 };
 
+const inviteToPlay = () => {
+  const cues = Clips.cues(piece.ev),
+    invite = 'Press Play to watch this with the music.';
+  if (!cues.length) return sayVideo('No clips yet. Tap a section to choose the clip it starts with.');
+  sayVideo(invite);
+  const place = videoFor;
+  videoFolder()
+    .then(list => {
+      if (!list || place !== videoFor || videoWanted || $('v-say').textContent !== invite) return;
+      const used = new Set(cues.map(e => e.clip.file)),
+        size = list.reduce((a, q) => a + (used.has(q.file) ? q.size : 0), 0);
+      if (size) sayVideo(`${invite} The whole video is ${sizeText(size)}, downloaded as it goes.`);
+    })
+    .catch(() => {}); // only the size is missing
+};
 /* Part of every redraw: the piece may have changed, or been given a video */
 const showVideo = () => {
   const place = Clips.place(piece.video) ? piece.video : '';
   if (place !== videoFor) {
     forgetClips();
+    videoOpen = !!place && (videoFor === null ? openAtFirst : videoOpen);
+    if (place) openAtFirst = false;
     videoFor = place;
-    clipList = null;
-    videoError = '';
-    videoWanted = videoHidden = false;
-    if (place) {
-      sayVideo('Press Play to watch this with the music.');
-      loadClipList().then(list => {
-        if (!list || videoFor !== place || videoWanted) return;
-        const size = Object.values(list).reduce((a, c) => a + (c.bytes || 0), 0);
-        if (size)
-          sayVideo(
-            `Press Play to watch this with the music. The whole video is ${sizeText(size)}, downloaded as it goes.`,
-          );
-      });
-    }
+    videoWanted = false;
   }
-  $('video').hidden = !videoOn();
-  $('v-poem').hidden = !piece.ev.some(e => e.type === 'poem');
+  if (videoOn() && !videoWanted) inviteToPlay();
+  $('video').hidden = !place;
+  $('v-box').hidden = $('v-full').hidden = !videoOn();
+  $('v-poem').hidden = !videoOn() || !piece.ev.some(e => e.type === 'poem');
+  $('v-open').setAttribute('aria-expanded', videoOn());
+  if (videoWanted && !playing) followVideo();
   showWords();
-  $('v-back').hidden = !place || !videoHidden;
-  document.body.classList.toggle('with-video', videoOn());
 };
 const bigVideo = on => {
-  $('video').classList.toggle('big', on);
-  $('v-full').textContent = on ? 'Leave full screen' : 'Full screen';
+  $('v-box').classList.toggle('big', on);
   if (on)
-    $('video')
+    $('v-box')
       .requestFullscreen?.()
       .catch(() => {});
   else if (document.fullscreenElement) document.exitFullscreen();
 };
-$('v-full').onclick = () => bigVideo(!$('video').classList.contains('big'));
+$('v-full').onclick = () => bigVideo(true);
+$('v-leave').onclick = () => bigVideo(false);
 $('v-poem').onclick = () => {
   wordsHidden = !wordsHidden;
   $('v-poem').textContent = wordsHidden ? 'Show words' : 'Hide words';
   showWords();
 };
-$('v-hide').onclick = () => {
-  bigVideo(false);
-  videoHidden = true;
-  clearShots();
+/* Opening it while the music plays doesn't stop the music. The picture joins in when it's ready. */
+$('v-open').onclick = () => {
+  videoOpen = !videoOpen;
+  if (!videoOpen) clearShots();
+  else if (playing) {
+    videoWanted = true;
+    sayVideo('Loading the video');
+  }
   redraw();
-};
-$('v-back').onclick = () => {
-  videoHidden = false;
-  redraw();
-  if (playing) startPlaying(playhead);
-  else followVideo();
 };
 $('v-picture').onclick = () => $('play').click();
 document.addEventListener('fullscreenchange', () => {

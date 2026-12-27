@@ -16,17 +16,23 @@
   <button class="ic" id="undo" aria-label="Undo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 4 3.500 8.500 8 13M4 8.500h8a4.500 4.500 0 0 1 0 9H9"/></svg></button>
   <button class="ic" id="redo" aria-label="Redo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 4 4.500 4.500L12 13M16 8.500H8a4.500 4.500 0 0 0 0 9h3"/></svg></button>
   <div id="views" role="group" aria-label="Zoom"><button data-lv="whole">Whole</button><button data-lv="section">Section</button><button data-lv="notes">Notes</button></div>
-  <button id="v-back" hidden>Show video</button>
   <button id="piece">Piece</button>
   <button id="save">Save</button>
 </header>
 
-<figure id="video" aria-label="Video" hidden>
-  <div id="v-picture"></div>
-  <p id="v-say" role="status"></p>
-  <div id="v-words"></div>
-  <div id="v-tools"><button id="v-poem" hidden>Hide words</button><button id="v-full">Full screen</button><button id="v-hide">Hide video</button></div>
-</figure>
+<section id="video" aria-label="Video" hidden>
+  <div id="v-bar">
+    <button id="v-open" aria-expanded="false" aria-controls="v-box"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg>Video</button>
+    <button id="v-poem" hidden>Hide words</button>
+    <button id="v-full" hidden>Full screen</button>
+  </div>
+  <div id="v-box" hidden>
+    <div id="v-picture"></div>
+    <p id="v-say" role="status"></p>
+    <div id="v-words"></div>
+    <button id="v-leave">Leave full screen</button>
+  </div>
+</section>
 
 <div id="scroll"><div id="inner">
   <div id="top"><div id="corner"></div><svg id="ruler" class="art" height="98"></svg></div>
@@ -90,6 +96,7 @@
 <script src="screen.js"></script>
 <script src="input.js"></script>
 <script src="panel.js"></script>
+<script src="video-panel.js"></script>
 <script src="note-editor.js"></script>
 <script src="generate.js"></script>
 <script src="check.js"></script>
