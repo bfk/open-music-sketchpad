@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>Open music sketchpad</title>
 <script>if(!location.hash&&!/[?&]score\b/.test(location.search)&&Math.min(screen.width,screen.height)<500)location.replace('tap.html')</script>
-<script>if(/\.github\.io$/.test(location.hostname)){const m=document.createElement('meta');m.httpEquiv='Content-Security-Policy';m.content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'";document.head.append(m)}</script>
+<script>if(/\.github\.io$/.test(location.hostname)){const m=document.createElement('meta');m.httpEquiv='Content-Security-Policy';m.content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'";document.head.append(m)}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -16,9 +16,17 @@
   <button class="ic" id="undo" aria-label="Undo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 4 3.500 8.500 8 13M4 8.500h8a4.500 4.500 0 0 1 0 9H9"/></svg></button>
   <button class="ic" id="redo" aria-label="Redo"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="m12 4 4.500 4.500L12 13M16 8.500H8a4.500 4.500 0 0 0 0 9h3"/></svg></button>
   <div id="views" role="group" aria-label="Zoom"><button data-lv="whole">Whole</button><button data-lv="section">Section</button><button data-lv="notes">Notes</button></div>
+  <button id="v-back" hidden>Show video</button>
   <button id="piece">Piece</button>
   <button id="save">Save</button>
 </header>
+
+<figure id="video" aria-label="Video" hidden>
+  <div id="v-picture"></div>
+  <p id="v-say" role="status"></p>
+  <div id="v-words"></div>
+  <div id="v-tools"><button id="v-poem" hidden>Hide words</button><button id="v-full">Full screen</button><button id="v-hide">Hide video</button></div>
+</figure>
 
 <div id="scroll"><div id="inner">
   <div id="top"><div id="corner"></div><svg id="ruler" class="art" height="98"></svg></div>
@@ -64,6 +72,7 @@
 <dialog id="leaving"><form method="dialog"><p><b>This isn't saved.</b> If you leave now, your changes are lost.</p><div class="acts"><button value="save" id="leave-save" class="go">Save</button><button value="leave">Leave without saving</button><button value="stay">Stay here</button></div></form></dialog>
 
 <script src="glyphs.js"></script>
+<script src="clips.js"></script>
 <script src="format.js"></script>
 <script src="repo.js"></script>
 <script src="tempo.js"></script>
@@ -88,6 +97,7 @@
 <script src="front-page.js"></script>
 <script src="print.js"></script>
 <script src="sound.js"></script>
+<script src="video.js"></script>
 <script src="drafts.js"></script>
 <script src="github.js"></script>
 <script src="kept-loop.js"></script>

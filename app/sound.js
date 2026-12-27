@@ -8,6 +8,9 @@ let audio,
   playedFrom = 0,
   playUntil = 0,
   playQueue = [],
+  playRequest = 0,
+  waiting = false, // for the video, before the sound starts
+  hearingOne = false, // one event on its own, without the video
   noise;
 const sampleBuffers = {};
 const startAudio = () => {
@@ -296,12 +299,23 @@ const playNext = () => {
 };
 const startPlaying = async (from, only) => {
   stopPlaying();
-  const c = startAudio();
+  const c = startAudio(),
+    mine = ++playRequest;
   await c.resume();
   if (from >= totalTime() - 0.5) from = 0;
+  if (!only && videoOn()) {
+    waiting = true;
+    $('play').textContent = 'Stop';
+    playhead = from;
+    movePlayhead();
+    await readyVideo(from);
+  }
+  if (mine !== playRequest) return; // stopped, or started somewhere else, in the meantime
+  waiting = false;
   playhead = from;
   playQueue = planPlayback(from, only);
   playedFrom = from;
+  hearingOne = !!only;
   audioStart = c.currentTime + 0.12;
   playUntil = only ? only.t + only.d + 0.4 : totalTime();
   playing = true;
@@ -314,7 +328,8 @@ const startPlaying = async (from, only) => {
 };
 const stopPlaying = () => {
   clearInterval(playTimer);
-  playing = false;
+  playRequest++;
+  playing = waiting = false;
   playQueue = [];
   for (const n of liveNodes.slice())
     try {
@@ -322,19 +337,22 @@ const stopPlaying = () => {
     } catch {}
   liveNodes = [];
   $('play').textContent = 'Play';
+  restVideo();
 };
 const seekTo = t => {
   t = clamp(t, 0, totalTime());
-  if (playing) startPlaying(t);
+  if (playing || waiting) startPlaying(t);
   else {
     playhead = t;
     movePlayhead();
+    followVideo();
   }
 };
 const followPlayhead = () => {
   if (!playing) return;
   playhead = clamp(playedFrom + audio.currentTime - audioStart, 0, totalTime());
   movePlayhead();
+  if (!hearingOne) followVideo();
   const s = $('scroll'),
     x = screenMap.x(playhead) - s.scrollLeft,
     w = visibleWidth();
@@ -342,7 +360,7 @@ const followPlayhead = () => {
     s.scrollLeft = screenMap.x(playhead) - w * 0.1;
   requestAnimationFrame(followPlayhead);
 };
-$('play').onclick = () => (playing ? stopPlaying() : startPlaying(playhead));
+$('play').onclick = () => (playing || waiting ? stopPlaying() : startPlaying(playhead));
 document.addEventListener('keydown', e => {
   if (atHome || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   const m = e.metaKey || e.ctrlKey;

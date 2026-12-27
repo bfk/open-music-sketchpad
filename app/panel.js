@@ -386,6 +386,11 @@ const showPanel = () => {
           ['x', 'Crosses: noise, key clicks'],
         ]);
     h += `<div class="two"><div>${textField('i-t', 'Starts', clockTime(e.t), 'inputmode="text"')}</div>${e.type === 'cue' || (e.type === 'staff' && !isFree(e)) ? '' : `<div>${textField('i-d', 'Seconds', e.d, 'inputmode="decimal"')}</div>`}</div>`;
+    if (e.type === 'cue' && Clips.place(piece.video))
+      h += choiceField('i-clip', 'Video clip that starts here', e.clip || '', [
+        ['', 'None: carry on with the one before'],
+        ...(e.clip ? [[esc(e.clip), esc(e.clip)]] : []),
+      ]);
     if (CAN_KEEP_GOING.includes(e.type) && sectionOf(e).s.open)
       h += `<label class="tick"><input type="checkbox" id="i-go" ${e.go ? 'checked' : ''}> Keep going until the conductor moves on</label>`;
     if (e.type !== 'cue')
@@ -405,6 +410,14 @@ const showPanel = () => {
       document.querySelector('label[for=i-dens]').textContent = `Density: ${v} a second`;
     });
     const E = () => eventById(selected?.id) || e;
+    bind('i-clip', v => {
+      if (v) E().clip = v;
+      else delete E().clip;
+    });
+    if ($('i-clip'))
+      loadClipList().then(list => {
+        for (const n of Object.keys(list || {})) if (n !== e.clip) $('i-clip')?.add(new Option(n, n));
+      });
     bind('i-notes', (v, x) => {
       const n = parseNotes(v);
       if (n.length) E().notes = E().type === 'chord' ? [...new Set(n.flat())].sort((a, b) => a - b) : n;
@@ -890,6 +903,7 @@ const showPanel = () => {
       `<div class="acts"><button id="p-roll">New realisation</button></div><p>A new realisation scatters the clouds and cells differently. The score's instructions stay the same.</p>
   <h3>Parts and instruments</h3><p>List instruments with commas, such as Clarinet, Alto sax, Viola. Exported parts then come out in the right key and clef.</p><div class="names">${piece.lanes.map(l => `<input id="n-${esc(l.id)}" aria-label="Name of ${esc(l.name)}" value="${esc(l.name)}"><input id="w-${esc(l.id)}" aria-label="Instruments for ${esc(l.name)}" placeholder="Instruments" value="${esc(l.who)}">`).join('')}</div>
   ${savePanel()}
+  <h3>Video</h3>${textField('p-video', 'Where the clips are', piece.video || '', 'placeholder="owner/repo/folder" autocapitalize="off" autocorrect="off" spellcheck="false"')}<p>Leave this empty if the piece has no video. Then tap a cue to choose the clip it starts.</p>
   <h3>Check for players</h3>${c.length ? `<ul class="chk">${c.map((q, i) => `<li><button data-c="${i}">${esc(q.m)}</button></li>`).join('')}</ul>` : '<p>Nothing to flag.</p>'}
   <h3>Take it away</h3>${
     choiceField('p-which', 'PDF of', printOptions.which, [
@@ -913,6 +927,17 @@ const showPanel = () => {
     bindLive('p-title', v => (piece.title = v));
     bindLive('p-by', v => (piece.by = v));
     bindSavePanel();
+    $('p-video').onchange = x => {
+      const v = x.target.value.trim();
+      if (v && !Clips.place(v)) {
+        showMessage('Write it as owner/repo/folder');
+        return;
+      }
+      makeEdit(() => {
+        if (v) piece.video = v;
+        else delete piece.video;
+      });
+    };
     for (const l of piece.lanes) {
       bindLive('n-' + l.id, v => (partById(l.id).name = v));
       bindLive('w-' + l.id, v => (partById(l.id).who = v));

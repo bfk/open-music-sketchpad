@@ -2,6 +2,7 @@
    When VERSION goes up, upgrade.js holds the one step from the version before. */
 (function (root) {
   const VERSION = 2;
+  const Clips = typeof module !== 'undefined' && module.exports ? require('./clips.js') : root.Clips;
   const num = x => typeof x === 'number' && Number.isFinite(x),
     str = x => typeof x === 'string';
   const midi = x => Number.isInteger(x) && x >= 0 && x <= 127,
@@ -45,7 +46,7 @@
     },
     poem: { text: str },
     sample: { text: str, gain: unit },
-    cue: { text: str },
+    cue: { text: str, clip: maybe(Clips.isName) },
     note: { text: str },
   };
 
@@ -59,6 +60,7 @@
     if (!Array.isArray(p.sections) || !p.sections.length) o.push('No sections.');
     if (!Array.isArray(p.ev)) o.push('No list of events.');
     if (o.length) return o;
+    if (p.video !== undefined && !Clips.place(p.video)) o.push('The video should be owner/repo/folder.');
     const ids = new Set(),
       once = (id, what) => {
         if (!str(id) || !id) o.push(`${what} has no id.`);
