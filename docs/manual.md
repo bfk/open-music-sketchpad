@@ -258,7 +258,8 @@ These are warnings, not rules. If you meant it, leave it.
 
 A piece can have a video, made of clips that start on the conductor's cues. It shows above the score. **Play** runs the two together, and moving the playhead moves the picture.
 
-- **Full screen** shows only the picture. Tap it to stop or start.
+- Poem lines appear over the picture when they're due, because the app can't speak them. If there's more than one voice, each line says whose it is. **Hide words** takes them away.
+- **Full screen** shows only the picture and the words. Tap it to stop or start.
 - **Hide video** gives the space back to the score, and **Show video** brings it back.
 - Nothing downloads until you press Play. The first clip has to arrive before the music starts, and the rest come as you go. Video uses a lot of data, so use wifi if you can.
 

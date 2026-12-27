@@ -8,6 +8,14 @@ test('a cue without a clip leaves the picture alone', () => {
   const ev = [{ type: 'cue', id: 'a', t: 0, clip: 'x' }, { type: 'cue', id: 'b', t: 5 }, { type: 'cue', id: 'c', t: 9, clip: 'y' }, { type: 'note', id: 'd', t: 9.5, clip: 'z' }];
   assert.equal(Clips.cueAt(ev, 0).id, 'a'); assert.equal(Clips.cueAt(ev, 7).id, 'a'); assert.equal(Clips.cueAt(ev, 60).id, 'c'); assert.equal(Clips.cueAt(ev.slice(1), 6), null);
 });
+test('the words on the picture are the lines being spoken', () => {
+  const say = (id, lane, t, d, text) => ({ id, type: 'poem', lane, t, d, text }), lanes = [{ id: 'v', name: 'Swimmer' }, { id: 's', name: 'Shore' }], a = say('1', 'v', 5, 4, 'one\ntwo');
+  assert.deepEqual(Clips.wordsAt({ lanes, ev: [a] }, 6), [{ who: '', text: 'one\ntwo' }]); assert.deepEqual(Clips.wordsAt({ lanes, ev: [a] }, 4), []); assert.deepEqual(Clips.wordsAt({ lanes, ev: [a] }, 9.5), []);
+  const p = { lanes, ev: [a, say('2', 'v', 20, 5, 'both'), say('3', 's', 20, 5, 'both'), say('4', 's', 30, .3, 'quick'), say('5', 'v', 30.5, 3, 'next'), say('6', 'v', 40, 3, 'x'), say('7', 'v', 41, 3, 'y')] };
+  assert.deepEqual(Clips.wordsAt(p, 6), [{ who: 'Swimmer', text: 'one\ntwo' }]); assert.deepEqual(Clips.wordsAt(p, 21), [{ who: 'Swimmer and Shore', text: 'both' }]);
+  assert.deepEqual(Clips.wordsAt(p, 31).map(q => q.text), ['next', 'quick']); assert.deepEqual(Clips.wordsAt(p, 41.5).map(q => q.text), ['y']);
+  assert.deepEqual(Clips.wordsAt({ ...p, lanes: [{ ...lanes[0], mute: true }, lanes[1]] }, 21), [{ who: 'Shore', text: 'both' }]);
+});
 test('clips only ever come from a video branch on GitHub', () => {
   const at = Clips.place('bfk/open-music-sketchpad/feel-my-goosebumps'); assert.equal(Clips.address(at, 'clips.json'), 'https://raw.githubusercontent.com/bfk/open-music-sketchpad/video/feel-my-goosebumps/clips.json');
   for (const bad of ['', 'one/two', 'https://example.com/a/b', 'a/../b', 'a/b/../c', 'a/b/c?d', null, 5]) assert.equal(Clips.place(bad), null, String(bad));

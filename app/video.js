@@ -2,6 +2,7 @@
 let videoFor = '', // the place the list below came from
   clipList = null,
   videoHidden = false,
+  wordsHidden = false,
   videoWanted = false, // nothing is downloaded until someone presses Play
   videoError = '',
   shots = []; // what's on screen, oldest first. Usually one, or two while they cross
@@ -159,9 +160,22 @@ const remove = v => {
   v.remove();
 };
 
+/* The poem, over the picture, because the sketchpad can't speak it */
+const showWords = () => {
+  const h =
+    videoWanted && !wordsHidden
+      ? Clips.wordsAt(piece, playhead)
+          .map(q => `<p>${q.who && `<b>${esc(q.who)}</b> `}<span>${esc(q.text)}</span></p>`)
+          .join('')
+      : '';
+  if ($('v-words').dataset.now === h) return;
+  $('v-words').dataset.now = h;
+  $('v-words').innerHTML = h;
+};
 /* Called on every frame while playing, and when the playhead is moved */
 const followVideo = () => {
   if (!videoOn() || !videoWanted) return;
+  showWords();
   const cue = Clips.cueAt(piece.ev, playhead),
     top = shots.at(-1);
   if (!cue) clearShots();
@@ -217,6 +231,8 @@ const showVideo = () => {
     }
   }
   $('video').hidden = !videoOn();
+  $('v-poem').hidden = !piece.ev.some(e => e.type === 'poem');
+  showWords();
   $('v-back').hidden = !place || !videoHidden;
   document.body.classList.toggle('with-video', videoOn());
 };
@@ -230,6 +246,11 @@ const bigVideo = on => {
   else if (document.fullscreenElement) document.exitFullscreen();
 };
 $('v-full').onclick = () => bigVideo(!$('video').classList.contains('big'));
+$('v-poem').onclick = () => {
+  wordsHidden = !wordsHidden;
+  $('v-poem').textContent = wordsHidden ? 'Show words' : 'Hide words';
+  showWords();
+};
 $('v-hide').onclick = () => {
   bigVideo(false);
   videoHidden = true;

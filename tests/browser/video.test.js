@@ -21,6 +21,11 @@ test('a clip goes round its hold until the next cue', async () => {
 test('moving the playhead while stopped moves the picture', async () => {
   const p = await page(); await p.click('#play'); await p.until('playing'); await p.click('#play'); await p.ask('seekTo(22)'); await p.until("shots[0]?.name==='three'"); await p.wait(500); const [a] = await seen(p); assert.ok(Math.abs(a[0] - 2) < .15, 'at ' + a[0]); assert.equal(a[1], 1); assert.equal(a[2], true); await p.fine(); await p.close();
 });
+test('poem lines show over the picture as they fall due, and can be hidden', async () => {
+  const p = await page(); assert.equal(await p.see('#v-poem'), null, 'a piece with no poem has no button for it');
+  await p.ask("makeEdit(()=>piece.ev.push({id:'w',type:'poem',lane:piece.lanes[0].id,t:.5,d:1.5,text:'<i>so</i>\\ndark'}))"); assert.equal(await p.see('#v-words'), ''); await p.click('#play'); await p.until("playhead>.7&&document.querySelector('#v-words').innerText.trim()"); assert.equal(await p.see('#v-words'), '<i>so</i>\ndark');
+  await p.click('#v-poem'); assert.equal(await p.see('#v-words'), ''); await p.click('#v-poem'); await p.until('playhead>2.2'); assert.equal(await p.see('#v-words'), ''); await p.click('#play'); await p.ask('seekTo(1)'); assert.match(await p.see('#v-words'), /dark/); await p.fine(); await p.close();
+});
 test('stopping while the video loads means it stays stopped', async () => {
   const p = await page(); await p.click('#play'); await p.click('#play'); await p.wait(500); assert.equal(await p.ask('playing'), false); await p.fine(); await p.close();
 });

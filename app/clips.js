@@ -36,7 +36,27 @@
   /* Where in the file that is */
   const placeIn = (c, since) => since - laps(c, since) * (c.to - c.from);
 
-  const api = { OVERLAP, isName, place, address, problems, cues, cueAt, laps, placeIn };
+  /* The poem lines being spoken at time t: [{who, text}]. Voices saying the same thing share one, and who is empty if the piece has a single voice.
+     A very short line stays up long enough to read. */
+  const SHORTEST = 1.2;
+  const wordsAt = (p, t) => {
+    const lines = p.ev.filter(e => e.type === 'poem' && e.text.trim()),
+      voices = new Set(lines.map(e => e.lane)),
+      o = [];
+    for (const l of p.lanes) {
+      if (l.mute || !voices.has(l.id)) continue;
+      const e = lines
+        .filter(e => e.lane === l.id && e.t <= t + 0.001 && t < e.t + Math.max(e.d, SHORTEST))
+        .reduce((a, b) => (a && a.t > b.t ? a : b), null);
+      if (!e) continue;
+      const same = o.find(q => q.text === e.text.trim());
+      if (same) same.who.push(l.name);
+      else o.push({ who: [l.name], text: e.text.trim() });
+    }
+    return o.map(q => ({ who: voices.size > 1 ? q.who.join(' and ') : '', text: q.text }));
+  };
+
+  const api = { OVERLAP, isName, place, address, problems, cues, cueAt, laps, placeIn, wordsAt };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Clips = api;
 })(typeof self !== 'undefined' ? self : this);
