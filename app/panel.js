@@ -1,10 +1,4 @@
 /* The side panel for whatever is selected. */
-const textField = (id, l, v, o = '') => `<label for="${id}">${l}</label><input id="${id}" value="${esc(v)}" ${o}>`;
-const sliderField = (id, l, v, a, b, s) =>
-  `<label for="${id}">${l}</label><input type="range" id="${id}" min="${a}" max="${b}" step="${s}" value="${v}">`;
-const choiceField = (id, l, v, os) =>
-  `<label for="${id}">${l}</label><select id="${id}">${os.map(o => `<option value="${o[0]}" ${String(o[0]) === String(v) ? 'selected' : ''}>${o[1]}</option>`).join('')}</select>`;
-const panelHeading = t => `<div class="hd"><h2>${esc(t)}</h2><button id="x">Close</button></div>`;
 const parseTime = s => {
   const m = String(s)
     .trim()
@@ -57,7 +51,7 @@ const TYPE_NAMES = {
   poem: 'Poem line',
   sample: 'Sample',
   cue: 'Conductor cue',
-  note: 'Note',
+  note: 'Text',
 };
 const CHOICE_BUTTONS =
     '<div class="acts">' +
@@ -69,7 +63,7 @@ const CHOICE_BUTTONS =
       .map(q => `<button data-say="${q[0]}">${q[1]}</button>`)
       .join('') +
     '</div>',
-  PLUS_HINT = '<p>Join notes with + to play them together, such as C4+E4+G4.</p>';
+  PLUS_HINT = 'Write notes such as C4 E♭4 F#5. Join them with + to play them together, such as C4+E4+G4.';
 /* The shared pulse, for one stretch of the timeline */
 const showPulsePanel = a => {
   const Q = () => piece.sections.find(q => q.id === selected.id),
@@ -82,15 +76,20 @@ const showPulsePanel = a => {
   const s = Q(),
     on = !!q.bpm;
   a.innerHTML =
-    panelHeading('Pulse') +
-    `<p>${esc(s.name)}, from ${clockTime(q.t)} to ${clockTime(q.e, q.t)}. Everyone shares this pulse.</p>` +
-    choiceField('b-on', 'What the conductor does', on ? 1 : 0, [
-      [1, 'Beats a pulse'],
-      [0, 'No pulse: uses the timings and a stopwatch'],
-    ]) +
+    panelHeading('Pulse', `${s.name}, ${clockTime(q.t)} to ${clockTime(q.e, q.t)}`) +
+    pickField(
+      'b-on',
+      'Everyone shares this pulse',
+      on ? 1 : 0,
+      [
+        [1, 'Beats a pulse'],
+        [0, 'No pulse'],
+      ],
+      'The conductor beats it. Without a pulse, the conductor uses the timings and a stopwatch, and written notes are in free time. Loops and staves start on a beat.',
+    ) +
     (on ? textField('b-bpm', 'Quarter notes a minute', q.bpm, 'inputmode="decimal"') : '') +
     (q.i ? textField('b-at', 'Changes at', clockTime(q.t)) : '') +
-    `<div class="acts"><button id="b-new">Change it partway</button>${q.i ? '<button id="b-del">Remove this change</button>' : ''}</div><p>Loops and staves start on a beat. Where there's no pulse, staves are in free time.</p>`;
+    `<div class="acts"><button id="b-new">Change it partway</button>${q.i ? '<button id="b-del" class="danger">Remove this change</button>' : ''}</div>`;
   /* loops and staves keep their place in beats when the speed changes */
   const set = v => {
     let over = 0;
@@ -163,6 +162,8 @@ const pulseText = s =>
     .join('; ');
 const showPanel = () => {
   const a = $('side');
+  tintPanel();
+  $('piece').setAttribute('aria-pressed', selected?.k === 'piece');
   if (selected?.k !== 'ev' || selected.id !== noteEditor.id) {
     noteEditor.id = selected?.id || '';
     noteEditor.i = -1;
@@ -187,8 +188,11 @@ const showPanel = () => {
       a.hidden = true;
       return;
     }
-    let h = panelHeading(TYPE_NAMES[e.type]);
-    if (e.type === 'poem') h += `<label for="i-text">Words</label><textarea id="i-text">${esc(e.text)}</textarea>`;
+    let h = panelHeading(
+      TYPE_NAMES[e.type],
+      `${sectionOf(e).s.name}, ${clockTime(e.t)}${e.type === 'cue' ? '' : `, ${partById(e.lane)?.name}`}`,
+    );
+    if (e.type === 'poem') h += areaField('i-text', 'Words', e.text);
     if (e.type === 'cell')
       h +=
         textField(
@@ -196,10 +200,10 @@ const showPanel = () => {
           'Notes',
           e.notes.map(pitchesText).join(' '),
           'autocapitalize="off" autocorrect="off" spellcheck="false"',
+          PLUS_HINT,
         ) +
-        PLUS_HINT +
         textField('i-text', 'Instruction', e.text) +
-        choiceField('i-speed', 'Pace when heard', e.speed, [
+        pickField('i-speed', 'Pace when heard', e.speed, [
           [0.4, 'Slow'],
           [1, 'Moderate'],
           [2, 'Fast'],
@@ -212,14 +216,9 @@ const showPanel = () => {
           e.notes.map(noteName).join(' '),
           'autocapitalize="off" autocorrect="off" spellcheck="false"',
         ) +
-        textField('i-text', 'Instruction', e.text, 'placeholder="Blank means play every note"') +
+        textField('i-text', 'Instruction', e.text, 'placeholder="Play every note"') +
         CHOICE_BUTTONS +
-        choiceField('i-shape', 'Shape', e.shape, [
-          ['swell', 'Swell'],
-          ['cresc', 'Grow'],
-          ['dim', 'Fade'],
-          ['flat', 'Even'],
-        ]);
+        pickField('i-shape', 'Shape', e.shape, SHAPE_CHOICES);
     if (e.type === 'staff') {
       const fr = isFree(e),
         L0 = partById(e.lane),
@@ -235,7 +234,7 @@ const showPanel = () => {
           [6, 'Sixteenth note'],
         ];
       h +=
-        `<p>Tap the staff to add notes. Tap a note to change it.</p><div class="strip"><svg id="ed" class="art"></svg></div><div class="keys">${ds.map(q => `<button data-len="${q[0]}" aria-pressed="${noteEditor.len === q[0]}" aria-label="${q[1]}">${noteIcon(q[0])}</button>`).join('')}<button data-e="dot" aria-pressed="${noteEditor.dot}">Dot</button><button data-e="trip" aria-pressed="${noteEditor.trip > 0}">Triplet</button><button data-e="rest">Rest</button>${R !== 1 ? `<button data-e="chord" ${c ? '' : 'disabled'} aria-pressed="${noteEditor.chord && !!c}">Chord</button>` : ''}<button data-e="tie" ${c ? '' : 'disabled'} aria-pressed="${!!c?.tie}">Tie</button>${R ? '' : ['flat ♭', 'nat ♮', 'sharp ♯'].map(q => `<button data-e="${q.split(' ')[0]}" ${c?.p.length ? '' : 'disabled'}>${q.split(' ')[1]}</button>`).join('')}${R === 1 ? '' : `<button data-e="up" ${c?.p.length ? '' : 'disabled'}>Up</button><button data-e="down" ${c?.p.length ? '' : 'disabled'}>Down</button>`}<button data-e="stac" ${c?.p.length ? '' : 'disabled'} aria-pressed="${!!c?.stac}">Stacc.</button><button data-e="acc" ${c?.p.length ? '' : 'disabled'} aria-pressed="${!!c?.acc}">Accent</button><button data-e="ten" ${c?.p.length ? '' : 'disabled'} aria-pressed="${!!c?.ten}">Tenuto</button><button data-e="fer" ${c ? '' : 'disabled'} aria-pressed="${!!c?.fer}">Fermata</button><button data-e="del" ${N.length ? '' : 'disabled'}>Delete</button></div>` +
+        `${N.length ? '' : '<p>Tap the staff to add notes.</p>'}<div class="strip"><svg id="ed" class="art"></svg></div><div class="keys">${ds.map(q => `<button data-len="${q[0]}" aria-pressed="${noteEditor.len === q[0]}" aria-label="${q[1]}">${noteIcon(q[0])}</button>`).join('')}<button data-e="dot" aria-pressed="${noteEditor.dot}">Dot</button><button data-e="trip" aria-pressed="${noteEditor.trip > 0}">Triplet</button><button data-e="rest">Rest</button>${R !== 1 ? `<button data-e="chord" ${c ? '' : 'disabled'} aria-pressed="${noteEditor.chord && !!c}">Chord</button>` : ''}<button data-e="tie" ${c ? '' : 'disabled'} aria-pressed="${!!c?.tie}">Tie</button>${R ? '' : ['flat ♭', 'nat ♮', 'sharp ♯'].map(q => `<button data-e="${q.split(' ')[0]}" ${c?.p.length ? '' : 'disabled'}>${q.split(' ')[1]}</button>`).join('')}${R === 1 ? '' : `<button data-e="up" ${c?.p.length ? '' : 'disabled'}>Up</button><button data-e="down" ${c?.p.length ? '' : 'disabled'}>Down</button>`}<button data-e="stac" ${c?.p.length ? '' : 'disabled'} aria-pressed="${!!c?.stac}">Stacc.</button><button data-e="acc" ${c?.p.length ? '' : 'disabled'} aria-pressed="${!!c?.acc}">Accent</button><button data-e="ten" ${c?.p.length ? '' : 'disabled'} aria-pressed="${!!c?.ten}">Tenuto</button><button data-e="fer" ${c ? '' : 'disabled'} aria-pressed="${!!c?.fer}">Fermata</button><button data-e="del" aria-label="Delete note" ${N.length ? '' : 'disabled'}><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h16v14H9l-6-7zM13 7l6 6m0-6-6 6"/></svg></button></div>` +
         (noteEditor.chord && c
           ? `<p>Tap the staff to add a note to this chord, or tap one of its notes to take it out.</p>`
           : '') +
@@ -266,23 +265,36 @@ const showPanel = () => {
               : '')
           : '') +
         choiceField('i-lines', 'Staff', R || 5, L0.clef ? [FIVE_LINES, ...FEWER_LINES] : FEWER_LINES) +
-        choiceField('i-heads', 'Noteheads', e.heads || '', [
-          ['', 'Ordinary'],
-          ['x', R ? 'Crosses: noises or taps' : 'Crosses: follow the shape, on any pitches'],
-        ]) +
+        pickField(
+          'i-heads',
+          'Noteheads',
+          e.heads || '',
+          [
+            ['', 'Ordinary'],
+            ['x', 'Crosses'],
+          ],
+          R ? 'Crosses are noises or taps.' : 'Crosses mean follow the shape, on any pitches.',
+        ) +
         (fr
           ? `<p>There's no pulse here, so these notes are in free time, spread across the seconds you give them.</p>`
           : `<div class="two"><div>${textField('i-meter', 'Time signature', e.meter)}</div><div>${textField('i-bars', 'Measures', e.fill || e.bars, 'inputmode="numeric"')}</div></div>`) +
-        `<label for="i-abc">As ABC text</label><textarea id="i-abc" autocapitalize="off" autocorrect="off" spellcheck="false">${esc(e.abc)}</textarea><p>A is an eighth note, A2 a quarter, z a rest. ^F sharp, _B flat, [CEG] a chord, (3ABc a triplet, !pp! a dynamic, !>! an accent, !fermata!, !&lt;(! to !&lt;)! a crescendo, "Pick one" words above.</p><div class="acts"><button id="i-match">Add staves to match in empty parts</button></div>`;
+        fold(
+          'i-typing',
+          'Type it instead',
+          areaField('i-abc', 'ABC text', e.abc, 'autocapitalize="off" autocorrect="off" spellcheck="false"') +
+            `<p class="hint">A is an eighth note, A2 a quarter, z a rest. ^F sharp, _B flat, [CEG] a chord, (3ABc a triplet, !pp! a dynamic, !>! an accent, !fermata!, !&lt;(! to !&lt;)! a crescendo, "Pick one" words above.</p>`,
+        ) +
+        `<div class="acts"><button id="i-match">Add staves to match in empty parts</button></div>`;
     }
     if (e.type === 'loop') {
       const m = loopMeetings(e, 3600).filter(t => t > 0.01),
         now = pulseAt(e.t);
       h +=
         (now ? '' : "<p>There's no pulse here to count against. Set one in the Pulse strip above the parts.</p>") +
-        `<label for="i-kept">Use a loop you kept</label><select id="i-kept"><option value="">${keptLoops ? (keptLoops.length ? 'Choose one' : 'None kept yet') : 'Asking GitHub'}</option>${(keptLoops || []).map(n => `<option value="${esc(n)}">${esc(n.replace(/-/g, ' '))}</option>`).join('')}</select>` +
-        `<label>Pattern, in ${e.unit === 16 ? 'sixteenth' : 'eighth'} notes</label><div class="pcs steps">${Array.from({ length: e.steps }, (_, i) => `<button data-st="${i}" aria-pressed="${e.on.includes(i)}">${i + 1}</button>`).join('')}</div>` +
-        choiceField(
+        labelled('i-kept', 'Use a loop you kept', 'Loops you keep in Tap a loop are listed here.') +
+        `<select id="i-kept"><option value="">${keptLoops ? (keptLoops.length ? 'Choose one' : 'None kept yet') : 'Asking GitHub'}</option>${(keptLoops || []).map(n => `<option value="${esc(n)}">${esc(n.replace(/-/g, ' '))}</option>`).join('')}</select>` +
+        `<div class="lab"><span>Pattern</span></div><div class="pcs steps">${Array.from({ length: e.steps }, (_, i) => `<button data-st="${i}" aria-pressed="${e.on.includes(i)}">${i + 1}</button>`).join('')}</div>` +
+        `<div class="two"><div>${choiceField(
           'i-steps',
           'Loop length',
           e.steps,
@@ -290,11 +302,10 @@ const showPanel = () => {
             i + 3,
             Phase.count(e, i + 3),
           ]),
-        ) +
-        choiceField('i-unit', 'Smallest note', e.unit || 8, [
-          [8, 'Eighth notes'],
-          [16, 'Sixteenth notes'],
-        ]) +
+        )}</div><div>${pickField('i-unit', 'Smallest note', e.unit || 8, [
+          [8, 'Eighth notes', noteIcon(12)],
+          [16, 'Sixteenth notes', noteIcon(6)],
+        ])}</div></div>` +
         (partById(e.lane)?.kind === 'perc'
           ? linesOf(partById(e.lane)) > 1
             ? textField(
@@ -307,26 +318,36 @@ const showPanel = () => {
                       .join('+'),
                   )
                   .join(' '),
-              ) + `<p>Write ${LINE_NAMES[linesOf(partById(e.lane))].join(', ')}, or just the first letters.</p>`
+                '',
+                `Write ${LINE_NAMES[linesOf(partById(e.lane))].join(', ')}, or just the first letters.`,
+              )
             : ''
           : textField(
               'i-notes',
               'Notes, in turn',
               e.notes.map(pitchesText).join(' '),
               'autocapitalize="off" autocorrect="off" spellcheck="false"',
-            ) + PLUS_HINT) +
-        choiceField('i-groups', 'Groups', e.groups, [
-          [1, 'Everyone together'],
-          [2, '2 groups'],
-          [3, '3 groups'],
-          [4, '4 groups'],
-        ]) +
+              PLUS_HINT,
+            )) +
+        pickField(
+          'i-groups',
+          'Groups',
+          e.groups,
+          [1, 2, 3, 4].map(n => [n, n]),
+          'How many ways the part divides. The groups start together, drift apart, and meet again.',
+        ) +
         (e.groups < 2
           ? ''
-          : choiceField('i-mode', 'How they drift', e.mode, [
-              ['shift', `Slip: wait an extra ${e.unit === 16 ? 'sixteenth' : 'eighth'} note now and then`],
-              ['length', 'Unequal loops'],
-            ]) +
+          : pickField(
+              'i-mode',
+              'How they drift',
+              e.mode,
+              [
+                ['shift', 'Slip'],
+                ['length', 'Unequal loops'],
+              ],
+              `Slip: a group waits an extra ${e.unit === 16 ? 'sixteenth' : 'eighth'} note now and then. Unequal loops: each group's loop is a different length.`,
+            ) +
             (e.mode === 'shift'
               ? choiceField(
                   'i-every',
@@ -356,49 +377,62 @@ const showPanel = () => {
         (e.groups < 2
           ? ''
           : `<p>${m.length ? `Back in sync after ${formatTime(m[0])}${m[1] ? ', then ' + formatTime(m[1]) : ''}.` : 'These loops take over an hour to meet.'}</p>${m.length && m[0] <= totalTime() - e.t && Math.abs(m[0] - e.d) > 0.2 ? '<div class="acts"><button id="i-meet">End where they meet</button></div>' : ''}`) +
-        `<h3>What players are told</h3><p>${Phase.words(steadyLoop(e).z).map(esc).join('<br>')}</p>` +
-        loopPreview(e);
+        fold(
+          'i-told',
+          'What players are told',
+          `<p>${Phase.words(steadyLoop(e).z).map(esc).join('<br>')}</p>` + loopPreview(e),
+          { open: true },
+        );
     }
     if (['sample', 'cue', 'note'].includes(e.type))
       h += textField('i-text', e.type === 'sample' ? 'What it is' : 'Text', e.text);
     if (e.type === 'sample')
       h +=
-        `<label for="i-file">Audio file</label><input type="file" id="i-file" accept="audio/*"><p>${sampleBuffers[e.id] ? 'Loaded: ' + esc(e.file) + '. ' : e.file ? 'Uses ' + esc(e.file) + '. Choose it again to hear it. ' : ''}Audio isn\'t saved with the piece. You hear it until you close this page.</p>` +
+        labelled(
+          '',
+          'Audio',
+          "Audio isn't saved with the piece, only the file's name. You hear it until you close this page.",
+        ) +
+        `<p>${sampleBuffers[e.id] ? 'Loaded: ' + esc(e.file) : e.file ? 'Uses ' + esc(e.file) + '. Choose it again to hear it.' : 'No file yet, so it plays as a quiet noise.'}</p><div class="acts tight">${fileField('i-file', 'Choose a file', 'audio/*')}</div>` +
         sliderField('i-gain', 'Level', e.gain, 0, 1, 0.05);
-    if (e.type === 'hold')
-      h += choiceField('i-shape', 'Shape', e.shape, [
-        ['swell', 'Swell'],
-        ['cresc', 'Grow'],
-        ['dim', 'Fade'],
-        ['flat', 'Even'],
-      ]);
+    if (e.type === 'hold') h += pickField('i-shape', 'Shape', e.shape, SHAPE_CHOICES);
     if (e.type === 'line')
-      h += choiceField('i-glide', 'Between pitches', e.steps ? 1 : 0, [
-        [0, 'Slide freely'],
-        [1, "Step through the section's pitches"],
-      ]);
+      h += pickField(
+        'i-glide',
+        'Between pitches',
+        e.steps ? 1 : 0,
+        [
+          [0, 'Slide'],
+          [1, 'Step'],
+        ],
+        "Slide freely, or step through the section's pitches.",
+      );
     if (e.type === 'cloud')
       h +=
         sliderField('i-dens', 'Density: ' + e.dens + ' a second', e.dens, 0.1, 12, 0.1) +
-        choiceField('i-mark', 'Mark', e.mark, [
-          ['dot', 'Dots: short notes'],
-          ['dash', 'Dashes: brushed'],
-          ['x', 'Crosses: noise, key clicks'],
-        ]);
-    h += `<div class="two"><div>${textField('i-t', 'Starts', clockTime(e.t), 'inputmode="text"')}</div>${e.type === 'cue' || (e.type === 'staff' && !isFree(e)) ? '' : `<div>${textField('i-d', 'Seconds', e.d, 'inputmode="decimal"')}</div>`}</div>`;
-    if (e.type === 'cue') h += cueVideo(e);
+        pickField(
+          'i-mark',
+          'Mark',
+          e.mark,
+          MARK_CHOICES,
+          'Dots are short notes. Dashes are brushed. Crosses are noises and key clicks.',
+        );
+    h += `<div class="where"><div>${textField('i-t', 'Starts', clockTime(e.t), 'inputmode="text"')}</div>${e.type === 'cue' || (e.type === 'staff' && !isFree(e)) ? '' : `<div>${textField('i-d', 'Seconds', e.d, 'inputmode="decimal"')}</div>`}${
+      e.type === 'cue'
+        ? ''
+        : `<div>${choiceField(
+            'i-lane',
+            'Part',
+            e.lane,
+            piece.lanes.map(l => [l.id, esc(l.name)]),
+          )}</div>`
+    }</div>`;
     if (CAN_KEEP_GOING.includes(e.type) && sectionOf(e).s.open)
-      h += `<label class="tick"><input type="checkbox" id="i-go" ${e.go ? 'checked' : ''}> Keep going until the conductor moves on</label>`;
-    if (e.type !== 'cue')
-      h += choiceField(
-        'i-lane',
-        'Part',
-        e.lane,
-        piece.lanes.map(l => [l.id, esc(l.name)]),
-      );
+      h += switchField('i-go', 'Keep going until the conductor moves on', e.go);
+    if (e.type === 'cue') h += cueVideo(e);
     a.innerHTML =
       h +
-      `<div class="acts">${e.type === 'cue' ? '' : '<button id="hear">Hear it</button>'}<button id="dup">Duplicate</button><button id="del">Delete</button></div>`;
+      `<div class="acts">${e.type === 'cue' ? '' : '<button id="hear" class="sound">Hear it</button>'}<button id="dup">Duplicate</button><button id="del" class="danger">Delete</button></div>`;
     bindLive('i-text', v => (e.text = v));
     bindLive('i-gain', v => (e.gain = +v));
     bindLive('i-dens', v => {
@@ -586,34 +620,65 @@ const showPanel = () => {
     const i = piece.sections.indexOf(s),
       Q = () => piece.sections.find(q => q.id === s.id);
     a.innerHTML =
-      panelHeading('Section') +
-      `<div class="two"><div>${textField('s-name', 'Name', s.name)}</div><div>${textField('s-d', s.open ? 'Rough length' : 'Length', formatTime(s.d))}</div></div><label class="tick"><input type="checkbox" id="s-open" ${s.open ? 'checked' : ''}> Open: lasts until the conductor moves on</label>` +
-      (s.open
-        ? '<p>Whatever reaches the end keeps going until the cue. The times after it start again from 0:00.</p>'
-        : '') +
-      textField('s-note', 'Instruction to players', s.note) +
-      `<label>Pulse</label><div class="acts tight"><button id="s-pulse">${esc(pulseText(s).replace(/^./, q => q.toUpperCase()))}</button></div><label>Pitch field</label><div class="pcs">${PITCH_NAMES.map((n, k) => `<button data-pc="${k}" aria-pressed="${s.pcs.includes(k)}">${n}</button>`).join('')}</div>` +
-      choiceField(
+      panelHeading('Section', `${i + 1} of ${piece.sections.length}, from ${clockTime(sectionSpans()[i].t)}`) +
+      `<div class="acts tight"><button id="s-play" class="sound">Play from here</button><button id="s-zoom">Zoom to it</button></div>` +
+      `<div class="two wide"><div>${textField('s-name', 'Name', s.name)}</div><div>${textField('s-d', s.open ? 'Rough length' : 'Length', formatTime(s.d))}</div></div>` +
+      areaField('s-note', 'Instruction to players', s.note, 'rows="2"') +
+      switchField(
+        's-open',
+        'Open',
+        s.open,
+        'Lasts until the conductor moves on. Whatever reaches the end keeps going until the cue, and the times after it start again from 0:00.',
+      ) +
+      labelled('', 'Pulse') +
+      `<button id="s-pulse" class="row">${esc(pulseText(s).replace(/^./, q => q.toUpperCase()))}${CHEVRON}</button>` +
+      labelled(
+        '',
+        'Pitch field',
+        "The notes this section draws on. Generated material uses them, and so does playback of held tones and clouds. Notes you've already chosen don't change.",
+      ) +
+      `<div class="piano">${PITCH_NAMES.map((n, k) => `<button data-pc="${k}" aria-pressed="${s.pcs.includes(k)}">${n}</button>`).join('')}</div>` +
+      pickField(
         's-col',
         'Colour',
         s.col,
-        ['Vermilion', 'Yellow', 'Cobalt', 'Teal', 'Plum', 'Coral', 'Periwinkle', 'Lime'].map((n, k) => [k, n]),
+        COLOUR_NAMES.map((n, k) => [k, n, `<i style="background:${SECTION_COLOURS[k]}"></i>`]),
+        '',
+        'swatches',
       ) +
+      `<div class="folds">` +
       (i
-        ? `<details id="s-parts" ${s.starts ? 'open' : ''}><summary>Start parts at different times</summary><p>Seconds after the others, or a minus for early. This moves the section line for that part, not its music.</p><div class="names">${piece.lanes.map(l => `<label for="st-${esc(l.id)}">${esc(l.name)}</label><input id="st-${esc(l.id)}" value="${s.starts?.[l.id] || 0}">`).join('')}</div><div class="acts"><button id="s-stag">One at a time</button><button id="s-tog">All together</button></div></details>`
+        ? fold(
+            's-parts',
+            'Start parts at different times',
+            `<div class="names">${piece.lanes.map(l => `<label for="st-${esc(l.id)}">${esc(l.name)}</label><input id="st-${esc(l.id)}" inputmode="text" value="${s.starts?.[l.id] || 0}">`).join('')}</div><div class="acts"><button id="s-stag">One at a time</button><button id="s-tog">All together</button></div>`,
+            {
+              open: !!s.starts,
+              hint: 'Seconds after the others, or a minus for early. This moves the section line for that part, not its music.',
+            },
+          )
         : '') +
       sectionVideo(sectionSpans()[i]) +
-      `<h3>Generate material</h3><p>Fills empty parts using this section's pitch field. Try another replaces only what was generated, never what you drew or changed.</p>` +
-      choiceField('g-tex', 'Texture', generateOptions.tex, [
-        ['still', 'Still: held tones'],
-        ['drift', 'Drifting: lines'],
-        ['cells', 'Cellular: boxed notes'],
-        ['swarm', 'Swarming: clouds'],
-        ['phase', 'Phasing: rhythms that slip in and out of sync'],
-        ['mix', 'Mixed'],
-      ]) +
-      sliderField('g-den', 'Fullness', generateOptions.den, 0.1, 1, 0.05) +
-      `<div class="acts"><button id="g-go" class="go">Generate</button><button id="g-again">Try another</button><button id="s-clear">Clear section</button></div><h3>Order</h3><div class="acts"><button id="s-l" ${i ? '' : 'disabled'}>Earlier</button><button id="s-r" ${i < piece.sections.length - 1 ? '' : 'disabled'}>Later</button><button id="s-add">Add after</button><button id="s-dup">Duplicate</button><button id="s-zoom">Zoom to it</button><button id="s-play">Play from here</button><button id="s-del" ${piece.sections.length > 1 ? '' : 'disabled'}>Delete</button></div>`;
+      fold(
+        's-gen',
+        'Generate material',
+        choiceField('g-tex', 'Texture', generateOptions.tex, [
+          ['still', 'Still: held tones'],
+          ['drift', 'Drifting: lines'],
+          ['cells', 'Cellular: boxed notes'],
+          ['swarm', 'Swarming: clouds'],
+          ['phase', 'Phasing: rhythms that slip in and out of sync'],
+          ['mix', 'Mixed'],
+        ]) +
+          sliderField('g-den', 'Fullness', generateOptions.den, 0.1, 1, 0.05) +
+          `<div class="acts"><button id="g-go" class="go">Generate</button><button id="g-again">Try another</button></div>`,
+        {
+          hint: "Fills empty parts using this section's pitch field. Try another replaces only what was generated, never what you drew or changed.",
+        },
+      ) +
+      `</div>` +
+      heading('Order') +
+      `<div class="acts tight"><button id="s-l" ${i ? '' : 'disabled'}>Earlier</button><button id="s-r" ${i < piece.sections.length - 1 ? '' : 'disabled'}>Later</button><button id="s-add">Add after</button><button id="s-dup">Duplicate</button></div><div class="acts end"><button id="s-clear" class="danger">Clear section</button><button id="s-del" class="danger" ${piece.sections.length > 1 ? '' : 'disabled'}>Delete section</button></div>`;
     bindLive('s-name', v => (Q().name = v));
     bindLive('s-note', v => (Q().note = v));
     bind('s-d', (v, x) => {
@@ -621,8 +686,11 @@ const showPanel = () => {
       if (n) resizeSection(s.id, clamp(Math.round(n), 5, 1200));
       x.value = formatTime(Q().d);
     });
-    bind('s-col', v => (Q().col = +v));
-    a.querySelector('.pcs').onclick = x => {
+    bind('s-col', v => {
+      Q().col = +v;
+      tintPanel();
+    });
+    a.querySelector('.piano').onclick = x => {
       const b = x.target.closest('button');
       if (!b) return;
       const k = +b.dataset.pc,
@@ -771,10 +839,17 @@ const showPanel = () => {
     const Q = () => partById(l.id),
       pit = l.kind === 'pitch' || l.kind === 'keys';
     a.innerHTML =
-      panelHeading('Part') +
-      textField('l-name', 'Name', l.name) +
-      textField('l-who', 'Who plays it', l.who) +
-      textField('l-n', 'Players', l.players ?? '', 'inputmode="numeric"') +
+      panelHeading('Part', `${partIndex(l.id) + 1} of ${piece.lanes.length}`) +
+      `<div class="two wide"><div>${textField('l-name', 'Name', l.name)}</div><div>${textField('l-n', 'Players', l.players ?? '', 'inputmode="numeric"')}</div></div>` +
+      textField(
+        'l-who',
+        'Who plays it',
+        l.who,
+        'placeholder="Flute, Oboe, Violin"',
+        'List instruments with commas. Each then gets its own printed part, in the right key and clef.',
+      ) +
+      switchField('l-solo', 'Work on this part alone', !!focusGroup) +
+      switchField('l-mute', 'Mute', l.mute) +
       choiceField('l-kind', 'Kind', l.kind, [
         ['pitch', 'Pitched'],
         ['keys', 'Keyboard, mallets or plucked'],
@@ -783,18 +858,24 @@ const showPanel = () => {
         ['tape', 'Electronics'],
       ]) +
       (pit
-        ? choiceField('l-clef', 'Clef', l.clef, [
+        ? pickField('l-clef', 'Clef', l.clef, [
             ['treble', 'Treble'],
             ['alto', 'Alto'],
             ['bass', 'Bass'],
           ]) +
-          `<div class="two"><div>${textField('l-lo', 'Lowest note', noteName(l.lo))}</div><div>${textField('l-hi', 'Highest note', noteName(l.hi))}</div></div><p>Players may read at any octave. Keep the range to a tenth or so if beginners will play.</p>`
+          `<div class="two"><div>${textField('l-lo', 'Lowest note', noteName(l.lo))}</div><div>${textField('l-hi', 'Highest note', noteName(l.hi))}</div></div><p>Keep to a tenth or so if beginners will play. Players may read at any octave.</p>`
         : '') +
       (pit || l.kind === 'perc'
-        ? choiceField('l-lines', 'Staves', linesOf(l), pit && l.clef ? [FIVE_LINES, ...FEWER_LINES] : FEWER_LINES) +
-          (pit ? '<p>You can also change a single passage, in its own settings.</p>' : '')
+        ? choiceField(
+            'l-lines',
+            'Staves',
+            linesOf(l),
+            pit && l.clef ? [FIVE_LINES, ...FEWER_LINES] : FEWER_LINES,
+            pit ? 'You can also change a single passage, in its own settings.' : '',
+          )
         : '') +
-      `<div class="acts"><button id="l-solo" class="go">${focusGroup ? 'Show all parts' : 'Work on this part alone'}</button><button id="l-mute">${l.mute ? 'Unmute' : 'Mute'}</button><button id="l-split">Split into two</button><button id="l-add">Add staff below</button><button id="l-up" ${partIndex(l.id) ? '' : 'disabled'}>Move up</button><button id="l-dn" ${partIndex(l.id) < piece.lanes.length - 1 ? '' : 'disabled'}>Move down</button><button id="l-del" ${piece.lanes.length > 1 ? '' : 'disabled'}>Delete</button></div>`;
+      heading('Order') +
+      `<div class="acts tight"><button id="l-up" ${partIndex(l.id) ? '' : 'disabled'}>Move up</button><button id="l-dn" ${partIndex(l.id) < piece.lanes.length - 1 ? '' : 'disabled'}>Move down</button><button id="l-split">Split into two</button><button id="l-add">Add staff below</button></div><div class="acts end"><button id="l-del" class="danger" ${piece.lanes.length > 1 ? '' : 'disabled'}>Delete part</button></div>`;
     bindLive('l-name', v => (Q().name = v));
     bindLive('l-who', v => (Q().who = v));
     bind('l-n', (v, x) => {
@@ -887,34 +968,55 @@ const showPanel = () => {
   if (selected.k === 'piece') {
     const c = checkPiece();
     a.innerHTML =
-      panelHeading('Piece') +
+      panelHeading('Piece', `${totalLabel()}${playerCount() ? `, ${playerCount()} players` : ''}`) +
       textField('p-title', 'Title', piece.title) +
       textField('p-by', 'Composer', piece.by) +
-      `<p>${playerCount() ? playerCount() + ' players across the parts. Tap a part name to change its count.' : ''}</p>` +
-      `<div class="acts"><button id="p-roll">New realisation</button></div><p>A new realisation scatters the clouds and cells differently. The score's instructions stay the same.</p>
-  <h3>Parts and instruments</h3><p>List instruments with commas, such as Clarinet, Alto sax, Viola. Exported parts then come out in the right key and clef.</p><div class="names">${piece.lanes.map(l => `<input id="n-${esc(l.id)}" aria-label="Name of ${esc(l.name)}" value="${esc(l.name)}"><input id="w-${esc(l.id)}" aria-label="Instruments for ${esc(l.name)}" placeholder="Instruments" value="${esc(l.who)}">`).join('')}</div>
-  ${savePanel()}
-  ${pieceVideo()}
-  <h3>Check for players</h3>${c.length ? `<ul class="chk">${c.map((q, i) => `<li><button data-c="${i}">${esc(q.m)}</button></li>`).join('')}</ul>` : '<p>Nothing to flag.</p>'}
-  <h3>Take it away</h3>${
-    choiceField('p-which', 'PDF of', printOptions.which, [
-      ['', 'Full score, in concert pitch'],
-      ['*', 'Every part, in one file'],
-      ...partGroups().map(q => [q.id, esc(q.name)]),
-    ]) +
-    `<div id="p-rd" ${printOptions.which ? '' : 'hidden'}>${choiceField('p-read', 'Written for', printOptions.read, [['auto', 'The instruments listed for each part'], ...Notation.READ.map(q => [q.id, q.label])])}${choiceField(
-      'p-oct',
-      'Octave',
-      printOptions.oct,
-      [
-        ['auto', 'Choose one that fits the clef'],
-        [0, 'Exact transposition'],
-        [1, 'One octave higher'],
-        [-1, 'One octave lower'],
-      ],
-    )}</div><label class="tick"><input type="checkbox" id="p-hide" ${printOptions.hide ? 'checked' : ''}> Leave out staves that rest for a whole line</label>`
-  }<div class="acts"><button id="p-pdf" class="go">Make PDF</button><button id="p-share" hidden>Share or print it</button><button id="p-svg">Drawing as SVG</button><button id="p-json">Save to a file</button><button id="p-md">Copy timing sheet</button></div><textarea id="p-out" readonly hidden aria-label="Timing sheet"></textarea>
-`;
+      savePanel() +
+      heading('Take it away') +
+      choiceField('p-which', 'PDF of', printOptions.which, [
+        ['', 'Full score, in concert pitch'],
+        ['*', 'Every part, in one file'],
+        ...partGroups().map(q => [q.id, esc(q.name)]),
+      ]) +
+      `<div id="p-rd" ${printOptions.which ? '' : 'hidden'}>${choiceField('p-read', 'Written for', printOptions.read, [['auto', 'The instruments listed for each part'], ...Notation.READ.map(q => [q.id, q.label])])}${choiceField(
+        'p-oct',
+        'Octave',
+        printOptions.oct,
+        [
+          ['auto', 'Choose one that fits the clef'],
+          [0, 'Exact transposition'],
+          [1, 'One octave higher'],
+          [-1, 'One octave lower'],
+        ],
+      )}</div>` +
+      switchField(
+        'p-hide',
+        'Leave out empty staves',
+        printOptions.hide,
+        'Leaves out a staff that rests for a whole line.',
+      ) +
+      `<div class="acts"><button id="p-pdf" class="go">Make PDF</button><button id="p-share" hidden>Share or print it</button></div><div class="acts tight"><button id="p-json">Save to a file</button><button id="p-svg">Drawing as SVG</button><button id="p-md">Copy timing sheet</button></div><textarea id="p-out" readonly hidden aria-label="Timing sheet"></textarea>` +
+      `<div class="folds">` +
+      fold(
+        'p-parts',
+        'Parts and instruments',
+        `<div class="names">${piece.lanes.map(l => `<input id="n-${esc(l.id)}" aria-label="Name of ${esc(l.name)}" value="${esc(l.name)}"><input id="w-${esc(l.id)}" aria-label="Instruments for ${esc(l.name)}" placeholder="Instruments" value="${esc(l.who)}">`).join('')}</div>`,
+        {
+          note: piece.lanes.length,
+          hint: "List instruments with commas, such as Clarinet, Alto sax, Viola. Printed parts then come out in the right key and clef. Tap a part's name beside the score to change how many players it has.",
+        },
+      ) +
+      fold('p-checks', 'Check for players', checksList(c), { note: c.length || 'Nothing to flag' }) +
+      pieceVideo() +
+      fold(
+        'p-chance',
+        'New realisation',
+        '<div class="acts tight"><button id="p-roll">Scatter them again</button></div>',
+        {
+          hint: "Scatters the clouds and cells differently when you press Play. The score's instructions stay the same.",
+        },
+      ) +
+      `</div>`;
     bindLive('p-title', v => (piece.title = v));
     bindLive('p-by', v => (piece.by = v));
     bindSavePanel();
@@ -932,6 +1034,7 @@ const showPanel = () => {
         (b.onclick = () => {
           const q = c[b.dataset.c];
           playhead = q.t;
+          showMessage(q.m);
           if (q.id) selected = { k: 'ev', id: q.id };
           setLevel(q.id ? 'notes' : 'section', q.t, 60);
           if (q.id) showPanel();

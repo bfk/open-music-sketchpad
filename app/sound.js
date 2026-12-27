@@ -297,6 +297,10 @@ const playNext = () => {
   }
   if (now >= playUntil) stopPlaying();
 };
+const showPlaying = on => {
+  $('play').textContent = on ? 'Stop' : 'Play';
+  $('play').classList.toggle('on', on);
+};
 const startPlaying = async (from, only) => {
   stopPlaying();
   const c = startAudio(),
@@ -305,7 +309,7 @@ const startPlaying = async (from, only) => {
   if (from >= totalTime() - 0.5) from = 0;
   if (!only && videoOn()) {
     waiting = true;
-    $('play').textContent = 'Stop';
+    showPlaying(true);
     playhead = from;
     movePlayhead();
     await readyVideo(from);
@@ -319,7 +323,7 @@ const startPlaying = async (from, only) => {
   audioStart = c.currentTime + 0.12;
   playUntil = only ? only.t + only.d + 0.4 : totalTime();
   playing = true;
-  $('play').textContent = 'Stop';
+  showPlaying(true);
   playNext();
   if (playing) {
     playTimer = setInterval(playNext, 120);
@@ -336,7 +340,7 @@ const stopPlaying = () => {
       n.stop();
     } catch {}
   liveNodes = [];
-  $('play').textContent = 'Play';
+  showPlaying(false);
   restVideo();
 };
 const seekTo = t => {
