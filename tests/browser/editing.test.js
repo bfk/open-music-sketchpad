@@ -77,3 +77,12 @@ test('a loop can switch to sixteenths and back without changing what is heard', 
   await p.choose('#i-unit', '16'); assert.deepEqual(await p.ask('[piece.ev[0].steps,piece.ev[0].on,piece.ev[0].lens,piece.ev[0].unit]'), [14, [0, 6, 8], [14, 16, 18, 20], 16]); assert.deepEqual(await heard(), was);
   assert.deepEqual(await p.ask('Format.problems(JSON.parse(JSON.stringify(piece)))'), []); await p.choose('#i-unit', '8'); assert.deepEqual(await heard(), was); await p.fine(); await p.close();
 });
+test('the buttons along the top never run into each other, and the title stays readable', async () => {
+  const p = await app.page(); await show(p); await p.ask("makeEdit(()=>{piece.title='feel my goosebumps, a long title';piece.sections[0].d+=600})");
+  for (const width of [360, 390, 480, 561, 600, 700, 760, 761, 820, 834, 900, 980, 981, 1024, 1180, 1400]) {
+    await p.call('Emulation.setDeviceMetricsOverride', { width, height: 820, deviceScaleFactor: 1, mobile: false }); await p.wait(60);
+    const [spill, title, off, high] = await p.ask("[[...document.querySelectorAll('header>*')].filter(e=>e.id!=='ttl'&&e.getClientRects().length&&e.scrollWidth>e.clientWidth+1).map(e=>e.id),document.querySelector('#ttl').clientWidth,[...document.querySelectorAll('header>*')].filter(e=>e.getBoundingClientRect().right>innerWidth).map(e=>e.id),document.querySelector('header').offsetHeight]");
+    assert.deepEqual([spill, off], [[], []], 'at ' + width); assert.ok(title >= 60, `the title has ${title} at ${width}`); assert.ok(high < (width > 760 ? 70 : 120), `${high} high at ${width}`);
+  }
+  await p.close();
+});
