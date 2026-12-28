@@ -17,8 +17,9 @@
   {"id":"dl3v5jo","name":"A","d":600,"pulse":[{"at":0,"bpm":72}],"pcs":[2,4,7,9,11,0,6],"home":9,"col":0,"note":""}
  ],
  "ev": [
-  {"id":"2iahny8","type":"staff","lane":"p4","t":13.333,"d":37.5,"meter":"3/4","bars":15,"abc":"D,2 E,2 C,2 | B,,2 A,,2 E,2 | ^F,4 G,2 | C,2 D,2 A,,2 | G,,6 | B,,4 E,2 | D,2 A,,2 B,,2 | C,4 D,2 | B,,2 C,2 D,2 | C,4 A,,2 | E,4 D,2 | C,4 B,,2 | A,,2 ^F,,2 G,,2 | D,4 C,2 | A,,4","fill":15},
-  {"id":"hjuvn94","type":"staff","lane":"p2","t":13.333,"d":37.5,"meter":"3/4","bars":15,"abc":"^F E D4 | E ^F3 G2 | A3 ^F D2 | E ^F E4 | G3 ^F E2 | ^F G G4 | ^F3 E D2 | C E4 ^F | B2 A3 ^F | G A2 E3 | G2 G3 ^F | E2 G3 A4 ^F E2 | D3 D E2 | C4","fill":15},
-  {"id":"j25wiz7","type":"staff","lane":"p1","t":13.333,"d":37.5,"abc":"A3 B c B | A2 e3 d | ^c A ^F2 z D | A3 B c B | _B/ c/ d/ _e/ f3 =e | _e3 d c G | A4 z2 |\nA2 a2 A2 | g4 A2 | f2 A2 e2 | c3 B G2 | A B c A B c | e2 a3 g | f d _B3 G | A4","meter":"3/4","bars":15,"fill":15}
+  {"id":"c3z1j2q","type":"staff","lane":"p3","t":13.333,"d":37.5,"meter":"3/4","bars":15,"abc":"z6 | E,3 ^F, G, F, | E,2 B,3 A, | B, C E4 | D3 _B, F,2 | ^F,/ G,/ A,/ B,/ C3 B, | B,3 A, A, D, | E,4 z2 | E,2 E2 E,2 | F,2 G, A,3 | C2 E,2 B,2 | G,3 ^F, D,2 | E, ^F, F, E, F, G, | A,2 D3 D | E4","fill":15},
+  {"id":"d20ndlc","type":"staff","lane":"p4","t":13.333,"d":37.5,"meter":"3/4","bars":15,"abc":"A,,2 C,2 A,,2 | A,,4 E,8 | D,2 C,2 A,,2 | _B,,4 F,6 _E,2 | D,4 C,2 | A,,4 A,,2 | G,,6 | F,,2 A,,2 A,,2 | E,4 D,2 | C,2 A,,2 E,,2 | D,,4 A,,2 | _B,,4 B,,2 | A,,4","fill":15},
+  {"id":"fcuqzgl","type":"staff","lane":"p2","t":13.333,"d":37.5,"meter":"3/4","bars":15,"abc":"z ^F E4 | ^F G2 F E2 | E3 D ^C2 | C D E4 | G3 F D2 | _E2 F3 G | ^F2 E3 D | C3 E2 ^F | G2 G3 ^F | F3 E2 A | G2 G3 D | E2 D3 C | B, D2 ^F E2 | D3 F G2 | E4","fill":15},
+  {"id":"j25wiz7","type":"staff","lane":"p1","t":13.333,"d":37.5,"abc":"A3 B c B | A2 e3 d | ^c A ^F2 z D | A3 B c B | _B/ c/ d/ _e/ f3 =e | _e3 d c G | A4 z2 | A2 a2 A2 | g4 A2 | f2 A2 e2 | c3 B G2 | A B c A B c | d2 a3 g | f d _B3 G | A4","meter":"3/4","bars":15,"fill":15}
  ]
 }
