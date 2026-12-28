@@ -239,7 +239,7 @@ const showPanel = () => {
       h +=
         `<div class="now"><p id="ed-now" aria-live="polite"></p><button id="ed-back" aria-label="Note before" ${N.length ? '' : 'disabled'}>${CHEVRON}</button><button id="ed-on" aria-label="Note after" ${N.length ? '' : 'disabled'}>${CHEVRON}</button></div>` +
         `<div class="strip"><svg id="ed" class="art"></svg><svg id="ed-bar" class="art" height="28" aria-hidden="true"></svg></div>` +
-        `<div><div class="lab"><h3 class="does">${c ? (sings ? 'This note' : 'This rest') : 'Next note'}</h3>${R ? '' : hintButton('Pitches', 'x')}</div>${R ? '' : hintText('Pitches', 'Tapping and sliding keep to this section’s pitch field. <b>♭ ♮ ♯</b>, <b>Up</b> and <b>Down</b> can take a note outside it.')}<div class="keys">${ds.map(q => `<button data-len="${q[0]}" aria-pressed="${noteEditor.len === q[0]}" aria-label="${q[1]}">${noteIcon(q[0])}</button>`).join('')}${
+        `<div><div class="lab"><h3 class="does">${c ? (sings ? 'This note' : 'This rest') : 'Next note'}</h3>${R ? '' : hintButton('Pitches', 'x')}</div>${R ? '' : hintText('Pitches', 'Tapping and sliding keep to this section’s pitch field. <b>♭ ♮ ♯</b>, <b>Up</b> and <b>Down</b> can take a note outside it. Touch any empty space to let go of a note, and the lengths are then for the next one.')}<div class="keys">${ds.map(q => `<button data-len="${q[0]}" aria-pressed="${noteEditor.len === q[0]}" aria-label="${q[1]}">${noteIcon(q[0])}</button>`).join('')}${
           c
             ? key('dot', 'Dot', noteEditor.dot, c.trip || noteEditor.len < 12 ? 'disabled' : '') +
               key('trip', 'Triplet', c.trip) +
@@ -256,7 +256,7 @@ const showPanel = () => {
               (sings && R !== 1 ? key('up', 'Up') + key('down', 'Down') : '') +
               (sings ? key('stac', 'Stacc.', c.stac) + key('acc', 'Accent', c.acc) + key('ten', 'Tenuto', c.ten) : '') +
               key('fer', 'Fermata', c.fer)
-            : ''
+            : key('dot', 'Dot', noteEditor.dot, noteEditor.len < 12 || noteEditor.len > 48 ? 'disabled' : '')
         }</div>` +
         (c
           ? `<div class="lab"><span>Everything after it</span>${hintButton('Everything after it', 'x')}</div>${hintText('Everything after it', 'Changing a note leaves the rest of the music where it is. These two move it: <b>Close up</b> takes this one out and brings everything after it earlier. <b>Make room</b> puts a rest before this one and sends everything later.')}<div class="keys two-keys">${key('close', 'Close up')}${key('room', 'Make room')}</div>`

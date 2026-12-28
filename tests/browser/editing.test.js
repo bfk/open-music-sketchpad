@@ -134,3 +134,14 @@ test('a note already there slides to another beat, if there is room', async () =
   const p = await app.page({ width: 820, height: 1180, touch: true }); await staff(p, 'A2 z2 c2 z2 |'); const slide = async (beat, step, to) => { const [x, y] = await onStaff(p, beat, step), [x2] = await onStaff(p, to, step); await p.fingers([[x, y]], [[x2, y + 3]]); };
   await slide(0, 33, 1); assert.equal(await abc(p), 'z2 A2 c2 z2 |'); assert.match(await now(p), /A4/); await slide(1, 33, 3); assert.equal(await abc(p), 'z4 c2 A2 |'); await slide(2, 35, 3); assert.equal(await abc(p), 'z4 c2 A2 |'); await slide(3, 33, 0); assert.equal(await abc(p), 'A2 z2 c2 z2 |'); await p.click('#undo'); assert.equal(await abc(p), 'z4 c2 A2 |'); await p.fine(); await p.close();
 });
+test('touching empty space lets go of a note, and then the lengths are for the next one', async () => {
+  const p = await app.page({ width: 820, height: 1180, touch: true }); await staff(p, ''); await tapStaff(p, 0, 33); const on = () => p.ask('noteEditor.i'), text = 'A2', blanks = { heading: '#side h2', name: '#ed-now', ruler: '#ed-bar', title: '#side .does' };
+  for (const [name, s] of Object.entries(blanks)) { await p.ask('(()=>{noteEditor.i=0;showPanel()})()'); await p.click(s); await p.wait(40); assert.equal(await on(), -1, name); assert.equal(await abc(p), text); assert.ok(await p.see('#ed-now'), name); }
+  await p.click('[data-len="48"]'); assert.equal(await abc(p), 'A2'); await tapStaff(p, 1, 35); assert.equal(await abc(p), 'A2 c4');
+  const score = await p.ask("(()=>{const r=document.querySelector('#scroll').getBoundingClientRect();return[r.right-60,r.bottom-60]})()"); await p.clickAt(...score); await p.wait(40); assert.equal(await on(), -1); assert.ok(await p.see('#ed-now')); // the panel stays for the next note
+  await p.click('[data-len="12"]'); await p.click('[data-e=dot]'); await tapStaff(p, 3, 34); assert.equal(await on(), 2); assert.equal(await p.ask('noteEditor.dot'), true); assert.deepEqual(await p.ask('Notation.parse(piece.ev[0].abc).map(n=>n.len)'), [24, 48, 18]);
+  await p.clickAt(...score); await p.wait(40); await p.clickAt(...score); await p.wait(450); await p.clickAt(...score); assert.equal(await p.see('#ed-now'), null); await p.fine(); await p.close();
+});
+test('controls, scrolling and the staff itself do not let go of a note', async () => {
+  const p = await app.page({ width: 820, height: 900, touch: true }); await staff(p, 'A2 c2'); const on = () => p.ask('noteEditor.i'); await p.click('[data-e=stac]'); assert.equal(await on(), 0); await tapStaff(p, 0, 33); assert.equal(await on(), 0); const [x, y] = await p.where('#side .does'); await p.fingers([[x, y]], [[x, y - 90]]); assert.equal(await on(), 0); await p.key('Escape'); assert.equal(await on(), -1); assert.ok(await p.see('#ed-now')); await p.key('Escape'); assert.equal(await p.see('#ed-now'), null); await p.fine(); await p.close();
+});
