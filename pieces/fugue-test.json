@@ -1,0 +1,20 @@
+{
+ "v": 2,
+ "title": "Fugue Test",
+ "by": "Knowlton-Hung",
+ "seed": 7286,
+ "lanes": [
+  {"id":"p1","name":"Part 1","who":"","kind":"pitch","clef":"treble","lo":67,"hi":88},
+  {"id":"p2","name":"Part 2","who":"","kind":"pitch","clef":"treble","lo":57,"hi":77},
+  {"id":"p3","name":"Part 3","who":"","kind":"pitch","clef":"bass","lo":45,"hi":65},
+  {"id":"p4","name":"Part 4","who":"","kind":"pitch","clef":"bass","lo":36,"hi":57},
+  {"id":"pe","name":"Percussion","who":"","kind":"perc","clef":"","lo":40,"hi":90},
+  {"id":"ke","name":"Keyboard","who":"","kind":"keys","clef":"treble","lo":48,"hi":86},
+  {"id":"vo","name":"Voice","who":"","kind":"voice","clef":"","lo":48,"hi":72},
+  {"id":"el","name":"Electronics","who":"","kind":"tape","clef":"","lo":40,"hi":80}
+ ],
+ "sections": [
+  {"id":"6sho87t","name":"A","d":600,"pulse":[{"at":0,"bpm":null}],"pcs":[2,4,5,7,9,11,0],"home":2,"col":0,"note":""}
+ ],
+ "ev": []
+}
