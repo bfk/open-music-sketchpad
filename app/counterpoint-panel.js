@@ -118,7 +118,16 @@ const tellPart = (p, e, lead) => {
   return `<li><b>${esc(partById(p.id).name)}</b> ${what}. ${c.together} of its ${c.notes} notes start with yours.</li>`;
 };
 
-const tellChord = ([root, third]) => `${PITCH_NAMES[root]} ${(third - root + 12) % 12 === 4 ? 'major' : 'minor'}`;
+/* the likeliest chord, and any other with a fair claim */
+const tellReadings = ({ readings }, pcs, lead) =>
+  readings
+    .filter((q, i) => !i || (q.w > readings[0].w * 0.45 && q.root !== readings[0].root))
+    .slice(0, 2)
+    .map(q => {
+      const [z] = Counterpoint.notes([{ m: 60 + q.root, len: 24 }], pcs, lead)[0].p; // spelled as the line spells it
+      return `${'CDEFGAB'[((z.st % 7) + 7) % 7]}${{ 1: '♯', '-1': '♭' }[z.ac] || ''} ${q.kind}`;
+    })
+    .join(' or ');
 
 const counterFold = e => {
   const { s } = sectionAt(e.t, e.lane),
@@ -217,9 +226,9 @@ const counterFold = e => {
                   ['follow', 'Go with it'],
                   ['stay', 'Stay in the mode'],
                 ],
-                '<b>Go with it</b> lets the parts use your altered notes in those measures, with the bass leaning towards the chord your line seems to spell out. <b>Stay in the mode</b> keeps them to the section’s pitches.',
+                '<b>Go with it</b> lets the parts use your altered notes in those measures, and the bass commits only as far as your line does. If your line could be two chords, it keeps to notes they share, holds, or rests. <b>Stay in the mode</b> keeps them to the section’s pitches.',
               ) +
-              `<p class="tip">${away.map(x => `Measure ${x.t / meterOf(e).bar + 1}${x.chord ? `: ${tellChord(x.chord)}` : ''}`).join('. ')}.</p>`
+              `<p class="tip">${away.map(x => `Measure ${x.t / meterOf(e).bar + 1}${x.readings.length ? `: ${tellReadings(x, s.pcs, lead)}` : ''}`).join('. ')}.</p>`
             : '')
         : '') +
       (free.length

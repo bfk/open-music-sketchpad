@@ -54,15 +54,33 @@ test('an echo that will not go in becomes a counterline, and says so', () => {
   const { got } = ask('D4 a4 | D4 a4 | D4 a4 | D8', 'p2', { p1: 'echo' }); for (const v of got) assert.ok(v.parts[0].note);
   const mt = M4, lead = C.line(N.parse('D4 a4 | D4 a4 | D8')), o = { lead, leadId: 'p2', order, parts: [{ id: 'p1', lo: 67, hi: 74, job: 'echo' }], mt, pcs: DARK, home: 2, busy: 1, clash: 1, cads: C.cadences(lead, mt, { pcs: DARK, home: 2 }) }; for (const v of C.write(o, dice())) { assert.equal(v.parts[0].note.instead, 'counter'); assert.ok(C.sung(v.parts[0].v).length); }
 });
+const name = x => `${x.readings[0].root} ${x.readings[0].kind}`;
 test('where the line leaves the mode, its own notes give the scale and the chord', () => {
   const lead = C.line(N.parse(BENT, 72)), x = C.excursions(lead, DORIAN.pcs, DORIAN.mt), by = Object.fromEntries(x.map(q => [q.t / 72 + 1, q])); assert.deepEqual(Object.keys(by), ['3', '5', '6', '10', '14']);
-  assert.deepEqual(by[5].at(by[5].t).sort((a, b) => a - b), [0, 2, 3, 5, 7, 9, 10]); assert.deepEqual(by[5].chord, [10, 2, 5]); // B♭ major, scale and chord
-  assert.deepEqual(by[6].chord, [0, 3, 7]); assert.ok(by[6].at(by[6].t).includes(10)); // C minor, with the B♭ carried over from the measure before
-  assert.deepEqual(by[14].chord, [10, 2, 5]); assert.ok(by[5].at(5 * 72 - 1).includes(4)); // and the E♮ at the end of measure 5 is believed
+  assert.deepEqual(by[5].at(by[5].t).sort((a, b) => a - b), [0, 2, 3, 5, 7, 9, 10]); assert.equal(name(by[5]), '10 major'); // B♭ major, scale and chord
+  assert.equal(name(by[6]), '0 minor'); assert.ok(by[6].at(by[6].t).includes(10)); // C minor, with the B♭ carried over from the measure before
+  assert.equal(name(by[14]), '10 major'); assert.ok(by[5].at(5 * 72 - 1).includes(4)); // and the E♮ at the end of measure 5 is believed
   assert.deepEqual(C.excursions(C.line(N.parse(TUNES[0][0], 96)), DARK, M4), []);
 });
 test('the bass goes where the line goes, unless it is told to stay', () => {
-  const roots = follow => { let hit = 0, all = 0, out = 0; for (let s = 1; s < 9; s++) for (const v of ask(BENT, 'p1', { p2: 'counter', p4: 'bass' }, { ...DORIAN, follow }, s).got) { const b = v.parts.find(p => p.job === 'bass').v; for (const [m, pc] of [[5, 10], [6, 0], [14, 10]]) { all++; if (C.at(b, (m - 1) * 72).m % 12 === pc) hit++; } for (const p of v.parts) for (const n of C.sung(p.v)) if (!DORIAN.pcs.includes(n.m % 12)) { out++; assert.ok([3, 5, 6, 10, 14].includes(Math.floor(n.t / 72) + 1), `outside the mode at ${n.t}`); } } return [hit / all, out]; };
-  const [go, used] = roots(true), [stay, none] = roots(false); assert.ok(go > .7, `${go}`); assert.ok(stay < .3, `${stay}`); assert.ok(used > 0); assert.equal(none, 0);
+  const roots = follow => { let hit = 0, all = 0, out = 0; for (let s = 1; s < 9; s++) for (const v of ask(BENT, 'p1', { p2: 'counter', p4: 'bass' }, { ...DORIAN, follow }, s).got) { const b = v.parts.find(p => p.job === 'bass').v; for (const [m, pc] of [[5, 10], [10, 5], [14, 10]]) { all++; if (C.at(b, (m - 1) * 72)?.m % 12 === pc) hit++; } for (const p of v.parts) for (const n of C.sung(p.v)) if (!DORIAN.pcs.includes(n.m % 12)) { out++; assert.ok([3, 5, 6, 10, 14].includes(Math.floor(n.t / 72) + 1), `outside the mode at ${n.t}`); } } return [hit / all, out]; };
+  const [go, used] = roots(true), [stay, none] = roots(false); assert.ok(go > .6, `${go}`); assert.ok(stay < .3, `${stay}`); assert.ok(used > 0); assert.equal(none, 0);
 });
 test('altered notes are spelled as the line spells them', () => { const lead = C.line(N.parse('D4 ^G4 | _B4 A4')), w = C.notes([{ t: 0, len: 24, m: 44 }, { t: 24, len: 24, m: 58 }, { t: 48, len: 24, m: 50 }], [2, 4, 5, 7, 9, 11, 0], lead); assert.equal(N.write(w), '^G,,2 _B,2 D,2'); });
+/* lines in C major that have nothing to do with the one above */
+const WHITE = { pcs: [0, 2, 4, 5, 7, 9, 11], home: 0 }, away = (abc, more = WHITE) => C.excursions(C.line(N.parse(abc)), more.pcs, M4)[0];
+test('a chord the line spells out is heard, sevenths included', () => {
+  for (const [abc, chord] of [['D2 ^F2 A2 c2 | B8', '2 7'], ['E2 ^G2 B2 d2 | c8', '4 7'], ['c2 _B2 G2 E2 | F8', '0 7'], ['c2 _A2 F4 | E8', '5 minor'], ['F2 _A2 _d4 | c8', '1 major'], ['_B2 d2 f2 a2 | g8', '10 major 7']]) { const x = away(abc); assert.equal(name(x), chord, abc); assert.ok(x.clear > .7, `${abc} ${x.clear}`); assert.ok(Math.abs(x.readings.reduce((a, q) => a + q.w, 0) - 1) < .1); }
+  assert.ok(!name(away('^F4 A4 | G8')).endsWith('7')); // a seventh has to be sung
+});
+test('a line that has not said is left unsaid', () => {
+  for (const abc of ['_A8 | G8', '_A4 G4 | c8']) assert.ok(away(abc).clear < .4, abc);
+  const odd = C.excursions(C.line(N.parse('A4 G2 | ^c A ^F2 z D | A6', 72)), DORIAN.pcs, DORIAN.mt)[0]; assert.ok(odd.clear < .5); assert.deepEqual(new Set(odd.readings.slice(0, 2).map(q => `${q.root} ${q.kind}`)), new Set(['6 minor', '2 major 7'])); // F♯ minor or D major 7
+  // under an open measure the bass holds or rests more, and seldom plays a note that only one of the chords has
+  const quiet = abc => { let n = 0, all = 0; for (let s = 1; s < 25; s++) for (const v of ask(abc, 'p2', { p4: 'bass' }, WHITE, s).got) { all++; const b = v.parts[0].v; if (!C.sung(b).some(q => q.t === 96)) n++; } return n / all; };
+  const open = quiet('c4 G4 | _A4 G4 | c4 G4 | c8'), told = quiet('c4 G4 | D2 ^F2 A2 c2 | B4 G4 | c8'); assert.ok(open > .25 && told < .1, `${open} ${told}`);
+});
+test('a note held into a clash usually steps down out of it', () => {
+  let down = 0, other = 0; for (let s = 1; s < 25; s++) for (const [abc, id, , more] of TUNES.slice(0, 4)) { const { got, lead } = ask(abc, id, { [id === 'p1' ? 'p2' : 'p1']: 'counter' }, more, s); for (const v of got) { const p = C.sung(v.parts[0].v); p.forEach((n, i) => { const next = p[i + 1]; if (!next || next.t !== n.t + n.len) return; const hit = lead.find(q => q.m !== null && q.t > n.t && q.t < n.t + n.len && C.weight(q.t, M4) >= .5 && [1, 2, 6].includes(Math.abs(q.m - n.m) % 12)); if (!hit) return; const d = next.m - n.m; if (d < 0 && d >= -2) down++; else other++; }); } }
+  assert.ok(down > other, `${down} down, ${other} otherwise`);
+});
