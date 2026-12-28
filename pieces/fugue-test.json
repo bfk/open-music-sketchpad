@@ -18,13 +18,13 @@
   {"id":"qk44xsk","name":"Aeolian","d":90,"pulse":[{"at":0,"bpm":60}],"pcs":[2,4,5,7,9,11,0],"home":9,"col":4,"note":""}
  ],
  "ev": [
-  {"type":"staff","t":0,"d":16,"meter":"4/4","id":"h8gu9r4","lane":"p4","bars":6,"abc":"z8 | z8 | z8 | z8 | C, C,/ D,/ E, C, G, C C/ B,/ A,/ G,/ | F,/ G,/ A,/ F,/ E,/ F,/ G,/ E,/ D, B,, G,,2 |","fill":6},
-  {"id":"k4witby","type":"staff","lane":"p1","t":0,"d":16,"abc":"G G/ A/ B G d g g/ f/ e/ d/ | c/ d/ e/ c/ B/ c/ d/ B/ A F D2 | c3 d c2 e2 | f2 g4 b2 | a2 g4 f2 | d2 e c d2 B2 |","meter":"4/4","bars":6,"fill":6},
-  {"type":"staff","t":0,"d":16,"meter":"4/4","id":"nh6lu4f","lane":"p3","bars":6,"abc":"z8 | z8 | z8 | G, G,/ A,/ B, G, D G G/ F/ E/ D/ | C/ D/ E/ C/ B,/ C/ D/ B,/ A, F, D,2 | F,2 G,4 B,2 |","fill":6},
-  {"type":"staff","t":0,"d":16,"meter":"4/4","id":"sxb6vu4","lane":"p2","bars":6,"abc":"z8 | z8 | C C/ D/ E C G c c/ B/ A/ G/ | F/ G/ A/ F/ E/ F/ G/ E/ D B, G,2 | c2 d4 f2 | A4 G2 G2 |","fill":6},
-  {"type":"staff","t":182,"d":48,"meter":"4/4","id":"6f0guod","lane":"p3","bars":12,"abc":"z8 | z8 | z8 | z8 | z8 | z8 | A, B, C A, _B,2 C D | _E C F4 E D | C2 G,2 C D E2 | _A/ _E/ C/ _A,/ G/ D/ _B,/ G,/ ^F/ D/ C/ =A,/ _A,/ ^F,/ E, | G,8 | G,7 F, |","fill":12},
-  {"type":"staff","t":182,"d":48,"meter":"4/4","id":"aw3i83l","lane":"p4","bars":12,"abc":"z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | E,, ^F,, G,, E,, =F,,2 G,, A,, | _B,, G,, C,4 B,, A,, | G,,2 D,,2 G,, A,, B,,2 | _E,/ _B,,/ G,,/ _E,,/ D,/ A,,/ F,,/ D,,/ ^C,/ A,,/ G,,/ =E,,/ _E,,/ ^C,,/ B,,, |","fill":12},
-  {"type":"staff","t":182,"d":48,"meter":"4/4","id":"drnglzk","lane":"p2","bars":12,"abc":"z8 | z8 | z8 | E ^F G E =F2 G A | _B G c4 B A | G2 D2 G A B2 | _e/ _B/ G/ _E/ d/ A/ F/ D/ ^c/ A/ G/ =E/ _E/ ^C/ B, | G4 A4 | c8 | c7 A | D8 | G7 ^F |","fill":12},
-  {"id":"oc73y8z","type":"staff","lane":"p1","t":182,"d":48,"abc":"A B c A _B2 c d | _e c f4 e d | c2 G2 c d e2 | _a/ _e/ c/ _A/ g/ d/ _B/ G/ ^f/ d/ c/ =A/ ^G/ ^F/ E | d4 e4 | g8 | g7 f | _e4 d c3 | e5 d3 | c4 A c3 | B d6 B | G7 A |","meter":"4/4","bars":12,"fill":12}
+  {"type":"staff","t":0,"d":13.33,"meter":"4/4","id":"8su0ymu","lane":"p4","bars":5,"abc":"z8 | z8 | z8 | C, C,/ D,/ E, C, G, C C/ B,/ A,/ G,/ | F,/ G,/ A,/ F,/ E,/ F,/ G,/ E,/ D, B,, G,,2 |","fill":5},
+  {"id":"k4witby","type":"staff","lane":"p1","t":0,"d":13.33,"abc":"G G/ A/ B G d g g/ f/ e/ d/ | c/ d/ e/ c/ B/ c/ d/ B/ A F D2 | A3 B3 c2 | G8 | A6 B2 |","meter":"4/4","bars":5,"fill":5},
+  {"type":"staff","t":0,"d":13.33,"meter":"4/4","id":"my67gqg","lane":"p3","bars":5,"abc":"z8 | z8 | G, G,/ A,/ B, G, D G G/ F/ E/ D/ | C/ D/ E/ C/ B,/ C/ D/ B,/ A, F, D,2 | A,,3 B,,3 D,2 |","fill":5},
+  {"type":"staff","t":0,"d":13.33,"meter":"4/4","id":"nf5gwxi","lane":"p2","bars":5,"abc":"z8 | C C/ D/ E C G c c/ B/ A/ G/ | F/ G/ A/ F/ E/ F/ G/ E/ D B, G,2 | E3 F3 G2 | D6 D2 |","fill":5},
+  {"type":"staff","t":182,"d":64,"meter":"4/4","id":"419vv9q","lane":"p3","bars":16,"abc":"z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | A, B, C A, _B,2 C D | _E C F4 E D | C2 G,2 C D E2 | _A/ _E/ C/ _A,/ G/ D/ _B,/ G,/ ^F/ D/ C/ =A,/ ^G,/ ^F,/ E, | G,,2 B,,2 C, E,3 | G,3 F, E,4 | B,, C, D,6 | G,4 E,3 G, |","fill":16},
+  {"type":"staff","t":182,"d":64,"meter":"4/4","id":"fs7eko3","lane":"p2","bars":16,"abc":"z8 | z8 | z8 | z8 | E F G E _F2 G A | _B G c4 B A | G2 D2 G A B2 | _e/ _B/ G/ _E/ d/ A/ _F/ D/ ^c/ A/ G/ =E/ ^D/ ^C/ B, | C2 E2 G A3 | c3 B A4 | E F G6 | c4 _B3 c | B5 A3 | G4 C4 | D B,3 B4 | G4 A3 G |","fill":16},
+  {"type":"staff","t":182,"d":64,"meter":"4/4","id":"lzw7nsu","lane":"p4","bars":16,"abc":"z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | E,, F,, G,, E,, _F,,2 G,, A,, | _B,, G,, C,4 B,, A,, | G,,2 D,,2 G,, A,, B,,2 | _E,/ _B,,/ G,,/ _E,,/ D,/ A,,/ _F,,/ D,,/ ^C,/ A,,/ G,,/ =E,,/ ^D,,/ ^C,,/ B,,, |","fill":16},
+  {"id":"oc73y8z","type":"staff","lane":"p1","t":182,"d":64,"abc":"A B c A _B2 c d | _e c f4 e d | c2 G2 c d e2 | _a/ _e/ c/ _A/ g/ d/ _B/ G/ ^f/ d/ c/ =A/ ^G/ ^F/ E | G2 B2 c e3 | g3 f e4 | B c d6 | g4 e3 g | c4 _B f3 | _e4 f4 | g3 e5 | _e4 d4 | e4 c B3 | _B4 A G3 | B3 d4 B | _B4 ^c3 _e |","meter":"4/4","bars":16,"fill":16}
  ]
 }
