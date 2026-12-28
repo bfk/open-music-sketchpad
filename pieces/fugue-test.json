@@ -14,7 +14,9 @@
   {"id":"el","name":"Electronics","who":"","kind":"tape","clef":"","lo":40,"hi":80}
  ],
  "sections": [
-  {"id":"6sho87t","name":"A","d":600,"pulse":[{"at":0,"bpm":null}],"pcs":[2,4,5,7,9,11,0],"home":2,"col":0,"note":""}
+  {"id":"6sho87t","name":"A","d":600,"pulse":[{"at":0,"bpm":90}],"pcs":[2,4,5,7,9,11,0],"home":7,"col":3,"note":""}
  ],
- "ev": []
+ "ev": [
+  {"id":"k4witby","type":"staff","lane":"p1","t":26.667,"d":96,"abc":"G G/ A/ B G d g | g/ f/ e/ d/ c/ d/ e/ c/ B/ c/ d/ B/ A F D2","meter":"4/4","bars":36,"fill":36}
+ ]
 }
