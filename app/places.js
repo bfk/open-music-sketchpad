@@ -102,6 +102,17 @@
     );
     return { notes, i };
   };
+  /* a note's place emptied, and joined to the rests around it */
+  const vacate = (n, i, mt) => {
+    const { notes } = silence(n, i);
+    if (!isSpace(notes[i])) return notes;
+    let a = i,
+      b = i;
+    while (a > 0 && isSpace(notes[a - 1])) a--;
+    while (b < notes.length - 1 && isSpace(notes[b + 1])) b++;
+    const from = starts(notes)[a];
+    return [...notes.slice(0, a), ...rests(from, from + length(notes.slice(a, b + 1)), mt), ...notes.slice(b + 1)];
+  };
   /* take a note's time out, so that everything after it comes earlier. A triplet goes as a whole. */
   const closeUp = (n, i) => {
     const [a, b] = triplet(n, i) || [i, i],
@@ -162,6 +173,7 @@
     find,
     resize,
     silence,
+    vacate,
     closeUp,
     makeRoom,
     turnTriplet,

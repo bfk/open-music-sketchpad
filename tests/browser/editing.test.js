@@ -7,7 +7,7 @@ const blank = async p => { await p.click('[data-shape=blank]'); await p.click('#
 const spot = (p, t, v) => p.ask(`(()=>{const r=document.querySelector('#score').getBoundingClientRect();return[r.x+screenMap.x(${t}),r.y+${v}*PART_HEIGHT*zoom]})()`);
 const hit = (p, find) => p.ask(`(()=>{const e=piece.ev.find(${find}),r=document.querySelector('#hits [data-id="'+e.id+'"]').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()`);
 /* on the note editor's staff: a beat, counting from 0 and by its marks, and a step, where 30 is the bottom line in treble clef */
-const onStaff = async (p, beat, step) => { await p.where('#ed'); return p.ask(`(()=>{const s=document.querySelector('#ed'),b=s.parentElement,xs=[...s.querySelector('.beats').getAttribute('d').matchAll(/M([\\d.]+)/g)].map(m=>+m[1]),i=Math.floor(args[0]),x=xs[i]+(args[0]-i)*(xs[i+1]-xs[i]);b.scrollLeft=Math.max(0,x-150);const r=s.getBoundingClientRect();return[r.x+x,r.y+124-(args[1]-30)*7]})()`, beat, step); };
+const onStaff = async (p, beat, step) => { await p.where('#ed'); return p.ask(`(()=>{const s=document.querySelector('#ed'),b=s.parentElement,xs=[...document.querySelector('#ed-bar .beats').getAttribute('d').matchAll(/M([\\d.]+)/g)].map(m=>+m[1]),i=Math.floor(args[0]),x=xs[i]+(args[0]-i)*(xs[i+1]-xs[i]);b.scrollLeft=Math.max(0,x-150);const r=s.getBoundingClientRect();return[r.x+x,r.y+124-(args[1]-30)*7]})()`, beat, step); };
 const tapStaff = async (p, beat, step) => p.clickAt(...await onStaff(p, beat, step));
 const now = p => p.see('#ed-now');
 const abc = p => p.ask("piece.ev.find(e=>e.type==='staff').abc");
@@ -44,9 +44,9 @@ test('a note is grabbed anywhere along it, and slides before you let go', async 
   const [x, y] = await onStaff(p, 1, 40); await p.mouse('mouseMoved', x, y, { button: 'none' }); await p.mouse('mousePressed', x, y); await p.mouse('mouseMoved', x, y - 14, { buttons: 1 }); assert.match(await now(p), /C5/); assert.equal(await abc(p), 'A8 | c8'); await p.mouse('mouseMoved', x, y - 21, { buttons: 1 }); await p.mouse('mouseReleased', x, y - 21); await p.wait(40); assert.equal(await abc(p), 'd8 | c8 |');
   await p.click('#undo'); assert.equal(await abc(p), 'A8 | c8'); await p.fine(); await p.close();
 });
-test('a finger can place a note and correct it before lifting, and a swipe along the staff changes nothing', async () => {
+test('a finger can place a note and correct it before lifting, and a swipe along the ruler changes nothing', async () => {
   const p = await app.page({ width: 390, height: 844, touch: true }); await staff(p, 'A2 z2 c4 | A8 | A8'); let [x, y] = await onStaff(p, 1, 33); await p.fingers([[x, y]], [[x, y - 14]]); assert.equal(await abc(p), 'A2 c2 c4 | A8 | A8 |');
-  [x, y] = await onStaff(p, 2, 33); const was = await p.ask("document.querySelector('.strip').scrollLeft"); await p.fingers([[x, y]], [[x - 120, y]]); assert.equal(await abc(p), 'A2 c2 c4 | A8 | A8 |'); assert.ok(await p.ask("document.querySelector('.strip').scrollLeft") > was + 40); await p.fine(); await p.close();
+  [x, y] = await onStaff(p, 2, 33); const was = await p.ask("document.querySelector('.strip').scrollLeft"); [x, y] = await p.where('#ed-bar'); await p.fingers([[200, y]], [[80, y]]); assert.equal(await abc(p), 'A2 c2 c4 | A8 | A8 |'); assert.ok(await p.ask("document.querySelector('.strip').scrollLeft") > was + 40); await p.fine(); await p.close();
 });
 test('triplets are made from a note and filled in by tapping', async () => {
   const p = await app.page(); await staff(p, 'A2 z2 c4'); await p.click('[data-len="12"]'); await p.click('[data-e=trip]'); assert.equal(await abc(p), '(3A z z z2 c4 |'); await tapStaff(p, .4, 34); await tapStaff(p, .75, 35); assert.equal(await abc(p), '(3A B c z2 c4 |'); assert.match(await now(p), /triplet eighth/); await p.click('[data-e=trip]'); assert.equal(await abc(p), 'A z z2 c4 |'); await p.fine(); await p.close();
@@ -125,4 +125,12 @@ test('taps and slides keep to the section, and the buttons can leave it', async 
 });
 test('a blank piece starts on the white notes', async () => {
   const p = await app.page(); await blank(p); assert.deepEqual(await p.ask('[piece.sections[0].pcs.slice().sort((a,b)=>a-b),piece.sections[0].home]'), [[0, 2, 4, 5, 7, 9, 11], 2]); await p.close();
+});
+test('a new note survives a finger that drifts, and follows it to another beat', async () => {
+  const p = await app.page({ width: 820, height: 1180, touch: true }); const drop = async (dx, dy) => { await p.ask("(()=>{makeEdit(()=>{piece.ev[0].abc='A2';fixStaff(piece.ev[0])});noteEditor.i=0;noteEditor.len=24;showPanel()})()"); const [x, y] = await onStaff(p, 1, 33); await p.fingers([[x, y]], [[x + dx, y + dy]]); assert.equal(await p.ask('noteEditor.i') > 0, true); return abc(p); };
+  await staff(p, 'A2'); assert.equal(await drop(0, -21), 'A2 d2'); assert.equal(await drop(18, -21), 'A2 d2'); assert.equal(await drop(-18, -21), 'A2 d2'); assert.equal(await drop(25, -2), 'A2 A2'); assert.equal(await drop(70, -4), 'A2 z2 A2'); assert.equal(await drop(70, -28), 'A2 z2 e2'); assert.equal(await drop(-60, 0), 'A2 A2'); await p.fine(); await p.close(); // it can't land on the note before
+});
+test('a note already there slides to another beat, if there is room', async () => {
+  const p = await app.page({ width: 820, height: 1180, touch: true }); await staff(p, 'A2 z2 c2 z2 |'); const slide = async (beat, step, to) => { const [x, y] = await onStaff(p, beat, step), [x2] = await onStaff(p, to, step); await p.fingers([[x, y]], [[x2, y + 3]]); };
+  await slide(0, 33, 1); assert.equal(await abc(p), 'z2 A2 c2 z2 |'); assert.match(await now(p), /A4/); await slide(1, 33, 3); assert.equal(await abc(p), 'z4 c2 A2 |'); await slide(2, 35, 3); assert.equal(await abc(p), 'z4 c2 A2 |'); await slide(3, 33, 0); assert.equal(await abc(p), 'A2 z2 c2 z2 |'); await p.click('#undo'); assert.equal(await abc(p), 'z4 c2 A2 |'); await p.fine(); await p.close();
 });
