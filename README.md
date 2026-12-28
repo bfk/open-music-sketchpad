@@ -26,12 +26,13 @@ The app is plain JavaScript, loaded in the order listed in `app/index.html`. The
 | `clips.js`, `video.js`, `video-panel.js` | Which video clip shows when, playing it above the score, and choosing clips |
 | `motif.js`, `motif-panel.js` | Working the composer's motif into phrases and loops, and choosing between them |
 | `places.js`, `note-editor.js` | Changing written notes by where they fall, and doing it with a finger |
+| `counterpoint.js`, `counterpoint-panel.js` | Writing other parts against a line, and choosing between them |
 | `controls.js` | What settings panels are made of, and the rules they follow |
 | `panel.js`, `input.js`, `screen.js` | Editing |
 | `saving.js`, `github.js`, `repo.js` | GitHub |
 | `stories.js` | The six drafts with a story. To add one, write its sections and what each part does in them |
 
-`clips.js`, `format.js`, `motif.js`, `notation.js`, `phase.js`, `places.js`, `repo.js`, `tempo.js` and `timemap.js` have no screen code and run in Node too.
+`clips.js`, `counterpoint.js`, `format.js`, `motif.js`, `notation.js`, `phase.js`, `places.js`, `repo.js`, `tempo.js` and `timemap.js` have no screen code and run in Node too.
 
 ## Pieces in the repo
 

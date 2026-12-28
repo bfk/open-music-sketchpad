@@ -1,0 +1,41 @@
+const test = require('node:test'), assert = require('node:assert');
+const C = require('../app/counterpoint.js'), N = require('../app/notation.js');
+const dice = (s = 7) => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x6d2b79f5 | 0), ((s ^ (s >>> 14)) >>> 0) / 4294967296);
+const DARK = [2, 3, 5, 7, 9, 10, 0], AIR = [2, 4, 6, 7, 9, 11, 0], OPEN = [2, 7, 9, 0], M4 = N.meter('4/4');
+const LANES = { p1: [67, 88], p2: [57, 77], p3: [45, 65], p4: [36, 57] }, order = Object.keys(LANES);
+const lane = (id, job) => ({ id, lo: LANES[id][0], hi: LANES[id][1], job });
+const ask = (abc, leadId, jobs, more = {}, s = 7) => { const mt = more.mt || M4, lead = C.line(N.parse(abc, mt.bar)), o = { lead, leadId, order, parts: Object.entries(jobs).map(([id, j]) => lane(id, j)), mt, pcs: DARK, home: 2, busy: 1, clash: 1, ...more }; o.cads = more.cads || C.cadences(lead, mt, o); return { o, lead, got: C.write(o, dice(s)) }; };
+const TUNES = [['D8 | F4 _E4 | G6 F2 | _E4 A4 | A4 G4 | F8', 'p2', { p1: 'echo', p3: 'counter', p4: 'bass' }, { pcs: DARK }], ['d8 | ^f4 e4 | g6 ^f2 | e4 a4 | a4 g4 | ^f8', 'p1', { p2: 'counter', p3: 'echo', p4: 'bass' }, { pcs: AIR }], ['D3 F _E4 | G3 A F2 z2 | (3FGA B2 A4 | G2 F2 _E4 | F3 G A2 c2 | _E4 F2 _E2 | D8', 'p2', { p1: 'counter', p3: 'together', p4: 'bass' }, { pcs: DARK }], ['D4 G2 A2 | c4 A4 | G2 A2 D4 | G4 D4', 'p2', { p1: 'counter', p3: 'echo', p4: 'bass' }, { pcs: OPEN }], ['D6 F6 | G6 A4 G2 | F6 _E6 | D12', 'p2', { p1: 'counter', p4: 'bass' }, { pcs: DARK, mt: N.meter('12/8') }], ['D4 F2 | G4 A2 | _E6 | D6', 'p2', { p1: 'echo', p3: 'counter' }, { pcs: DARK, mt: N.meter('3/4') }]];
+
+test('parts keep to the section and their own range, and end when the line does', () => {
+  for (const [abc, id, jobs, more] of TUNES) for (const busy of [0, 1, 2]) for (const clash of [0, 2]) {
+    const { got, lead } = ask(abc, id, jobs, { ...more, busy, clash }), end = lead.at(-1).t + lead.at(-1).len; assert.ok(got.length, abc);
+    for (const v of got) { assert.equal(v.parts.length, Object.keys(jobs).length); for (const p of v.parts) {
+      let t = 0; for (const n of p.v) { assert.equal(n.t, t); assert.ok(n.len > 0); t += n.len; if (n.m !== null) assert.ok(n.m >= LANES[p.id][0] && n.m <= LANES[p.id][1] && more.pcs.includes(n.m % 12)); } assert.equal(t, end);
+      const w = C.notes(p.v, more.pcs), bar = (more.mt || M4).bar, back = N.parse(N.write(w, bar), bar); assert.deepEqual(back.map(n => [n.p[0] ? N.midi(n.p[0]) : null, n.len, n.trip]), p.v.map(n => [n.m, n.len, n.trip])); // written as it was judged
+    } }
+  }
+});
+test('a cadence resolves, or does not, as asked', () => {
+  const abc = TUNES[0][0], line = C.line(N.parse(abc, 96)), cads = C.cadences(line, M4, { pcs: DARK, home: 2 }); assert.deepEqual(cads.map(c => [c.t / 96, c.m, c.how]), [[2, 67, 'open'], [5, 65, 'resolve']]);
+  let home = 0, kept = 0, all = 0; for (let s = 1; s < 12; s++) for (const how of ['resolve', 'open']) for (const v of ask(abc, 'p2', { p4: 'bass' }, { cads: [{ ...cads[1], how }] }, s).got) { const pc = C.at(v.parts[0].v, 5 * 96).m % 12; if (how === 'resolve') { all++; if (pc === 2) home++; } else if (pc === 2) kept++; }
+  assert.equal(home, all); assert.equal(kept, 0);
+});
+test('parts go their own way', () => {
+  const sum = { together: 0, notes: 0, perfect: 0, contrary: 0, similar: 0 }; for (let s = 1; s < 9; s++) for (const [abc, id, jobs, more] of TUNES.slice(0, 4)) { const { got, lead } = ask(abc, id, jobs, more, s);
+    for (const v of got) { for (const p of v.parts) { const c = C.compare(p.v, lead); if (p.job === 'counter') { sum.together += c.together; sum.notes += c.notes; } } const all = [lead, ...v.parts.map(p => p.v)]; all.forEach((a, i) => all.slice(i + 1).forEach(b => { const c = C.compare(a, b); sum.perfect += c.perfect; sum.contrary += c.contrary; sum.similar += c.similar; })); } }
+  assert.ok(sum.together / sum.notes < .5, 'a counterline moves between the notes'); assert.ok(sum.contrary > sum.similar); assert.ok(sum.perfect / (sum.contrary + sum.similar) < .01, `parallel fifths and octaves: ${sum.perfect}`);
+});
+test('clashes are rarer when asked for, and rare on strong beats', () => {
+  const hard = clash => { let bad = 0, all = 0; for (let s = 1; s < 9; s++) for (const [abc, id, jobs, more] of TUNES.slice(0, 3)) { const { got, lead } = ask(abc, id, jobs, { ...more, clash }, s), end = lead.at(-1).t; for (const v of got) { const L = [lead, ...v.parts.map(p => p.v)]; for (let t = 0; t <= end; t += 48) L.forEach((a, i) => L.slice(i + 1).forEach(b => { const x = C.at(a, t)?.m, y = C.at(b, t)?.m; if (x === undefined || y === undefined) return; all++; if ([1, 6, 11].includes(Math.abs(x - y) % 12)) bad++; })); } } return bad / all; };
+  const few = hard(0), many = hard(2); assert.ok(few < .04, `few: ${few}`); assert.ok(many > few * 1.5, `many: ${many}, few: ${few}`);
+});
+test('an echo is the opening, moved', () => {
+  const { got, lead } = ask(...TUNES[1].slice(0, 2), { p3: 'echo' }, { pcs: AIR }); for (const v of got) { const p = v.parts[0], e = C.sung(p.v), F = [0, 2, 4, 5, 7, 9, 10], step = m => Math.floor((m - 2) / 12) * 7 + F.indexOf((m - 2 + 120) % 12); for (let i = 0; i < 4; i++) { assert.equal(step(e[i].m) - step(lead[i].m), p.note.by); assert.equal(e[i].t - lead[i].t, p.note.late); } }
+});
+test('together shares the rhythm, rests and triplets too', () => { const { got, lead } = ask(...TUNES[2].slice(0, 2), { p3: 'together' }); assert.deepEqual(got[0].parts[0].v.map(n => [n.t, n.len, n.m === null, n.trip]), lead.map(n => [n.t, n.len, n.m === null, n.trip])); });
+test('a new part listens to the ones already there', () => {
+  const [abc, id] = TUNES[1], base = ask(abc, id, { p4: 'bass' }, { pcs: AIR }).got[0].parts[0], hit = others => { let n = 0; for (let s = 1; s < 14; s++) for (const v of ask(abc, id, { p3: 'counter' }, { pcs: AIR, others }, s).got) { const p = v.parts[0].v; for (let t = 0; t < 480; t += 48) { const x = C.at(p, t)?.m, y = C.at(base.v, t)?.m; if (x && y && [1, 6, 11].includes(Math.abs(x - y) % 12)) n++; } } return n; };
+  const heard = hit([{ id: 'p4', v: base.v }]), deaf = hit([]); assert.ok(heard < deaf, `${heard} and ${deaf}`);
+});
+test('nothing to write is nothing', () => { assert.deepEqual(ask('z8', 'p2', { p4: 'bass' }).got, []); assert.deepEqual(ask('D8', 'p2', { p4: 'none' }).got, []); assert.ok(ask('D4 F4', 'p2', { p4: 'bass', p1: 'echo' }).got); });
