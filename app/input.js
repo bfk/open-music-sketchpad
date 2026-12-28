@@ -153,7 +153,6 @@ const selectAt = (ev, e) => {
     });
     noteEditor.id = ev.id;
     noteEditor.i = b;
-    noteEditor.trip = 0;
     noteEditor.pi = 0;
   }
   redraw();

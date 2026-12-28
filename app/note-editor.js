@@ -1,189 +1,260 @@
 /* Entering notes in the side panel. */
-const noteEditor = { id: '', i: -1, chord: false, pi: 0, len: 24, dot: false, trip: 0 };
+/* i is the note selected, or -1. len is the length shown, which the next note starts with. pi is which note of a chord. */
+const noteEditor = { id: '', i: -1, chord: false, pi: 0, len: 24, dot: false, scroll: null };
 const noteIcon = n =>
   `<svg viewBox="0 0 16 24" width="14" height="22" aria-hidden="true"><ellipse cx="6" cy="19" rx="4.500" ry="3" fill="${n >= 48 ? 'none' : 'currentColor'}" stroke="currentColor" stroke-width="1.800"/>${n < 96 ? '<path d="M10.500 18V3" stroke="currentColor" stroke-width="1.600"/>' : ''}${n < 24 ? '<path d="M10.500 3c0 4 4 4 3.500 9" fill="none" stroke="currentColor" stroke-width="1.600"/>' : ''}${n < 12 ? '<path d="M10.500 8c0 4 4 4 3.500 9" fill="none" stroke="currentColor" stroke-width="1.600"/>' : ''}</svg>`;
+/* What the notes panel says about a note, or about what a tap will do */
+const LENGTH_NAMES = { 96: 'whole note', 48: 'half note', 24: 'quarter note', 12: 'eighth note', 6: 'sixteenth note' };
+const describeLength = (len, trip) => {
+  const nom = trip ? len * 1.5 : len,
+    dotted = !LENGTH_NAMES[nom] && LENGTH_NAMES[nom / 1.5];
+  return (trip ? 'triplet ' : dotted ? 'dotted ' : '') + (LENGTH_NAMES[nom] || dotted || 'note');
+};
+const describeNote = (e, q, t, R) => {
+  const M = meterOf(e),
+    count = 96 / M.d,
+    beat = ((t % M.bar) / count + 1).toFixed(2).replace(/\.?0+$/, ''),
+    what = !q.p.length
+      ? 'Rest'
+      : q.p
+          .map(z => (R === 1 ? 'Note' : R ? LINE_NAMES[R][Notation.level(z.st, R)] : noteName(Notation.midi(z))))
+          .join(' + ');
+  return `<b>${what}</b> <span>${describeLength(q.len, q.trip).replace(q.p.length ? '' : / note$/, '')}${isFree(e) ? '' : `, measure ${Math.floor(t / M.bar) + 1}, beat ${beat}`}</span>`;
+};
+const tapHint = () =>
+  `<span>Tap a rest to put ${noteEditor.len === 12 ? 'an' : 'a'} ${describeLength(noteEditor.len)} there. Tap a note to change it.</span>`;
+/* The length buttons show the note that's selected, and the next one starts out the same */
+const matchLength = q => {
+  if (!q) return;
+  const nom = q.trip ? q.len * 1.5 : q.len;
+  noteEditor.dot = [72, 36, 18].includes(nom);
+  noteEditor.len = noteEditor.dot ? nom / 1.5 : LENGTH_NAMES[nom] ? nom : noteEditor.len;
+};
+
 const showNoteEditor = E => {
   const v = $('ed'),
     e = E(),
     L = partById(e.lane),
-    g = 11,
-    H = 176,
-    bot = 112,
+    g = 14,
+    bot = 124,
+    H = 216,
     R = roughLines(e, L),
     clef = R ? 'treble' : L.clef,
     { n: N } = parsedStaff(e),
-    tp = 60 / 72 / 24,
+    mt = meterOf(e),
+    M = mt.bar,
+    tp = 60 / 72 / 24, // seconds for a tick, here only
     x0 = 58,
-    used = N.reduce((a, n) => a + n.len, 0),
-    M = meterOf(e).bar,
+    pad = 34, // from a barline to the first note
+    left = 13; // a note's own space starts a little before it
+  const used = Places.length(N),
     fill = Math.max(e.fill, Math.floor(used / M) + 1),
-    me = { ...e, t: 0, fix: tp, free: isFree(e), fill, bars: fill, d: fill * M * tp },
-    p = Engrave.on ? makeTimeMap(14, [L], [me], me.d, g) : TimeMap.line(me.d, 34 / (24 * tp)),
-    X = q => x0 + p.x(q * tp),
-    W = X(fill * M) + 24;
+    free = isFree(e),
+    /* steady spacing, so that a place in the measure is always the same distance along. Short notes make everything wider. */
+    perTick = clamp(40 / Math.min(noteEditor.len, ...N.filter(q => q.p.length).map(q => q.len)), 2.6, 10),
+    wide = M * perTick + pad,
+    along = q => Math.floor(q / M + 1e-6) * wide + pad + (q - Math.floor(q / M + 1e-6) * M) * perTick,
+    X = q => x0 + along(q),
+    tickAt = x => {
+      const m = clamp(Math.floor((x - x0 - pad + left) / wide), 0, fill - 1);
+      return clamp(m * M + (x + left - X(m * M)) / perTick, m * M, (m + 1) * M - 1);
+    },
+    map = { linear: false, x: t => along(Math.round(t / tp)), edge: t => along(Math.round(t / tp)) - pad },
+    W = x0 + fill * wide + 24;
   v.setAttribute('width', W);
   v.setAttribute('height', H);
-  v.innerHTML =
-    `<rect width="${W}" height="${H}" fill="transparent"/>` +
-    (R ? '' : symbolAt(clef, 6, bot, g / 250, 'var(--ink)')) +
-    drawStaff(me, p, SCREEN, x0, bot, L, 'var(--ink)', { g, clef, bare: 1, sel: noteEditor.i, fill });
-  const box = v.parentElement;
-  box.scrollLeft = Math.max(
-    0,
-    (noteEditor.i >= 0 && N[noteEditor.i] ? X(N.slice(0, noteEditor.i).reduce((a, n) => a + n.len, 0)) : X(used)) -
-      box.clientWidth * 0.6,
-  );
+  const box = v.parentElement,
+    say = html => ($('ed-now').innerHTML = html);
+  /* draw some notes, with one of them lit */
+  const draw = (n, sel) => {
+    const me = { ...e, abc: Notation.write(n, M), t: 0, fix: tp, free, fill, bars: fill, d: fill * M * tp },
+      at = Places.starts(n),
+      q = n[sel];
+    let beats = '';
+    for (let m = 0; m < fill; m++)
+      for (let b = 0, t = 0; b < mt.beats.length; t += mt.beats[b++])
+        beats += `M${round1(X(m * M + t))} ${bot + 6 * g}v5`;
+    v.innerHTML =
+      `<rect width="${W}" height="${H}" fill="transparent"/>` +
+      (q
+        ? `<rect class="lit" x="${round1(X(at[sel]) - left)}" y="4" width="${round1(X(at[sel] + q.len - 1) - X(at[sel]) + perTick)}" height="${H - 8}" rx="6"/>`
+        : '') +
+      `<path class="beats" d="${beats}" stroke="var(--mute)" stroke-width="1.500"/>` +
+      (R ? '' : symbolAt(clef, 6, bot, g / 250, 'var(--ink)')) +
+      drawStaff(me, map, SCREEN, x0, bot, L, 'var(--ink)', { g, clef, bare: 1, sel, fill });
+    say(q ? describeNote(e, q, at[sel], R) : tapHint());
+  };
+  draw(N, noteEditor.i);
+  {
+    const at = Places.starts(N),
+      i = noteEditor.i,
+      x = i >= 0 && N[i] ? X(at[i]) : X(used),
+      was = noteEditor.scroll?.id === e.id ? noteEditor.scroll.x : 0;
+    box.scrollLeft = x > was + 40 && x < was + box.clientWidth - 60 ? was : Math.max(0, x - box.clientWidth * 0.55);
+    box.onscroll = () => (noteEditor.scroll = { id: e.id, x: box.scrollLeft });
+    box.onscroll();
+  }
   const redo = () => {
     const a = $('side'),
       y = a.scrollTop;
     showPanel();
     a.scrollTop = y;
   };
+  const save = n => {
+    const q = E();
+    Notation.setHairpins(n, Notation.hairpins(n));
+    q.abc = Notation.write(n, M);
+    fixStaff(q);
+  };
+  const copy = () => N.map(q => ({ ...q, p: q.p.map(z => ({ ...z })) }));
   const edit = f => {
     makeEdit(() => {
-      const q = E(),
-        n = Notation.parse(q.abc, meterOf(q).bar);
-      f(n);
-      Notation.setHairpins(n, Notation.hairpins(n));
-      q.abc = Notation.write(n, meterOf(q).bar);
-      fixStaff(q);
+      const n = copy();
+      save(f(n) || n);
     });
     redo();
   };
-  const size = () =>
-    noteEditor.trip ? (noteEditor.len * 2) / 3 : noteEditor.dot ? noteEditor.len * 1.5 : noteEditor.len;
-  const push = (n, p) => {
-    const q = { p, len: size() };
-    if (noteEditor.trip) {
-      q.trip = noteEditor.trip === 3 ? 1 : 2;
-      noteEditor.trip--;
-    }
-    n.push(q);
-    noteEditor.i = n.length - 1;
-  };
-  v.onclick = x => {
-    const b = v.getBoundingClientRect(),
-      X = x.clientX - b.left,
-      Y = x.clientY - b.top,
-      at = q => x0 + p.x(q * tp);
-    let t = 0,
-      hit = -1;
-    N.forEach((n, i) => {
-      const nx = at(t),
-        w = Math.max(12, Math.min(20, (at(t + n.len) - nx) / 2));
-      if (Math.abs(X - nx) < w) hit = i;
-      t += n.len;
-    });
-    const sy = BOTTOM_LINE[clef] + Math.round((bot - Y) / (g / 2)),
-      st = R ? Notation.LINES[R][Notation.level(sy, R)] : sy;
-    if (hit >= 0 && noteEditor.chord && R !== 1) {
-      noteEditor.i = hit;
-      edit(n => {
-        const q = n[hit],
-          z = clamp(st, 14, 56),
-          k = q.p.findIndex(w => w.st === z);
-        if (k >= 0) {
-          if (q.p.length > 1) q.p.splice(k, 1);
-          noteEditor.pi = 0;
-        } else if (q.p.length < 8) {
-          q.p.push({ st: z, ac: 0 });
-          q.p.sort((a, b) => a.st - b.st);
-          noteEditor.pi = q.p.findIndex(w => w.st === z);
-          if (
-            q.p.length === 2 &&
-            !q.text &&
-            L.kind !== 'keys' &&
-            L.kind !== 'perc' &&
-            !n.some(w => /pick/i.test(w.text || ''))
-          )
-            q.text = 'Pick one';
-        }
-      });
-      return;
-    }
-    if (hit >= 0) {
-      noteEditor.pi = Math.max(
-        0,
-        N[hit].p.reduce((a, w, k) => (Math.abs(w.st - st) < Math.abs((N[hit].p[a]?.st ?? 99) - st) ? k : a), 0),
+  /* one of Places' edits: keep the result, select what it says, and own up to anything that had to go */
+  const change = q => {
+    if (!q) return showMessage('A triplet has to fit inside its measure');
+    noteEditor.i = q.i;
+    noteEditor.pi = 0;
+    edit(() => q.notes.map(z => ({ ...z })));
+    if (q.covered)
+      showMessage(
+        `That covered ${q.covered > 1 ? q.covered + ' notes' : 'the next note'}. Undo brings ${q.covered > 1 ? 'them' : 'it'} back`,
       );
-      noteEditor.i = hit;
-      const q = N[hit],
-        nom = q.trip ? q.len * 1.5 : q.len;
-      noteEditor.dot = [72, 36, 18].includes(nom);
-      noteEditor.len = noteEditor.dot ? nom / 1.5 : [96, 48, 24, 12, 6].includes(nom) ? nom : noteEditor.len;
-      noteEditor.trip = 0;
-      redo();
-      return;
-    }
-    const M = meterOf(E()).bar;
-    edit(n => {
-      let ac = 0,
-        t = 0;
-      const bar = Math.floor(used / M);
-      for (const q of n) {
-        if (Math.floor(t / M) === bar) for (const z of q.p) if (z.st === st) ac = z.ac;
-        t += q.len;
-      }
-      noteEditor.pi = 0;
-      push(n, [{ st: clamp(st, 14, 56), ac: R ? 0 : ac }]);
-    });
   };
-  document.querySelector('.keys').onclick = x => {
-    const b = x.target.closest('button');
+
+  /* ---------- a finger on the staff: press, slide to the pitch, lift ---------- */
+  const stepAt = y => clamp(BOTTOM_LINE[clef] + Math.round((bot - y) / (g / 2)), 14, 56),
+    level = st => (R ? Notation.LINES[R][Notation.level(st, R)] : clamp(st, 14, 56));
+  /* what a sharp or flat earlier in the measure has already done to this line */
+  const already = (t, st) => {
+    let ac = 0;
+    Places.starts(N).forEach((s, k) => {
+      if (s < t && Math.floor(s / M) === Math.floor(t / M)) for (const z of N[k].p) if (z.st === st) ac = z.ac;
+    });
+    return R ? 0 : ac;
+  };
+  let press = null;
+  const pressed = y => {
+    const n = copy(),
+      { hit, st0, y0, pi } = press;
+    if (hit.i === undefined) {
+      const st = level(stepAt(y));
+      return Places.put(n, hit.t, [{ p: [{ st, ac: already(hit.t, st) }], len: hit.len }], mt);
+    }
+    const q = n[hit.i];
+    if (!q.p.length || noteEditor.chord) {
+      const st = level(stepAt(y)),
+        k = q.p.findIndex(z => z.st === st),
+        ac = already(Places.starts(n)[hit.i], st);
+      if (k < 0 && q.p.length < 8 && (!q.p.length || R !== 1)) {
+        q.p.push({ st, ac });
+        q.p.sort((a, b) => a.st - b.st);
+        if (
+          q.p.length === 2 &&
+          !q.text &&
+          L.kind !== 'keys' &&
+          L.kind !== 'perc' &&
+          !n.some(w => /pick/i.test(w.text || ''))
+        )
+          q.text = 'Pick one';
+      } else if (k >= 0 && q.p.length > 1) q.p.splice(k, 1);
+      return {
+        notes: n,
+        i: hit.i,
+        pi: Math.max(
+          0,
+          q.p.findIndex(z => z.st === st),
+        ),
+        changed: true,
+      };
+    }
+    // a note already there moves by as far as the finger does, and a tap leaves it alone
+    const by = Math.abs(y0 - y) < 6 ? 0 : Math.round((y0 - y) / (g / 2)),
+      w = q.p[pi],
+      st = level(st0 + by);
+    if (st === w.st) return { notes: n, i: hit.i, pi, changed: false };
+    w.st = st;
+    w.ac = already(Places.starts(n)[hit.i], st);
+    q.p = q.p.sort((a, b) => a.st - b.st).filter((z, k, a) => z === w || !a.some(o => o === w && o.st === z.st));
+    return { notes: n, i: hit.i, pi: q.p.indexOf(w), changed: true };
+  };
+  v.onpointerdown = x => {
+    if (x.button || press) return;
+    const b = v.getBoundingClientRect(),
+      y = x.clientY - b.top,
+      hit = Places.find(N, tickAt(x.clientX - b.left), noteEditor.len, mt),
+      p = N[hit.i]?.p || [],
+      pi = Math.max(
+        0,
+        p.reduce((a, z, k) => (Math.abs(z.st - stepAt(y)) < Math.abs(p[a].st - stepAt(y)) ? k : a), 0),
+      );
+    press = { id: x.pointerId, hit, y0: y, pi, st0: p[pi]?.st, now: null };
+    try {
+      v.setPointerCapture(x.pointerId);
+    } catch {}
+    press.now = pressed(y);
+    draw(press.now.notes, press.now.i);
+  };
+  v.onpointermove = x => {
+    if (press?.id !== x.pointerId) return;
+    press.now = pressed(x.clientY - v.getBoundingClientRect().top);
+    draw(press.now.notes, press.now.i);
+  };
+  v.onpointerup = x => {
+    if (press?.id !== x.pointerId) return;
+    const q = press.now;
+    press = null;
+    noteEditor.i = q.i;
+    noteEditor.pi = q.pi ?? 0;
+    if (q.changed === false) redo();
+    else edit(() => q.notes);
+  };
+  /* swiping along the staff scrolls it, so nothing was meant */
+  v.onpointercancel = () => {
+    press = null;
+    draw(N, noteEditor.i);
+  };
+
+  $('ed-back').onclick = () => {
+    noteEditor.i = noteEditor.i < 0 ? N.length - 1 : Math.max(0, noteEditor.i - 1);
+    noteEditor.pi = 0;
+    redo();
+  };
+  /* past the last note is nothing selected, ready for the next */
+  $('ed-on').onclick = () => {
+    noteEditor.i = noteEditor.i >= N.length - 1 ? -1 : noteEditor.i + 1;
+    noteEditor.pi = 0;
+    redo();
+  };
+  document.querySelector('#side .keys').parentElement.onclick = x => {
+    const b = x.target.closest('.keys button');
     if (!b) return;
-    const i = noteEditor.i;
+    const i = noteEditor.i,
+      it = N[i];
     if (b.dataset.len) {
-      if (noteEditor.trip === 3 && N[i]?.trip) noteEditor.trip = 0;
       noteEditor.len = +b.dataset.len;
       noteEditor.dot = false;
-      if (N[i] && !N[i].trip) edit(n => (n[i].len = noteEditor.len));
-      else redo();
+      if (!it) redo();
+      else change((it.trip ? Places.resizeTriplet : Places.resize)(copy(), i, noteEditor.len, mt));
       return;
     }
     const k = b.dataset.e;
-    if (k === 'dot') {
-      noteEditor.dot = !noteEditor.dot;
-      noteEditor.trip = 0;
-      if (N[i] && !N[i].trip && noteEditor.len < 96)
-        edit(n => (n[i].len = noteEditor.dot ? noteEditor.len * 1.5 : noteEditor.len));
-      else redo();
-      return;
-    }
+    if (!it) return;
+    if (k === 'dot')
+      return change(Places.resize(copy(), i, noteEditor.dot ? noteEditor.len : noteEditor.len * 1.5, mt));
+    if (k === 'trip') return change(Places.turnTriplet(copy(), i, noteEditor.len, mt));
+    if (k === 'rest') return change(Places.silence(copy(), i));
+    if (k === 'close') return change(Places.closeUp(copy(), i));
+    if (k === 'room') return change(Places.makeRoom(copy(), i, noteEditor.len));
     if (k === 'chord') {
       noteEditor.chord = !noteEditor.chord;
       redo();
       return;
     }
-    if (k === 'trip') {
-      noteEditor.trip = noteEditor.trip ? 0 : 3;
-      noteEditor.dot = false;
-      redo();
-      return;
-    }
-    if (k === 'rest') {
-      edit(n => push(n, []));
-      return;
-    }
-    if (k === 'del') {
-      edit(n => {
-        const j = n[i] ? i : n.length - 1,
-          q = n[j];
-        if (q.trip) {
-          let a = j;
-          while (a > 0 && n[a].trip !== 1) a--;
-          let z = a + 1;
-          while (n[z]?.trip === 2) z++;
-          n.splice(a, z - a);
-          noteEditor.i = a - 1;
-        } else {
-          n.splice(j, 1);
-          noteEditor.i = j - 1;
-        }
-        noteEditor.trip = 0;
-      });
-      return;
-    }
-    if (!N[i]) return;
     edit(n => {
       const q = n[i];
       if (k === 'tie') q.tie = !q.tie;
