@@ -14,9 +14,17 @@
   {"id":"el","name":"Electronics","who":"","kind":"tape","clef":"","lo":40,"hi":80}
  ],
  "sections": [
-  {"id":"6sho87t","name":"A","d":600,"pulse":[{"at":0,"bpm":90}],"pcs":[2,4,5,7,9,11,0],"home":7,"col":3,"note":""}
+  {"id":"6sho87t","name":" Mixolydian","d":600,"pulse":[{"at":0,"bpm":90}],"pcs":[2,4,5,7,9,11,0],"home":7,"col":3,"note":""},
+  {"id":"qk44xsk","name":"Aeolian","d":90,"pulse":[{"at":0,"bpm":60}],"pcs":[2,4,5,7,9,11,0],"home":9,"col":4,"note":""}
  ],
  "ev": [
-  {"id":"k4witby","type":"staff","lane":"p1","t":0,"d":8,"abc":"G G/ A/ B G d g | g/ f/ e/ d/ c/ d/ e/ c/ B/ c/ d/ B/ A F D2","meter":"4/4","bars":3,"fill":3}
+  {"type":"staff","t":0,"d":16,"meter":"4/4","id":"h8gu9r4","lane":"p4","bars":6,"abc":"z8 | z8 | z8 | z8 | C, C,/ D,/ E, C, G, C C/ B,/ A,/ G,/ | F,/ G,/ A,/ F,/ E,/ F,/ G,/ E,/ D, B,, G,,2 |","fill":6},
+  {"id":"k4witby","type":"staff","lane":"p1","t":0,"d":16,"abc":"G G/ A/ B G d g g/ f/ e/ d/ | c/ d/ e/ c/ B/ c/ d/ B/ A F D2 | c3 d c2 e2 | f2 g4 b2 | a2 g4 f2 | d2 e c d2 B2 |","meter":"4/4","bars":6,"fill":6},
+  {"type":"staff","t":0,"d":16,"meter":"4/4","id":"nh6lu4f","lane":"p3","bars":6,"abc":"z8 | z8 | z8 | G, G,/ A,/ B, G, D G G/ F/ E/ D/ | C/ D/ E/ C/ B,/ C/ D/ B,/ A, F, D,2 | F,2 G,4 B,2 |","fill":6},
+  {"type":"staff","t":0,"d":16,"meter":"4/4","id":"sxb6vu4","lane":"p2","bars":6,"abc":"z8 | z8 | C C/ D/ E C G c c/ B/ A/ G/ | F/ G/ A/ F/ E/ F/ G/ E/ D B, G,2 | c2 d4 f2 | A4 G2 G2 |","fill":6},
+  {"type":"staff","t":602,"d":48,"meter":"4/4","id":"6f0guod","lane":"p3","bars":12,"abc":"z8 | z8 | z8 | z8 | z8 | z8 | A, B, C A, _B,2 C D | _E C F4 E D | C2 G,2 C D E2 | _A/ _E/ C/ _A,/ G/ D/ _B,/ G,/ ^F/ D/ C/ =A,/ _A,/ ^F,/ E, | G,8 | G,7 F, |","fill":12},
+  {"type":"staff","t":602,"d":48,"meter":"4/4","id":"aw3i83l","lane":"p4","bars":12,"abc":"z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | E,, ^F,, G,, E,, =F,,2 G,, A,, | _B,, G,, C,4 B,, A,, | G,,2 D,,2 G,, A,, B,,2 | _E,/ _B,,/ G,,/ _E,,/ D,/ A,,/ F,,/ D,,/ ^C,/ A,,/ G,,/ =E,,/ _E,,/ ^C,,/ B,,, |","fill":12},
+  {"type":"staff","t":602,"d":48,"meter":"4/4","id":"drnglzk","lane":"p2","bars":12,"abc":"z8 | z8 | z8 | E ^F G E =F2 G A | _B G c4 B A | G2 D2 G A B2 | _e/ _B/ G/ _E/ d/ A/ F/ D/ ^c/ A/ G/ =E/ _E/ ^C/ B, | G4 A4 | c8 | c7 A | D8 | G7 ^F |","fill":12},
+  {"id":"oc73y8z","type":"staff","lane":"p1","t":602,"d":48,"abc":"A B c A _B2 c d | _e c f4 e d | c2 G2 c d e2 | _a/ _e/ c/ _A/ g/ d/ _B/ G/ ^f/ d/ c/ =A/ ^G/ ^F/ E | d4 e4 | g8 | g7 f | _e4 d c3 | e5 d3 | c4 A c3 | B d6 B | G7 A |","meter":"4/4","bars":12,"fill":12}
  ]
 }
