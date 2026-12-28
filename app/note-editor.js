@@ -471,6 +471,7 @@ const showNoteEditor = E => {
     }
     setTimeout(redo);
   });
+  bindCounter(E);
   $('i-match').onclick = () => {
     const y = E(),
       em = piece.lanes.filter(

@@ -311,7 +311,8 @@ const showPanel = () => {
           areaField('i-abc', 'ABC text', e.abc, 'autocapitalize="off" autocorrect="off" spellcheck="false"') +
             `<p class="hint">A is an eighth note, A2 a quarter, z a rest. ^F sharp, _B flat, [CEG] a chord, (3ABc a triplet, !pp! a dynamic, !>! an accent, !fermata!, !&lt;(! to !&lt;)! a crescendo, "Pick one" words above.</p>`,
         ) +
-        `<div class="acts"><button id="i-match">Add staves to match in empty parts</button>${R ? '' : `<button id="i-motif">Use ${N[noteEditor.i] && noteEditor.i < N.length - 1 ? 'up to this note' : 'this'} as the motif</button>`}</div>`;
+        (R ? '' : counterFold(e)) +
+        `<div class="acts">${R ? '<button id="i-match">Add staves to match in empty parts</button>' : `<button id="i-motif">Use ${N[noteEditor.i] && noteEditor.i < N.length - 1 ? 'up to this note' : 'this'} as the motif</button>`}</div>`;
     }
     if (e.type === 'loop') {
       const m = loopMeetings(e, 3600).filter(t => t > 0.01),

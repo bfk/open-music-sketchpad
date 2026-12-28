@@ -140,6 +140,28 @@ A pattern needs a pulse. A phrase doesn't: without one it's written in free time
 
 Behind a phrase there are a few hundred tries. The app drops any with awkward leaps the motif didn't ask for or more than one high point, and keeps the ones that set up a habit and break it once. That's a rule of thumb, not taste. Once an idea is in the score it's yours: **Try another** won't replace it.
 
+### Write the other parts
+
+Once you have a line on a staff, the app can write parts to go against it. Your line leads. There's no chord plan: each new part listens to the ones already there, and the harmony is what they add up to.
+
+1. **Tap the staff** and open **Write the other parts**. If the section has no home note, choose one.
+2. **Give each empty part a job**, or leave it alone.
+3. **Look at the cadences.** These are the places where your line seems to come to rest. For each, choose **Resolve**, **Open** or **Pass by**.
+4. **Tap Show versions.** **Hear it** plays one with your line. **Use this** writes it.
+
+| Job | What it does |
+|---|---|
+| **Counterline** | Moves when your line holds, and holds or rests when it moves |
+| **Bass** | Slow. Goes home where a cadence resolves |
+| **Echo** | Comes in later with your opening, higher or lower, then goes its own way |
+| **Together** | Your rhythm, with other notes |
+
+**Movement** is how many notes the parts have. **Clashes** is how freely they rub against each other. Clashes are mostly reached and left by step, whichever you choose.
+
+**To try one part again,** delete its staff, tap your line and come back. The new one listens to the parts you kept. Parts that aren't notes on a staff, such as loops and held notes, aren't listened to.
+
+The parts keep to the section's pitches, avoid moving in parallel fifths and octaves, and have no eighth notes against a line that has none, unless you choose **Busy**. The section needs a pulse, or the players couldn't line up.
+
 ### Let the app fill some in
 
 Open **Generate material**, choose a texture and how full it should be, then tap **Generate**. It only fills parts that are empty in that section. **Try another** replaces what was generated, but never anything you drew or changed.
