@@ -418,7 +418,8 @@ document.addEventListener('keydown', e => {
     e.shiftKey ? stepHistory(redoSteps, undoSteps) : stepHistory(undoSteps, redoSteps);
   } else if ((e.key === 'Delete' || e.key === 'Backspace') && selected?.k === 'ev') {
     e.preventDefault();
-    deleteSelected();
+    const rest = document.querySelector('#side [data-e=rest]'); // with a note selected, the note goes and not the whole staff
+    rest ? rest.click() : deleteSelected();
   } else if (e.key === 'Escape') {
     setTool('select');
     selected = null;

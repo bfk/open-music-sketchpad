@@ -6,8 +6,10 @@ const blank = async p => { await p.click('[data-shape=blank]'); await p.click('#
 /* a place on the score: seconds, and how far down the parts */
 const spot = (p, t, v) => p.ask(`(()=>{const r=document.querySelector('#score').getBoundingClientRect();return[r.x+screenMap.x(${t}),r.y+${v}*PART_HEIGHT*zoom]})()`);
 const hit = (p, find) => p.ask(`(()=>{const e=piece.ev.find(${find}),r=document.querySelector('#hits [data-id="'+e.id+'"]').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()`);
-/* on the note editor's staff: x from its left edge, and a step, where 30 is the bottom line in treble clef */
-const tapStaff = async (p, x, step) => { const [a, b] = await p.ask("(()=>{const r=document.querySelector('#ed').getBoundingClientRect();return[r.x,r.y]})()"); await p.clickAt(a + x, b + 112 - (step - 30) * 5.5); };
+/* on the note editor's staff: a beat, counting from 0 and by its marks, and a step, where 30 is the bottom line in treble clef */
+const onStaff = async (p, beat, step) => { await p.where('#ed'); return p.ask(`(()=>{const s=document.querySelector('#ed'),b=s.parentElement,xs=[...s.querySelector('.beats').getAttribute('d').matchAll(/M([\\d.]+)/g)].map(m=>+m[1]),i=Math.floor(args[0]),x=xs[i]+(args[0]-i)*(xs[i+1]-xs[i]);b.scrollLeft=Math.max(0,x-150);const r=s.getBoundingClientRect();return[r.x+x,r.y+124-(args[1]-30)*7]})()`, beat, step); };
+const tapStaff = async (p, beat, step) => p.clickAt(...await onStaff(p, beat, step));
+const now = p => p.see('#ed-now');
 const abc = p => p.ask("piece.ev.find(e=>e.type==='staff').abc");
 const staff = async (p, notes, more = {}) => { await blank(p); await p.ask("(()=>{makeEdit(()=>piece.ev.push({id:'st',type:'staff',lane:'p1',t:2,d:8,meter:'4/4',bars:2,abc:args[0],...args[1]}));setLevel('notes',0,0)})()", notes, more); await p.clickAt(...await hit(p, "e=>e.id==='st'")); await p.ask('noteEditor.i=0,showPanel()'); };
 
@@ -25,8 +27,35 @@ test('the score refills its space when the side panel closes', async () => {
 });
 test('notes are entered and changed in the panel', async () => {
   const p = await app.page(); await staff(p, 'A2 c2'); await p.click('[data-e=acc]'); await p.click('[data-e=fer]'); assert.equal(await abc(p), '!>!!fermata!A2 c2');
-  await p.click('[data-e=fer]'); await p.click('[data-e=acc]'); await p.click('[data-e=chord]'); await tapStaff(p, 76, 37); assert.match(await abc(p), /^("\^Pick one")?\[Ae\]2 c2/); await p.click('[data-e=sharp]'); assert.match(await abc(p), /\[A\^e\]2/); await p.click('[data-e=nat]'); await tapStaff(p, 76, 37); assert.match(await abc(p), /"?A2 c2/);
-  await p.click('[data-e=chord]'); await p.click('[data-e=rest]'); assert.match(await abc(p), /z/); await p.fine(); await p.close();
+  await p.click('[data-e=fer]'); await p.click('[data-e=acc]'); await p.click('[data-e=chord]'); await tapStaff(p, 0, 37); assert.match(await abc(p), /^("\^Pick one")?\[Ae\]2 c2/); await p.click('[data-e=sharp]'); assert.match(await abc(p), /\[A\^e\]2/); await p.click('[data-e=nat]'); await tapStaff(p, 0, 37); assert.match(await abc(p), /"?A2 c2/);
+  await p.click('[data-e=chord]'); await p.click('[data-e=rest]'); assert.match(await abc(p), /z2 c2/); await p.fine(); await p.close();
+});
+test('a tap puts a note on the beat it lands on, and leaves the rests before it', async () => {
+  const p = await app.page(); await staff(p, ''); await p.ask("makeEdit(()=>{piece.sections[0].pulse=[{at:0,bpm:60}];fixStaff(piece.ev[0])}),showPanel()"); assert.match(await now(p), /Tap a rest to put a quarter note/); await tapStaff(p, 2, 33); assert.equal(await abc(p), 'z4 A2'); assert.match(await now(p), /A4.*quarter note, measure 1, beat 3/s); assert.equal(await p.ask('noteEditor.i'), 1);
+  await tapStaff(p, 0, 35); assert.equal(await abc(p), 'c2 z2 A2'); await tapStaff(p, 5, 31); assert.equal(await abc(p), 'c2 z2 A2 z2 | z2 F2'); await p.click('#undo'); await p.click('#undo'); assert.equal(await abc(p), 'z4 A2'); await p.fine(); await p.close();
+});
+test('what was just added can be changed straight away, and the rest stays put', async () => {
+  const p = await app.page(); await staff(p, 'A2 c2 e4'); await p.click('[data-len="12"]'); assert.equal(await abc(p), 'A z c2 e4 |'); await p.click('[data-e=up]'); assert.equal(await abc(p), 'B z c2 e4 |'); await tapStaff(p, .5, 33); assert.equal(await abc(p), 'BA c2 e4 |'.replace('BA', 'B A'));
+  await p.click('[data-len="24"]'); assert.equal(await abc(p), 'B A2 z e4 |'); assert.match(await p.see('#msg'), /covered the next note/); await p.click('#undo'); assert.equal(await abc(p), 'B A c2 e4 |');
+  await p.click('#ed-back'); assert.match(await now(p), /B4/); await p.click('[data-e=close]'); assert.equal(await abc(p), 'A c2 e4'); await p.click('[data-e=room]'); assert.match(await abc(p), /^z A c2 e4/); await p.fine(); await p.close();
+});
+test('a note is grabbed anywhere along it, and slides before you let go', async () => {
+  const p = await app.page(); await staff(p, 'A8 | c8'); await tapStaff(p, 2.2, 40); assert.equal(await abc(p), 'A8 | c8'); assert.match(await now(p), /A4.*whole/s); // a tap only selects
+  const [x, y] = await onStaff(p, 1, 40); await p.mouse('mouseMoved', x, y, { button: 'none' }); await p.mouse('mousePressed', x, y); await p.mouse('mouseMoved', x, y - 14, { buttons: 1 }); assert.match(await now(p), /C5/); assert.equal(await abc(p), 'A8 | c8'); await p.mouse('mouseMoved', x, y - 21, { buttons: 1 }); await p.mouse('mouseReleased', x, y - 21); await p.wait(40); assert.equal(await abc(p), 'd8 | c8 |');
+  await p.click('#undo'); assert.equal(await abc(p), 'A8 | c8'); await p.fine(); await p.close();
+});
+test('a finger can place a note and correct it before lifting, and a swipe along the staff changes nothing', async () => {
+  const p = await app.page({ width: 390, height: 844, touch: true }); await staff(p, 'A2 z2 c4 | A8 | A8'); let [x, y] = await onStaff(p, 1, 33); await p.fingers([[x, y]], [[x, y - 14]]); assert.equal(await abc(p), 'A2 c2 c4 | A8 | A8 |');
+  [x, y] = await onStaff(p, 2, 33); const was = await p.ask("document.querySelector('.strip').scrollLeft"); await p.fingers([[x, y]], [[x - 120, y]]); assert.equal(await abc(p), 'A2 c2 c4 | A8 | A8 |'); assert.ok(await p.ask("document.querySelector('.strip').scrollLeft") > was + 40); await p.fine(); await p.close();
+});
+test('triplets are made from a note and filled in by tapping', async () => {
+  const p = await app.page(); await staff(p, 'A2 z2 c4'); await p.click('[data-len="12"]'); await p.click('[data-e=trip]'); assert.equal(await abc(p), '(3A z z z2 c4 |'); await tapStaff(p, .4, 34); await tapStaff(p, .75, 35); assert.equal(await abc(p), '(3A B c z2 c4 |'); assert.match(await now(p), /triplet eighth/); await p.click('[data-e=trip]'); assert.equal(await abc(p), 'A z z2 c4 |'); await p.fine(); await p.close();
+});
+test('the delete key takes out the note selected, not the whole staff', async () => {
+  const p = await app.page(); await staff(p, 'A2 c2'); await p.key('Delete'); assert.equal(await abc(p), 'z2 c2'); await p.close();
+});
+test('the buttons show the note they will change', async () => {
+  const p = await app.page(); await staff(p, 'A3 c e4'); const lit = () => p.ask("[...document.querySelectorAll('#side .keys [aria-pressed=true]')].map(b=>b.dataset.len||b.dataset.e).join()"); assert.equal(await lit(), '24,dot,nat'); await p.click('#ed-on'); assert.equal(await lit(), '12,nat'); await p.click('#ed-on'); await p.click('#ed-on'); assert.equal(await p.see('#side .does'), 'Next note'); assert.equal(await p.see('[data-e=tie]'), null); await p.fine(); await p.close();
 });
 test('hairpins run to the next dynamic, and can be shortened', async () => {
   const p = await app.page(); await staff(p, 'A2 B2 c2 d2 | e2 f2 !f!g4'); await p.choose('#i-hair', '<'); assert.equal(await abc(p), '!<(!A2 B2 c2 d2 | e2 f2 !f!!<)!g4 |'); await p.click('#h-less'); assert.equal(await abc(p), '!<(!A2 B2 c2 d2 | e2 !<)!f2 !f!g4 |'); await p.choose('#i-hair', ''); assert.equal(await abc(p), 'A2 B2 c2 d2 | e2 f2 !f!g4 |'); await p.fine(); await p.close();
@@ -85,4 +114,15 @@ test('the buttons along the top never run into each other, and the title stays r
     assert.deepEqual([spill, off], [[], []], 'at ' + width); assert.ok(title >= 60, `the title has ${title} at ${width}`); assert.ok(high < (width > 760 ? 70 : 120), `${high} high at ${width}`);
   }
   await p.close();
+});
+test('taps and slides keep to the section, and the buttons can leave it', async () => {
+  const p = await app.page(); await staff(p, ''); const field = q => p.ask(`makeEdit(()=>{piece.sections[0].pulse=[{at:0,bpm:60}];piece.sections[0].pcs=[${q}];delete piece.sections[0].home;piece.ev[0].abc='';fixStaff(piece.ev[0])}),noteEditor.i=-1,showPanel()`);
+  await field('2,3,5,7,9,10,0'); await tapStaff(p, 0, 30); assert.equal(await abc(p), '_E2'); await p.click('[data-e=nat]'); assert.equal(await abc(p), 'E2'); await tapStaff(p, 1, 30); assert.equal(await abc(p), 'E2 E2'); await tapStaff(p, 4, 30); assert.equal(await abc(p), 'E2 E2 z4 | _E2'); // the measure remembers, and the next one starts afresh
+  await p.click('[data-e=up]'); assert.match(await now(p), /F4/); await p.click('[data-e=down]'); assert.match(await now(p), /E♭4/);
+  await field('2,7,9,0'); await tapStaff(p, 0, 30.2); assert.equal(await abc(p), 'D2'); await tapStaff(p, 1, 31); assert.equal(await abc(p), 'D2 G2'); await p.click('[data-e=down]'); assert.equal(await abc(p), 'D2 F2');
+  const [x, y] = await onStaff(p, 0, 29); await p.mouse('mouseMoved', x, y, { button: 'none' }); await p.mouse('mousePressed', x, y); const seen = []; for (let k = 1; k <= 8; k++) { await p.mouse('mouseMoved', x, y - 7 * k, { buttons: 1 }); seen.push((await now(p)).split(/\s/)[0]); } await p.mouse('mouseReleased', x, y - 56); assert.deepEqual([...new Set(seen)], ['D4', 'G4', 'A4', 'C5', 'D5']);
+  await field(''); await tapStaff(p, 0, 30); assert.equal(await abc(p), 'E2'); await p.fine(); await p.close();
+});
+test('a blank piece starts on the white notes', async () => {
+  const p = await app.page(); await blank(p); assert.deepEqual(await p.ask('[piece.sections[0].pcs.slice().sort((a,b)=>a-b),piece.sections[0].home]'), [[0, 2, 4, 5, 7, 9, 11], 2]); await p.close();
 });

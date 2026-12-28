@@ -73,3 +73,8 @@ test('exact pitches become high, middle and low', () => {
   const st = N.roughen(N.parse('A, E B [A,B]'), 3).map(q => q.p.map(z => z.st)); assert.deepEqual(st, [[30], [34], [38], [30, 38]]);
   assert.deepEqual(N.rough(N.parse('A, B'), 1).map(q => q.p[0].st), [34, 34]);
 });
+
+test('a set of pitches gets one letter each where it can', () => {
+  const L = pcs => require('../app/notation.js').lettering(pcs).map((a, i) => a === null ? '-' : 'CDEFGAB'[i] + ({ 1: '#', '-1': 'b' }[a] || '')).join(' ');
+  assert.equal(L([2, 3, 5, 7, 9, 10, 0]), 'C D Eb F G A Bb'); assert.equal(L([2, 4, 6, 7, 9, 11, 0]), 'C D E F# G A B'); assert.equal(L([1, 3, 5, 6, 8, 10, 0]), 'C Db Eb F Gb Ab Bb'); assert.equal(L([9, 11, 0, 2, 4, 5, 8]), 'C D E F G# A B'); assert.equal(L([2, 7, 9, 0]), 'C D - - G A -'); assert.equal(L([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]), 'C D E F G A B');
+});

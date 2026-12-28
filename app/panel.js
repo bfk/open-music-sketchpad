@@ -167,7 +167,6 @@ const showPanel = () => {
   if (selected?.k !== 'ev' || selected.id !== noteEditor.id) {
     noteEditor.id = selected?.id || '';
     noteEditor.i = -1;
-    noteEditor.trip = 0;
     noteEditor.chord = false;
     noteEditor.pi = 0;
   }
@@ -233,10 +232,38 @@ const showPanel = () => {
           [12, 'Eighth note'],
           [6, 'Sixteenth note'],
         ];
+      matchLength(c);
+      const key = (k, name, on, more = '') =>
+          `<button data-e="${k}" ${on === undefined ? '' : `aria-pressed="${!!on}"`} ${more}>${name}</button>`,
+        sings = !!c?.p.length;
       h +=
-        `${N.length ? '' : '<p>Tap the staff to add notes.</p>'}<div class="strip"><svg id="ed" class="art"></svg></div><div class="keys">${ds.map(q => `<button data-len="${q[0]}" aria-pressed="${noteEditor.len === q[0]}" aria-label="${q[1]}">${noteIcon(q[0])}</button>`).join('')}<button data-e="dot" aria-pressed="${noteEditor.dot}">Dot</button><button data-e="trip" aria-pressed="${noteEditor.trip > 0}">Triplet</button><button data-e="rest">Rest</button>${R !== 1 ? `<button data-e="chord" ${c ? '' : 'disabled'} aria-pressed="${noteEditor.chord && !!c}">Chord</button>` : ''}<button data-e="tie" ${c ? '' : 'disabled'} aria-pressed="${!!c?.tie}">Tie</button>${R ? '' : ['flat ♭', 'nat ♮', 'sharp ♯'].map(q => `<button data-e="${q.split(' ')[0]}" ${c?.p.length ? '' : 'disabled'}>${q.split(' ')[1]}</button>`).join('')}${R === 1 ? '' : `<button data-e="up" ${c?.p.length ? '' : 'disabled'}>Up</button><button data-e="down" ${c?.p.length ? '' : 'disabled'}>Down</button>`}<button data-e="stac" ${c?.p.length ? '' : 'disabled'} aria-pressed="${!!c?.stac}">Stacc.</button><button data-e="acc" ${c?.p.length ? '' : 'disabled'} aria-pressed="${!!c?.acc}">Accent</button><button data-e="ten" ${c?.p.length ? '' : 'disabled'} aria-pressed="${!!c?.ten}">Tenuto</button><button data-e="fer" ${c ? '' : 'disabled'} aria-pressed="${!!c?.fer}">Fermata</button><button data-e="del" aria-label="Delete note" ${N.length ? '' : 'disabled'}><svg viewBox="0 0 28 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h16v14H9l-6-7zM13 7l6 6m0-6-6 6"/></svg></button></div>` +
+        `<div class="now"><p id="ed-now" aria-live="polite"></p><button id="ed-back" aria-label="Note before" ${N.length ? '' : 'disabled'}>${CHEVRON}</button><button id="ed-on" aria-label="Note after" ${N.length ? '' : 'disabled'}>${CHEVRON}</button></div>` +
+        `<div class="strip"><svg id="ed" class="art"></svg></div>` +
+        `<div><div class="lab"><h3 class="does">${c ? (sings ? 'This note' : 'This rest') : 'Next note'}</h3>${R ? '' : hintButton('Pitches', 'x')}</div>${R ? '' : hintText('Pitches', 'Tapping and sliding keep to this section’s pitch field. <b>♭ ♮ ♯</b>, <b>Up</b> and <b>Down</b> can take a note outside it.')}<div class="keys">${ds.map(q => `<button data-len="${q[0]}" aria-pressed="${noteEditor.len === q[0]}" aria-label="${q[1]}">${noteIcon(q[0])}</button>`).join('')}${
+          c
+            ? key('dot', 'Dot', noteEditor.dot, c.trip || noteEditor.len < 12 ? 'disabled' : '') +
+              key('trip', 'Triplet', c.trip) +
+              (sings
+                ? key('rest', 'Rest') +
+                  (R === 1 ? '' : key('chord', 'Chord', noteEditor.chord)) +
+                  key('tie', 'Tie', c.tie)
+                : '') +
+              (sings && !R
+                ? key('flat', '♭', c.p[noteEditor.pi]?.ac === -1, 'aria-label="Flat"') +
+                  key('nat', '♮', c.p[noteEditor.pi]?.ac === 0, 'aria-label="Natural"') +
+                  key('sharp', '♯', c.p[noteEditor.pi]?.ac === 1, 'aria-label="Sharp"')
+                : '') +
+              (sings && R !== 1 ? key('up', 'Up') + key('down', 'Down') : '') +
+              (sings ? key('stac', 'Stacc.', c.stac) + key('acc', 'Accent', c.acc) + key('ten', 'Tenuto', c.ten) : '') +
+              key('fer', 'Fermata', c.fer)
+            : ''
+        }</div>` +
+        (c
+          ? `<div class="lab"><span>Everything after it</span>${hintButton('Everything after it', 'x')}</div>${hintText('Everything after it', 'Changing a note leaves the rest of the music where it is. These two move it: <b>Close up</b> takes this one out and brings everything after it earlier. <b>Make room</b> puts a rest before this one and sends everything later.')}<div class="keys two-keys">${key('close', 'Close up')}${key('room', 'Make room')}</div>`
+          : '') +
+        '</div>' +
         (noteEditor.chord && c
-          ? `<p>Tap the staff to add a note to this chord, or tap one of its notes to take it out.</p>`
+          ? `<p>Tap this note to add another to the chord, or tap one of its notes to take it out. Tap <b>Chord</b> again when you’re done.</p>`
           : '') +
         (c?.p.length > 1
           ? `<label>${R ? 'Up and Down change' : 'Sharps, flats, Up and Down change'}</label><div class="pcs">${c.p.map((q, i) => `<button data-pi="${i}" aria-pressed="${i === noteEditor.pi}">${R ? LINE_NAMES[R][Notation.level(q.st, R)] : noteName(Notation.midi(q))}</button>`).join('')}</div>`

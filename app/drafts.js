@@ -252,10 +252,14 @@ const makeDraft = h => {
       sections: [],
       ev: [],
     };
-  const pool =
+  /* A blank page starts on D Dorian, the white notes, unless you choose. Written notes follow the section, so chance would add sharps nobody asked for. */
+  const plain = h.shape === 'blank',
+    pool =
       SCALES[h.scale] ||
-      SCALES[['dorian', 'aeolian', 'lydian', 'mixolydian', 'pentatonic', 'in', 'octatonic'][randomInt(7)]],
-    root = h.root === 'any' ? randomInt(12) : +h.root,
+      SCALES[
+        plain ? 'dorian' : ['dorian', 'aeolian', 'lydian', 'mixolydian', 'pentatonic', 'in', 'octatonic'][randomInt(7)]
+      ],
+    root = h.root !== 'any' ? +h.root : plain ? 2 : randomInt(12),
     sc = pool.map(x => (x + root) % 12);
   const pl = lanes.filter(l => l.kind !== 'voice' && l.kind !== 'tape');
   let sh = SHAPES[h.shape].s;
