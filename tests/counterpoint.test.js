@@ -39,3 +39,18 @@ test('a new part listens to the ones already there', () => {
   const heard = hit([{ id: 'p4', v: base.v }]), deaf = hit([]); assert.ok(heard < deaf, `${heard} and ${deaf}`);
 });
 test('nothing to write is nothing', () => { assert.deepEqual(ask('z8', 'p2', { p4: 'bass' }).got, []); assert.deepEqual(ask('D8', 'p2', { p4: 'none' }).got, []); assert.ok(ask('D4 F4', 'p2', { p4: 'bass', p1: 'echo' }).got); });
+/* a line that bends the mode: C♯, B♭, E♭ and F♮ in A Dorian */
+const BENT = 'A3 B c B | A2 e3 d | ^c A ^F2 z D | A3 B c B | _B/ c/ d/ _e/ f3 =e | _e3 d c G | A4 z2 | A2 a2 A2 | g4 A2 | f2 A2 e2 | c3 B G2 | A B c A B c | e2 a3 g | f d _B3 G | A4', DORIAN = { pcs: [2, 4, 7, 9, 11, 0, 6], home: 9, mt: N.meter('3/4') };
+test('a line with notes from outside the mode is still echoed, and for most of its length', () => {
+  let exact = 0, all = 0; for (let s = 1; s < 5; s++) { const { got, lead } = ask(BENT, 'p1', { p2: 'counter', p3: 'echo', p4: 'bass' }, DORIAN, s); assert.equal(got.length, 3);
+    for (const v of got) { assert.equal(v.parts.length, 3); const p = v.parts.find(q => q.job === 'echo'); assert.ok(p.note.follows >= 9, `follows ${p.note.follows}`); assert.equal(p.note.late % 72, 0); // on the beat it was on
+      if (p.note.by % 7 === 0) { const oct = p.note.by / 7 * 12; for (const n of C.sung(lead).slice(0, 24)) { all++; if (C.sung(p.v).some(q => q.t === n.t + p.note.late && q.m === n.m + oct)) exact++; } } } }
+  assert.ok(all && exact / all > .7, `${exact} of ${all}`);
+});
+test('no part plays the plain note against a bent one', () => {
+  const ALTERED = { 73: 0, 70: 11, 75: 4, 77: 6 }; for (let s = 1; s < 5; s++) { const { got, lead } = ask(BENT, 'p1', { p2: 'counter', p3: 'echo', p4: 'bass' }, DORIAN, s); for (const v of got) for (const p of v.parts) for (const n of C.sung(lead)) if (ALTERED[n.m] !== undefined) for (const q of C.sung(p.v)) if (q.t < n.t + n.len && n.t < q.t + q.len) assert.notEqual(q.m % 12, ALTERED[n.m], `${p.job} at ${n.t}`); }
+});
+test('an echo that will not go in becomes a counterline, and says so', () => {
+  const { got } = ask('D4 a4 | D4 a4 | D4 a4 | D8', 'p2', { p1: 'echo' }); for (const v of got) assert.ok(v.parts[0].note);
+  const mt = M4, lead = C.line(N.parse('D4 a4 | D4 a4 | D8')), o = { lead, leadId: 'p2', order, parts: [{ id: 'p1', lo: 67, hi: 74, job: 'echo' }], mt, pcs: DARK, home: 2, busy: 1, clash: 1, cads: C.cadences(lead, mt, { pcs: DARK, home: 2 }) }; for (const v of C.write(o, dice())) { assert.equal(v.parts[0].note.instead, 'counter'); assert.ok(C.sung(v.parts[0].v).length); }
+});

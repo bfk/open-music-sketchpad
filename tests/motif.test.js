@@ -87,6 +87,6 @@ test('nothing is offered where nothing fits', () => {
   assert.deepEqual(Motif.loops({ motif, pcs: DARK, home: 2, lane, quarters: 3 }), []); assert.deepEqual(make({ lane: { lo: 60, hi: 63 } }), []);
 });
 test('the format holds a motif, a home note and a style, and none of them is needed', () => {
-  const p = T.read(T.find()[0]); p.motif = motif; p.sections[0].home = p.sections[0].pcs[0]; p.sections[0].style = 'pattern'; assert.deepEqual(Format.problems(p), []); assert.deepEqual(JSON.parse(Format.text(p)).motif, motif);
+  const p = T.read(T.find().find(f => f.file.includes('goosebumps'))); p.motif = motif; p.sections[0].home = p.sections[0].pcs[0]; p.sections[0].style = 'pattern'; assert.deepEqual(Format.problems(p), []); assert.deepEqual(JSON.parse(Format.text(p)).motif, motif);
   p.sections[0].home = [...Array(12).keys()].find(k => !p.sections[0].pcs.includes(k)); p.sections[1].style = 'jazz'; p.motif = {}; assert.equal(Format.problems(p).length, 3);
 });
