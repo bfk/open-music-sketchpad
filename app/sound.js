@@ -421,6 +421,7 @@ document.addEventListener('keydown', e => {
     const rest = document.querySelector('#side [data-e=rest]'); // with a note selected, the note goes and not the whole staff
     rest ? rest.click() : deleteSelected();
   } else if (e.key === 'Escape') {
+    if ($('ed') && noteEditor.i >= 0) return deselectNote(); // a note first, and then the staff it's on
     setTool('select');
     selected = null;
     redraw();

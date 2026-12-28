@@ -39,3 +39,6 @@ test('whatever is done, the measures still add up', () => {
       if (P.length(n) > mt.bar * 6) n = [];
     } }
 });
+test('dotted notes are placed on beats, not on multiples of themselves', () => {
+  assert.equal(P.find([], 50, 36, M).t, 48); assert.equal(P.find([], 30, 18, M).t, 24); assert.equal(P.find([], 80, 72, M).t, 72); const J = N.meter('6/8'); assert.equal(P.find([], 40, 36, J).t, 36); assert.equal(P.find([], 70, 36, J).t, 36);
+});

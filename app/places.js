@@ -71,6 +71,9 @@
     return { notes: [...before, ...left, ...add, ...right, ...after], i: before.length + left.length, covered };
   };
 
+  /* How finely a note of some length can be placed: on its own kind of note, up to the beat. The dot doesn't count, except where beats are dotted. */
+  const grid = (len, mt) =>
+    len >= 36 && mt.beats[0] === 36 ? 36 : Math.min(24, [72, 36, 18].includes(len) ? len / 1.5 : len);
   /* What a tap at a tick means: {i} for the note there, or {t, len} for a place in a rest where a note of this length can go.
      It never lands on a note, and is cut short to fit before the next one. In a triplet, a rest is a place already. */
   const find = (n, tick, len, mt) => {
@@ -86,9 +89,9 @@
         b = at[j];
         break;
       }
-    const grid = Math.min(24, len),
+    const step = grid(len, mt),
       bar = Math.floor(tick / mt.bar) * mt.bar,
-      t = Math.max(a, bar + Math.floor((tick - bar) / grid) * grid);
+      t = Math.max(a, bar + Math.floor((tick - bar) / step) * step);
     return { t, len: Math.min(len, b - t) };
   };
 
@@ -170,6 +173,7 @@
     rests,
     triplet,
     put,
+    grid,
     find,
     resize,
     silence,

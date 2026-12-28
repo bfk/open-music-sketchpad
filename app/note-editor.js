@@ -22,7 +22,7 @@ const describeNote = (e, q, t, R) => {
   return `<b>${what}</b> <span>${describeLength(q.len, q.trip).replace(q.p.length ? '' : / note$/, '')}${isFree(e) ? '' : `, measure ${Math.floor(t / M.bar) + 1}, beat ${beat}`}</span>`;
 };
 const tapHint = () =>
-  `<span>Tap a rest to put ${noteEditor.len === 12 ? 'an' : 'a'} ${describeLength(noteEditor.len)} there. Tap a note to change it.</span>`;
+  `<span>Tap a rest to put ${nextLength() === 12 ? 'an' : 'a'} ${describeLength(nextLength())} there. Tap a note to change it.</span>`;
 /* The length buttons show the note that's selected, and the next one starts out the same */
 const matchLength = q => {
   if (!q) return;
@@ -30,6 +30,42 @@ const matchLength = q => {
   noteEditor.dot = [72, 36, 18].includes(nom);
   noteEditor.len = noteEditor.dot ? nom / 1.5 : LENGTH_NAMES[nom] ? nom : noteEditor.len;
 };
+
+const nextLength = () => noteEditor.len * (noteEditor.dot ? 1.5 : 1);
+/* Let go of the note, so that the length buttons are about the next one */
+const deselectNote = () => {
+  noteEditor.i = -1;
+  noteEditor.pi = 0;
+  noteEditor.chord = false;
+  const a = $('side'),
+    y = a.scrollTop;
+  showPanel();
+  a.scrollTop = y;
+};
+/* Touching anywhere that isn't a control does that. A scroll or a drag doesn't count, and nor does drawing with a tool. */
+const CONTROLS =
+  'button,input,select,textarea,label,summary,a,dialog,video,#ed,#seek,[data-id],[data-sec],[data-pulse],[data-rs],[data-lane]';
+{
+  let from = null;
+  document.addEventListener(
+    'pointerdown',
+    x => {
+      const blank = $('ed') && noteEditor.i >= 0 && tool === 'select' && !x.button && !x.target.closest(CONTROLS);
+      from = blank ? { id: x.pointerId, x: x.clientX, y: x.clientY } : null;
+    },
+    true,
+  );
+  document.addEventListener(
+    'pointerup',
+    x => {
+      if (from?.id !== x.pointerId || Math.hypot(x.clientX - from.x, x.clientY - from.y) > 8) return;
+      from = null;
+      lastMadeAt = performance.now(); // the same tap on the score would close the panel too
+      setTimeout(() => $('ed') && deselectNote(), 20); // after its click, which mustn't land on a button that has just moved there
+    },
+    true,
+  );
+}
 
 const showNoteEditor = E => {
   const v = $('ed'),
@@ -51,7 +87,7 @@ const showNoteEditor = E => {
     fill = Math.max(e.fill, Math.floor(used / M) + 1),
     free = isFree(e),
     /* steady spacing, so that a place in the measure is always the same distance along. Short notes make everything wider. */
-    perTick = clamp(40 / Math.min(noteEditor.len, ...N.filter(q => q.p.length).map(q => q.len)), 2.6, 10),
+    perTick = clamp(40 / Math.min(nextLength(), ...N.filter(q => q.p.length).map(q => q.len)), 2.6, 10),
     wide = M * perTick + pad,
     along = q => Math.floor(q / M + 1e-6) * wide + pad + (q - Math.floor(q / M + 1e-6) * M) * perTick,
     X = q => x0 + along(q),
@@ -174,7 +210,7 @@ const showNoteEditor = E => {
     let { hit } = press;
     if (hit.i === undefined) {
       // a new note goes to whichever rest the finger is over, and waits at the last one while it's over a note
-      const over = along ? Places.find(N, tickAt(fromX + along), noteEditor.len, mt) : hit;
+      const over = along ? Places.find(N, tickAt(fromX + along), nextLength(), mt) : hit;
       if (over.i === undefined) press.last = over;
       hit = press.last || hit;
 
@@ -221,7 +257,7 @@ const showNoteEditor = E => {
       empty = Places.vacate(n, hit.i, mt);
     if (!along) press.last = null;
     else if (!q.trip) {
-      const cell = Math.min(24, q.len) * perTick,
+      const cell = Places.grid(q.len, mt) * perTick,
         f = Places.find(empty, tickAt(X(at) + along - left + cell / 2), q.len, mt);
       if (f.i === undefined && f.len === q.len) press.last = f;
     }
@@ -233,8 +269,9 @@ const showNoteEditor = E => {
     if (x.button || press) return;
     const b = v.getBoundingClientRect(),
       y = x.clientY - b.top,
-      px = x.clientX - b.left,
-      hit = Places.find(N, tickAt(px), noteEditor.len, mt),
+      px = x.clientX - b.left;
+    if (px < x0 + 6) return noteEditor.i >= 0 && deselectNote(); // the clef is empty space too
+    const hit = Places.find(N, tickAt(px), nextLength(), mt),
       p = N[hit.i]?.p || [],
       pi = Math.max(
         0,
@@ -287,7 +324,10 @@ const showNoteEditor = E => {
       return;
     }
     const k = b.dataset.e;
-    if (!it) return;
+    if (!it) {
+      if (k === 'dot') noteEditor.dot = !noteEditor.dot;
+      return redo();
+    }
     if (k === 'dot')
       return change(Places.resize(copy(), i, noteEditor.dot ? noteEditor.len : noteEditor.len * 1.5, mt));
     if (k === 'trip') return change(Places.turnTriplet(copy(), i, noteEditor.len, mt));
