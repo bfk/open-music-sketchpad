@@ -1,5 +1,5 @@
 /* Writing the other parts against a staff, in that staff's settings. counterpoint.js does the work; nothing goes into the score until you choose it. */
-const counterOptions = { busy: 1, clash: 1, jobs: {}, cads: {} };
+const counterOptions = { busy: 1, clash: 1, follow: true, jobs: {}, cads: {} };
 let counterIdeas = null; // {id, abc, list}: what was offered last, and for which notes
 
 const blankStaff = e => e.type === 'staff' && !parsedStaff(e).n.some(n => n.p.length);
@@ -59,6 +59,7 @@ const writeAgainst = e => {
     cads: cadencesOf(e, s),
     busy: counterOptions.busy,
     clash: counterOptions.clash,
+    follow: counterOptions.follow,
   }).map(q => ({
     parts: [...q.parts].sort((a, b) => visibleIndex(a.id) - visibleIndex(b.id)),
     ev: q.parts.map(p =>
@@ -70,7 +71,7 @@ const writeAgainst = e => {
         d: e.d,
         meter: e.meter,
         bars: e.bars,
-        abc: Notation.write(Counterpoint.notes(p.v, s.pcs), meterOf(e).bar),
+        abc: Notation.write(Counterpoint.notes(p.v, s.pcs, leadOf(e)), meterOf(e).bar),
       }),
     ),
   }));
@@ -117,6 +118,17 @@ const tellPart = (p, e, lead) => {
   return `<li><b>${esc(partById(p.id).name)}</b> ${what}. ${c.together} of its ${c.notes} notes start with yours.</li>`;
 };
 
+/* the likeliest chord, and any other with a fair claim */
+const tellReadings = ({ readings }, pcs, lead) =>
+  readings
+    .filter((q, i) => !i || (q.w > readings[0].w * 0.45 && q.root !== readings[0].root))
+    .slice(0, 2)
+    .map(q => {
+      const [z] = Counterpoint.notes([{ m: 60 + q.root, len: 24 }], pcs, lead)[0].p; // spelled as the line spells it
+      return `${'CDEFGAB'[((z.st % 7) + 7) % 7]}${{ 1: '♯', '-1': '♭' }[z.ac] || ''} ${q.kind}`;
+    })
+    .join(' or ');
+
 const counterFold = e => {
   const { s } = sectionAt(e.t, e.lane),
     { free, taken } = otherParts(e),
@@ -135,6 +147,7 @@ const counterFold = e => {
               ? 'Give at least one part a job.'
               : '',
     cads = has && free.length && s.home !== undefined ? cadencesOf(e, s) : [],
+    away = has && free.length && s.home !== undefined ? Counterpoint.excursions(lead, s.pcs, meterOf(e)) : [],
     list = counterIdeas?.id === e.id && counterIdeas.abc === e.abc && !missing ? counterIdeas.list : [];
   return fold(
     'i-parts',
@@ -203,7 +216,20 @@ const counterFold = e => {
               [2, 'Many'],
             ],
             'How freely the parts may rub against each other. Clashes are mostly reached and left by step, whichever you choose.',
-          )
+          ) +
+          (away.length
+            ? pickField(
+                'c-follow',
+                'Where your line leaves the mode',
+                counterOptions.follow ? 'follow' : 'stay',
+                [
+                  ['follow', 'Go with it'],
+                  ['stay', 'Stay in the mode'],
+                ],
+                '<b>Go with it</b> lets the parts use your altered notes in those measures, and the bass commits only as far as your line does. If your line could be two chords, it keeps to notes they share, holds, or rests. <b>Stay in the mode</b> keeps them to the section’s pitches.',
+              ) +
+              `<p class="tip">${away.map(x => `Measure ${x.t / meterOf(e).bar + 1}${x.readings.length ? `: ${tellReadings(x, s.pcs, lead)}` : ''}`).join('. ')}.</p>`
+            : '')
         : '') +
       (free.length
         ? `<div class="acts"><button id="c-go" class="go" ${missing ? 'disabled' : ''}>${list.length ? 'Show others' : 'Show versions'}</button></div>`
@@ -244,6 +270,7 @@ const bindCounter = E => {
     };
   if (!$('c-go')) return;
   $('c-busy').addEventListener('change', x => again(() => (counterOptions.busy = +x.target.value)));
+  $('c-follow')?.addEventListener('change', x => again(() => (counterOptions.follow = x.target.value === 'follow')));
   $('c-clash').addEventListener('change', x => again(() => (counterOptions.clash = +x.target.value)));
   $('c-go').onclick = () => {
     const e = E(),

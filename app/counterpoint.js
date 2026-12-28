@@ -174,6 +174,22 @@
     }
     return out;
   };
+  /* Where the lead hasn't said what the harmony is, a bass sometimes says nothing new: it holds what it had, or rests */
+  const undecided = (v, away, mt, r) => {
+    let out = v;
+    for (const x of away) {
+      const doubt = Math.max(0, 1 - x.clear / 0.7),
+        roll = r();
+      if (!x.t) continue;
+      const first = out.find(n => n.t === x.t),
+        prev = out.find(n => n.t + n.len === x.t);
+      if (!first || !prev) continue;
+      if (roll < doubt * 0.5 && prev.m !== null)
+        out = out.filter(n => n !== first).map(n => (n === prev ? { ...n, len: n.len + first.len } : n));
+      else if (roll < doubt * 0.7) out = out.map(n => (n === first ? { ...n, m: null } : n));
+    }
+    return out;
+  };
   /* make sure a note starts at a place */
   const arrive = (v, t) => {
     if (
@@ -194,7 +210,7 @@
       ic = d % 12;
     if (sparse) return [0, 2.6, 0.7, 0, 0, 0, 1.8, 0, 0, 0, 0.5, 2.2][ic];
     if (ic === 5) return Math.min(a, b) === lowest ? 0.9 : 0;
-    return [0, 3.4, 1.7, 0, 0, 0, 2.2, 0, 0, 0, 1.4, 2.8][ic];
+    return [0, 3.4, 1.7, 0, 0, 0, 2.2, 0, 0, 0, 0.8, 2.1][ic]; // sevenths are gentler than seconds and ninths, which want resolving
   };
 
   /* Choose pitches for a rhythm, by keeping the best few dozen ways of getting to each note.
@@ -206,13 +222,16 @@
       care = [1.5, 1, 0.45][o.clash],
       settled = restful(pcs, home),
       slots = o.slots.filter(n => n.m !== null),
-      ladder = [],
       bent = o.bent || [],
       mid = (lane.lo + lane.hi) / 2 + (bass ? -2 : 0),
       wide = (lane.hi - lane.lo) / 2;
     if (!slots.length) return { v: o.slots, cost: 0 };
-    for (let m = lane.lo; m <= lane.hi; m++) if (pcs.includes(m % 12)) ladder.push(m);
-    let beam = [{ cost: 0, m: null, a: null, b: null, hi: -1, lo: 999, owed: 0, up: null }];
+    const rungs = scale => {
+      const a = [];
+      for (let m = lane.lo; m <= lane.hi; m++) if (scale.includes(m % 12)) a.push(m);
+      return a;
+    };
+    let beam = [{ cost: 0, m: null, a: null, b: null, hi: -1, lo: 999, owed: 0, held: 0, up: null }];
     slots.forEach((n, k) => {
       const before = slots[k - 1],
         gap = before && before.t + before.len < n.t,
@@ -226,12 +245,17 @@
         was = before ? others.map(q => at(q.v, before.t + before.len - 1)?.m ?? null) : null,
         cad = cads.find(c => c.how !== 'pass' && n.t <= c.t && end > c.t),
         lands = cad && n.t === cad.t,
-        next = [];
-      /* an echo's note may move by a step where it doesn't fit, unless it's one of the first few */
+        next = [],
+        away = (o.away || []).find(x => n.t >= x.t && n.t < x.end),
+        ladder = rungs(away ? away.at(n.t) : pcs);
+      /* an echo's note may move by a step where it doesn't fit, unless it's one of the first few. Even those give way to a note the lead has altered. */
       const near =
         n.fix === undefined
           ? ladder
-          : [n.fix, ladder.findLast(m => m < n.fix), ladder.find(m => m > n.fix)].slice(0, n.sure ? 1 : 3);
+          : [n.fix, ladder.findLast(m => m < n.fix), ladder.find(m => m > n.fix)].slice(
+              0,
+              n.sure && !bent.some(b => b.not === n.fix % 12 && n.t < b.end && b.t < end) ? 1 : 3,
+            );
       for (const p of near) {
         if (p === undefined) continue;
         // what this pitch costs whatever came before it
@@ -240,8 +264,13 @@
             low = Math.min(p, ...all);
           return all.reduce((s, x) => s + rub(p, x, low, sparse), 0) * care;
         });
+        let hung = 0; // what a note held over from before costs when the others move under it
         let c = n.fix === undefined || p === n.fix ? 0 : 2.4;
-        for (let i = 1; i < rubs.length; i++) c += rubs[i] * (0.25 + 0.3 * weight(times[i], mt));
+        for (let i = 1; i < rubs.length; i++) {
+          const x = rubs[i] * (0.25 + 0.3 * weight(times[i], mt));
+          c += x;
+          if (weight(times[i], mt) >= 0.5) hung += x;
+        }
         others.forEach((q, i) => {
           const x = heard[0][i];
           if (x === null) return;
@@ -251,6 +280,19 @@
         });
         if (w >= 0.8 && heard[0].some(x => x !== null && x % 12 === p % 12) && !lands) c += 0.5; // a new pitch says more than a doubled one
         c += 0.7 * ((p - mid) / wide) ** 2;
+        // away from the mode, each pitch is worth what it would be under every likely chord. So a clear line gets a clear bass, and an
+        // unclear one gets notes that the likely chords share, and nobody settles it.
+        if (away?.readings.length && n.fix === undefined) {
+          const sure = away.clear ** 2;
+          c +=
+            away.readings.reduce((x, q) => {
+              const i = q.pcs.indexOf(p % 12);
+              return (
+                x + q.w * (bass ? [1.4, -0.2 - 1.3 * sure, -0.2, 0.2 + 1.1 * sure, 0.5][i + 1] : i < 0 ? 0.5 : -0.3)
+              );
+            }, 0) *
+            (0.4 + 0.6 * w);
+        }
         // where the lead bends a note, the unbent one is wrong beside it, and odd in the same measure
         for (const b of bent)
           if (p % 12 === b.not) {
@@ -303,7 +345,7 @@
             // a clash is easy to sing into and out of by step
             x += rubs[0] * (0.4 + 0.8 * w) * (a === 0 ? 0.8 : a <= 2 ? 0.45 : 1.35);
             if (s.owed && !(a && a <= 2)) x += Math.min(2.6, s.owed);
-            else if (s.owed && d < 0) x -= 0.3;
+            else if (s.owed && d < 0) x -= 0.3 + 0.8 * s.held; // a suspension, resolved: most of its cost comes back
             // against each of the others
             others.forEach((q, i) => {
               const y = heard[0][i],
@@ -329,7 +371,8 @@
             b: s.a,
             hi,
             lo,
-            owed: rubs.at(-1) > 0.8 ? rubs.at(-1) : 0,
+            owed: rubs.at(-1) > 0.7 ? rubs.at(-1) : 0,
+            held: hung,
             up: s,
           });
         }
@@ -359,6 +402,82 @@
         not: mod(N.midi({ st: n.st, ac: on[mod(n.st, 7)] }), 12),
         by: n.m - N.midi({ st: n.st, ac: on[mod(n.st, 7)] }),
       }));
+  };
+  /* The chords a measure of the lead could be. Triads and sevenths: anything further is a line on its way somewhere, not a chord.
+     A reading is as good as the share of the measure it explains, with something for its root being heard, and something off for a seventh,
+     so that a seventh has to be sung to count. Each is {root, kind, pcs, w}, best first, and the w add up to 1.
+     clear is how far ahead the best root is of any other, 0 to 1. Near 0, the line hasn't said. */
+  const KINDS = [
+    ['major', [0, 4, 7]],
+    ['minor', [0, 3, 7]],
+    ['diminished', [0, 3, 6]],
+    ['major 7', [0, 4, 7, 11]],
+    ['7', [0, 4, 7, 10]],
+    ['minor 7', [0, 3, 7, 10]],
+    ['half-diminished 7', [0, 3, 6, 10]],
+    ['diminished 7', [0, 3, 6, 9]],
+  ];
+  const read = (here, from, end, bent, scale, mt) => {
+    const heard = Array(12).fill(0);
+    for (const n of here) {
+      const len = Math.min(end, n.t + n.len) - Math.max(from, n.t);
+      // what lands on the downbeat says more than its length, and short notes off the beat say less
+      heard[n.m % 12] += n.t === from ? len + mt.bar / 8 : len * (weight(n.t, mt) < 0.5 && len <= 12 ? 0.5 : 1);
+    }
+    const total = heard.reduce((a, b) => a + b, 0),
+      all = [];
+    for (const root of scale)
+      for (const [kind, shape] of KINDS) {
+        const pcs = shape.map(x => (root + x) % 12);
+        if (!pcs.every(p => scale.has(p))) continue;
+        const s =
+          pcs.reduce((x, p) => x + heard[p], 0) / total +
+          (heard[root] / total) * 0.15 +
+          bent.filter(p => pcs.includes(p)).length * 0.05 +
+          (bent.includes(root) ? 0.05 : 0) -
+          (pcs.length > 3 ? (heard[pcs[3]] ? 0.1 : 0.25) : kind === 'diminished' ? 0.15 : 0); // more often the top of a seventh chord
+        all.push({ root, kind, pcs, s });
+      }
+    if (!all.length) return { readings: [], clear: 0 };
+    all.sort((a, b) => b.s - a.s);
+    const sum = all.reduce((x, q) => x + Math.exp((q.s - all[0].s) / 0.08), 0),
+      readings = all.map(({ s, ...q }) => ({ ...q, w: Math.exp((s - all[0].s) / 0.08) / sum })).filter(q => q.w > 0.03),
+      roots = Array(12).fill(0);
+    for (const q of readings) roots[q.root] += q.w;
+    const [first, second] = [...roots].sort((a, b) => b - a);
+    return { readings, clear: first - second };
+  };
+  /* Where the lead goes when it leaves the mode. Each measure with a bent note has a scale of its own: the section's, with the lead's
+     version of any letter it has changed, there or in the measures next to it that bend too. A list of {t, end, bent, at, readings, clear},
+     where at(t) is the scale at a place, and the last two are from read. */
+  const excursions = (lead, pcs, mt) => {
+    const on = N.lettering(pcs),
+      off = bends(lead, pcs),
+      v = sung(lead).filter(n => n.st !== undefined),
+      bars = [...new Set(off.map(b => Math.floor(b.t / mt.bar)))].sort((a, b) => a - b);
+    return bars.map(k => {
+      let a = k,
+        b = k;
+      while (bars.includes(a - 1)) a--;
+      while (bars.includes(b + 1)) b++;
+      const near = v.filter(n => n.t >= a * mt.bar && n.t < (b + 1) * mt.bar);
+      const scaleAt = t =>
+        on
+          .map((ac, letter) => {
+            // the nearest place the lead uses this letter decides which version it is
+            const said = near.filter(n => mod(n.st, 7) === letter),
+              far = n => (n.t > t ? n.t - t : Math.max(0, t - n.t - n.len + 1));
+            if (!said.length) return ac === null ? null : mod(N.midi({ st: letter, ac }), 12);
+            return said.reduce((x, n) => (far(n) < far(x) ? n : x)).m % 12;
+          })
+          .filter(p => p !== null);
+      const from = k * mt.bar,
+        end = from + mt.bar,
+        here = v.filter(n => n.t < end && n.t + n.len > from),
+        bent = [...new Set(off.filter(z => z.t >= from && z.t < end).map(z => mod(z.not + z.by, 12)))],
+        all = new Set([from, from + mt.bar / 2].flatMap(scaleAt));
+      return { t: from, end, bent, at: scaleAt, ...read(here, from, end, bent, all, mt) };
+    });
   };
   /* The lead's phrases, as places to start echoing from: the opening, after each cadence, and at least every four measures */
   const phrases = (lead, cads, end, mt) => {
@@ -441,7 +560,8 @@
     let slots,
       note = null;
     if (job === 'together') slots = lead.map(({ fix, st, ...n }) => ({ ...n, m: n.m === null ? null : 0 }));
-    else if (job === 'bass') slots = finish(cads.reduce((v, c) => arrive(v, c.t), slowly(cads, end, mt, busy, r)));
+    else if (job === 'bass')
+      slots = finish(cads.reduce((v, c) => arrive(v, c.t), undecided(slowly(cads, end, mt, busy, r), o.away, mt, r)));
     else if (job === 'echo') {
       const starts = phrases(lead, cads, end, mt),
         voices = others.map(q => q.v);
@@ -484,11 +604,15 @@
   };
 
   /* Several versions of all the parts asked for, best first.
-     o: lead, others: lines already there [{id, v}], parts [{id, lo, hi, job}] from the top down with every part's id in order, mt, pcs, home, cads, busy, clash.
+     o: lead, others: lines already there [{id, v}], parts [{id, lo, hi, job}] from the top down with every part's id in order, mt, pcs, home, cads, busy, clash, and follow: false to keep the parts in the mode when the lead leaves it.
      Each version is {cost, parts: [{id, job, v, note}]}. */
   const ORDER = ['bass', 'echo', 'counter', 'together'];
   const write = (o0, r = Math.random, tries = 10, want = 3) => {
-    const o = { ...o0, bent: bends(o0.lead, o0.pcs) },
+    const o = {
+        ...o0,
+        bent: bends(o0.lead, o0.pcs),
+        away: o0.follow === false ? [] : excursions(o0.lead, o0.pcs, o0.mt),
+      },
       end = Math.max(...o.lead.map(n => n.t + n.len)),
       row = id => o.order.indexOf(id),
       todo = o.parts.filter(p => ORDER.includes(p.job)).sort((a, b) => ORDER.indexOf(a.job) - ORDER.indexOf(b.job)),
@@ -564,10 +688,16 @@
   };
 
   /* a line as written notes, spelled for the section */
-  const notes = (v, pcs) => {
-    const on = N.lettering(pcs);
+  const notes = (v, pcs, lead = []) => {
+    const on = N.lettering(pcs),
+      said = sung(lead).filter(n => n.st !== undefined && !pcs.includes(n.m % 12)); // spelled as the lead spells it
     const spell = m => {
-      const p = N.plain(m);
+      const p = N.plain(m),
+        as = said.find(n => (n.m - m) % 12 === 0);
+      if (as) {
+        const st = as.st + ((m - as.m) / 12) * 7;
+        return { st, ac: m - N.midi({ st, ac: 0 }) };
+      }
       for (const st of [p.st, p.st - 1, p.st + 1]) {
         const z = { st, ac: on[mod(st, 7)] };
         if (z.ac !== null && N.midi(z) === m) return z;
@@ -577,7 +707,7 @@
     return v.map(n => ({ p: n.m === null ? [] : [spell(n.m)], len: n.len, ...(n.trip ? { trip: n.trip } : {}) }));
   };
 
-  const api = { JOBS, line, sung, at, weight, cadences, restful, slice, write, compare, notes, rub };
+  const api = { JOBS, line, sung, at, weight, excursions, KINDS, cadences, restful, slice, write, compare, notes, rub };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Counterpoint = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -25,3 +25,7 @@ test('it says what it needs first', async () => {
 test('every part given a job is written or accounted for, and says what it is', async () => {
   const p = await start({ abc: 'A3 B ^c B | F2 e3 d ^F2 | D4 A4 | G2 A2 _B4 | A4 G4 | D8' }); await p.click('#c-go'); const said = await p.ask("[...document.querySelectorAll('#side .offer ul')].map(u=>u.innerText)"); assert.equal(said.length, 3); for (const t of said) { for (const n of ['Part 1', 'Part 3', 'Part 4']) assert.match(t, new RegExp(n)); assert.match(t, /echo, .* later, following \d+ of your 6 measures|couldn’t echo/); } await p.fine(); await p.close();
 });
+test('it says where the line leaves the mode, and the parts can stay', async () => {
+  let p = await start(); assert.equal(await p.see('#c-follow'), null); await p.close(); p = await start({ abc: 'D4 A4 | F4 E4 | =B4 ^c4 | d8 | A4 G4 | D8' }); assert.match(await p.see('#i-parts'), /leaves the mode/i); assert.match(await p.see('#i-parts'), /Measure 2.*Measure 3/s); await p.click('#c-follow [value=stay]'); assert.equal(await p.ask('counterOptions.follow'), false); await p.choose('#c-job-p1', 'none'); await p.choose('#c-job-p3', 'none'); await p.click('#c-go');
+  assert.ok(await p.ask("counterIdeas.list.every(q=>q.parts.every(x=>Counterpoint.sung(x.v).every(n=>[2,3,5,7,9,10,0].includes(n.m%12))))")); await p.fine(); await p.close();
+});
