@@ -132,7 +132,9 @@ A motif is a few notes that the whole piece can share. You write it, and the app
 | **Ending** | **Arrive** comes home. **Dodge, then arrive** turns away first. **Leave open** stops one step from home | Stops |
 | **The four** | Builds up, Climbs, Answers, Threes | One note turns, Slips, Fills in, Threes |
 
-**Threes** spaces the motif's notes three eighths apart, so they pull against the beat. 
+Rests are part of the motif, including one at the start, and so is its rhythm. A phrase sometimes keeps the rhythm and changes the tune.
+
+**Threes** spaces the motif's notes and rests three eighths apart, so they pull against the beat. 
 
 A pattern needs a pulse. A phrase doesn't: without one it's written in free time.
 

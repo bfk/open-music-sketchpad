@@ -15,7 +15,8 @@ test('a motif keeps its notes where it can, and its shape where it cannot', () =
 });
 test('a motif that will not do is explained', () => {
   assert.equal(Motif.problem(motif), ''); assert.match(Motif.problem({ abc: 'D4', home: 2 }), /two notes/); assert.match(Motif.problem({ abc: 'ABcd'.repeat(5), home: 2 }), /16/); assert.match(Motif.problem({ abc: 'D4 H2 E', home: 2 }), /H/);
-  assert.deepEqual(Motif.read({ abc: 'z2 D2- D2 [CEG]2' }).map(n => [n.m, n.len]), [[62, 48], [67, 24]]);
+  assert.deepEqual(Motif.read({ abc: 'z2 D2- D2 [CEG]2' }).map(n => [n.m, n.len]), [[null, 24], [62, 48], [67, 24]]);
+  assert.deepEqual(Motif.read({ abc: 'z8 z8 z2 D2 E4' }).map(n => [n.m, n.len])[0], [null, 24]); // empty measures before it starts aren't part of it
 });
 test('phrases fill their measures, stay in the part and the field, and differ', () => {
   for (const pcs of [DARK, AIR, [2, 7, 9, 0]]) for (const ending of ['arrive', 'dodge', 'open']) for (const change of [0, 1, 2]) {
@@ -57,6 +58,16 @@ test('patterns repeat exactly, change one note at a time, and start on beats', (
     }
     assert.ok(a[0].list[0].long > a[0].list.at(-1).long);
   }
+});
+test('rests are part of the motif', () => {
+  const quiet = q => q.notes.filter(n => n.m === null).reduce((a, n) => a + n.len, 0) / q.notes.reduce((a, n) => a + n.len, 0), shape = a => a.map(n => (n.m === null ? 'z' : 'n') + n.len).join(' ');
+  for (const abc of ['z2 D2 F2 _E2', 'D2 z2 F _E z2', 'D z F2 z2 _E2', 'z D z F _E2']) {
+    const m = { abc, home: 2 }, rhythm = shape(Motif.read(m));
+    for (const q of make({ motif: m })) { assert.ok(quiet(q) > .1, q.abc); assert.ok(shape(q.notes).includes(rhythm), `${q.name}: ${q.abc}`); }
+    const loops = Motif.loops({ motif: m, pcs: DARK, home: 2, lane, quarters: 80 }, dice()); assert.equal(loops[0].list[0].on.includes(0), !abc.startsWith('z'));
+    for (const q of loops) assert.ok(q.list[0].on.length < q.list[0].steps);
+  }
+  const s = [0, 1, 0, 1, 0, 1, 0]; assert.ok(Motif.surprise(s, [24, 24, 24, 24, 24, 96]).at(-1) > Motif.surprise(s, Array(6).fill(24)).at(-1)); // a late note is a surprise, even the right one
 });
 test('nothing is offered where nothing fits', () => {
   assert.deepEqual(Motif.loops({ motif, pcs: DARK, home: 2, lane, quarters: 3 }), []); assert.deepEqual(make({ lane: { lo: 60, hi: 63 } }), []);

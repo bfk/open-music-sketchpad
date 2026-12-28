@@ -6,7 +6,8 @@
   const mod = (a, n) => ((a % n) + n) % n;
   const LONGEST = 16; // notes. More than that is a tune already
 
-  /* The motif's text to notes: {m: pitch or null for a rest, len in ticks}. A chord counts as its top note, and ties are joined. */
+  /* The motif's text to notes: {m: pitch or null for a rest, len in ticks}. A chord counts as its top note, and ties are joined.
+     Rests are part of it, at the start too, apart from whole empty measures before it begins. */
   const read = q => {
     const M = N.meter(q?.meter || '4/4') || N.meter('4/4'),
       out = [];
@@ -16,9 +17,12 @@
       const top = n.p.at(-1),
         m = top ? N.midi(top) : null;
       if (tied && out.at(-1).m === m) out.at(-1).len += n.len;
-      else if (m !== null || out.length) out.push({ m, len: n.len });
+      else out.push({ m, len: n.len });
       tied = !!n.tie;
     }
+    const first = out.findIndex(n => n.m !== null),
+      wait = out.splice(0, Math.max(0, first)).reduce((a, n) => a + n.len, 0) % M.bar;
+    if (wait) out.unshift({ m: null, len: wait });
     out.bad = src.bad;
     return out;
   };
@@ -74,23 +78,31 @@
     },
     head = (g, q) => {
       let c = 0;
-      return g.filter(n => (n.k === null ? c < q && c > 0 : ++c <= q));
+      return g.filter(n => (n.k === null ? c < q : ++c <= q));
     },
     tail = (g, q) => {
       const c = sung(g).length;
       let i = 0;
       return g.filter(n => (n.k !== null && i++, i > c - q));
     },
-    /* every note three eighths long, so that it runs across the beat */
-    threes = g => sung(g).map(n => ({ k: n.k, len: 36 })),
+    /* everything three eighths long, rests too, so that it runs across the beat */
+    threes = g => g.map(n => ({ k: n.k, len: 36 })),
+    /* the same rhythm and rests, walking by step instead: how a rhythm is known without its tune */
+    walk = (g, d) => {
+      let k = sung(g)[0].k - d;
+      return g.map(n => ({ ...n, k: n.k === null ? null : (k += d) }));
+    },
     bend = (g, d) => {
       const i = g.findLastIndex(n => n.k !== null);
       return g.map((n, j) => (j === i ? { ...n, k: n.k + d } : n));
     };
-  /* hold the last note until the next multiple of unit */
-  const pad = (g, unit) => {
-    const over = mod(length(g), unit);
-    return over ? [...g.slice(0, -1), { ...g.at(-1), len: g.at(-1).len + unit - over }] : g;
+  /* Fill up to the next multiple of unit: with silence if the motif has rests in it, or else by holding the last note */
+  const pad = (g, unit, airy = g.some(n => n.k === null)) => {
+    const over = mod(length(g), unit),
+      more = unit - over;
+    if (!over) return g;
+    if (airy && g.at(-1).k !== null) return [...g, { k: null, len: more }];
+    return [...g.slice(0, -1), { ...g.at(-1), len: g.at(-1).len + more }];
   };
   const cut = (g, len) => {
     const o = [];
@@ -124,6 +136,8 @@
       short = bar % 96 === 0 ? bar / 2 : mt.d === 8 && mt.n % 3 === 0 && mt.n > 3 ? bar / 2 : Math.min(24, bar / 3),
       total = bars * bar,
       whole = pad(M, bar),
+      airy = M.some(n => n.k === null),
+      rhythmic = airy || new Set(M.map(n => n.len)).size > 1,
       count = sung(M).length;
     /* the ending is planned first. It's approached by step, from above or below */
     const side = pick([1, 1, -1]),
@@ -151,6 +165,7 @@
       let q = g;
       if (change > 0 && r() < 0.35 * change) q = bend(q, pick([-1, 1, 2]));
       if (change > 1 && r() < 0.3) q = invert(q);
+      if (change > 0 && rhythmic && r() < 0.2 * change) q = walk(q, pick([-1, 1]));
       return q;
     };
     let at = 0;
@@ -158,7 +173,7 @@
     const script = {
       build: () => {
         const o = [];
-        for (let q = Math.min(2, count); q < count; q += count > 6 ? 2 : 1) o.push(pad(head(M, q), unit));
+        for (let q = Math.min(2, count); q < count; q += count > 6 ? 2 : 1) o.push(pad(head(M, q), unit, airy));
         if (o.length === 1) o.push(o[0]);
         return [...o, whole, move(vary(whole), climb())];
       },
@@ -196,15 +211,16 @@
     return [...out, ...last];
   };
 
-  /* How unexpected each step is, going by what this phrase has done so far, in bits. It knows nothing but the phrase itself. */
-  const surprise = ks => {
+  /* How unexpected each note is, going by what this phrase has done so far, in bits. It knows nothing but the phrase itself.
+     gaps: the time from each note's start to the next one's, so that a rhythm or a rest can be a surprise as well as a pitch. */
+  const surprise = (ks, gaps = []) => {
     const seen = {},
       all = {},
       o = [];
     let before = 'start',
       total = 0;
     for (let i = 1; i < ks.length; i++) {
-      const d = ks[i] - ks[i - 1],
+      const d = `${ks[i] - ks[i - 1]}/${gaps[i - 1] ?? ''}`,
         c = (seen[before] ??= { n: 0 }),
         base = ((all[d] || 0) + 0.5) / (total + 6),
         p = ((c[d] || 0) + 2 * base) / (c.n + 2);
@@ -247,7 +263,12 @@
       t += n.len;
     });
     if (!loose && peaks.length > 1) return null;
-    const s = surprise(sung(g).map(n => n.k)),
+    const gaps = [];
+    for (const n of g) n.k !== null ? gaps.push(n.len) : gaps.length && (gaps[gaps.length - 1] += n.len);
+    const s = surprise(
+        sung(g).map(n => n.k),
+        gaps,
+      ),
       mid = s.slice(Math.floor(s.length * 0.4), -1),
       peak = Math.max(0, ...mid),
       calm = s.length ? (s.reduce((a, b) => a + b, 0) - peak) / Math.max(1, s.length - 1) : 0;
@@ -349,9 +370,13 @@
       out = [];
     if (!ms) return out;
     const plain = asLoop(M, ms),
-      tune = ms.filter(m => m !== null),
-      few = tune.slice(0, 5),
-      cross = { steps: few.length * 3, on: few.map((_, i) => i * 3), notes: few };
+      /* a place every three eighths for each note and rest, up to five */
+      few = ms.slice(0, 5),
+      cross = {
+        steps: few.length * 3,
+        on: few.flatMap((m, i) => (m === null ? [] : [i * 3])),
+        notes: few.filter(m => m !== null),
+      };
     const ladder = [];
     for (let m = o.lane.lo; m <= o.lane.hi; m++) if (F.includes(mod(m - o.home, 12))) ladder.push(m);
     const size = q => q.steps / (q.unit === 16 ? 4 : 2),
