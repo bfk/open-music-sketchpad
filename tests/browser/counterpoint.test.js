@@ -29,3 +29,13 @@ test('it says where the line leaves the mode, and the parts can stay', async () 
   let p = await start(); assert.equal(await p.see('#c-follow'), null); await p.close(); p = await start({ abc: 'D4 A4 | F4 E4 | =B4 ^c4 | d8 | A4 G4 | D8' }); assert.match(await p.see('#i-parts'), /leaves the mode/i); assert.match(await p.see('#i-parts'), /Measure 2.*Measure 3/s); await p.click('#c-follow [value=stay]'); assert.equal(await p.ask('counterOptions.follow'), false); await p.choose('#c-job-p1', 'none'); await p.choose('#c-job-p3', 'none'); await p.click('#c-go');
   assert.ok(await p.ask("counterIdeas.list.every(q=>q.parts.every(x=>Counterpoint.sung(x.v).every(n=>[2,3,5,7,9,10,0].includes(n.m%12))))")); await p.fine(); await p.close();
 });
+test('Hear it works again after the device has taken the sound away', async () => {
+  const p = await start(); await p.click('#c-go'); await p.click('[data-c-hear="0"]'); await p.until('playing'); await p.ask('window.first=audio;0');
+  await p.ask('audio.suspend().then(()=>0)'); await p.until('!playing', 'playback to end when the sound goes'); // and not sit there looking as if it's playing
+  await p.ask('(()=>{audio.resume=()=>new Promise(()=>{})})()'); await p.click('[data-c-hear="1"]'); await p.until('playing', 'a new clock'); assert.ok(await p.ask('audio!==first&&first.state==="closed"')); const at = await p.ask('playhead'); await p.wait(300); assert.ok(await p.ask('playhead') > at);
+  await p.fine(); await p.close();
+});
+test('hearing versions one after another follows only the last', async () => {
+  const p = await start(); await p.click('#c-go'); for (let i = 0; i < 9; i++) await p.click(`[data-c-hear="${i % 3}"]`); await p.until('playing');
+  const per = await p.ask("(async()=>{let n=0,f=0;const raf=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=g=>{if(g===followPlayhead)n++;return raf(g)};for(;f<20;f++)await new Promise(raf);return n/f})()"); assert.ok(per < 1.3, `${per} a frame`); await p.click('#play'); assert.equal(await p.ask('playing'), false); await p.fine(); await p.close();
+});
