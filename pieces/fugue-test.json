@@ -15,8 +15,8 @@
  ],
  "sections": [
   {"id":"6sho87t","name":" Mixolydian","d":180,"pulse":[{"at":0,"bpm":90}],"pcs":[2,4,5,7,9,11,0],"home":7,"col":3,"note":""},
-  {"id":"qk44xsk","name":"Aeolian","d":90,"pulse":[{"at":0,"bpm":60}],"pcs":[2,4,5,7,9,11,0],"home":9,"col":4,"note":""},
-  {"id":"4wd57cx","name":"Aeolian again","d":90,"pulse":[{"at":0,"bpm":60}],"pcs":[2,4,5,7,9,11,0],"home":9,"col":4,"note":""}
+  {"id":"qk44xsk","name":"Aeolian Fugue","d":90,"pulse":[{"at":0,"bpm":60}],"pcs":[2,4,5,7,9,11,0],"home":9,"col":4,"note":""},
+  {"id":"4wd57cx","name":"Aeolian chorale","d":90,"pulse":[{"at":0,"bpm":60}],"pcs":[2,4,5,7,9,11,0],"home":9,"col":6,"note":""}
  ],
  "ev": [
   {"type":"staff","t":0,"d":13.33,"meter":"4/4","id":"8su0ymu","lane":"p4","bars":5,"abc":"z8 | z8 | z8 | C, C,/ D,/ E, C, G, C C/ B,/ A,/ G,/ | F,/ G,/ A,/ F,/ E,/ F,/ G,/ E,/ D, B,, G,,2 |","fill":5},
