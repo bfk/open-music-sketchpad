@@ -107,11 +107,38 @@ Tap a section's band to set its name, length, colour and **instruction to player
 
 The **pitch field** is the set of notes the section draws on. Generated material uses it, and so does playback for held tones and clouds. It doesn't change notes you've already chosen.
 
+The **home note** is the one the section settles on. The app needs it to [build from your motif](#build-from-your-motif), and nothing else uses it.
+
 **Video** chooses the clips that start in this section, if the piece [has a video](#video).
 
 The groups below that fold away. Each stays as you left it when you move to another section.
 
 **Order**, at the bottom, moves, duplicates and adds sections, with their music. **Clear section** and **Delete section** are below it.
+
+### Build from your motif
+
+A motif is a few notes that the whole piece can share. You write it, and the app shows you ways to work it. It won't make one up, and nothing goes into the score until you choose it.
+
+1. **Write the motif.** Open **Build from your motif** in a section's settings and type it as [text](#typing-instead). Or write it on a staff, tap its last note, and choose **Use up to this note as the motif**.
+2. **Choose the section's home note.** The motif moves into each section's own pitches. D, F, E♭ in one mode becomes D, F♯, E in another.
+3. **Choose a style.** A section has one, so that two don't mix by accident.
+4. **Choose a part, then Show ideas.** There are up to four. **Hear it** plays one alone, where it would go. **Use this** puts it in the longest empty space that part has in the section.
+
+| | Narrative | Pattern |
+|---|---|---|
+| **What you get** | A phrase of up to 8 measures, on a staff | Loops, as long as the space |
+| **The motif** | Develops | Repeats exactly |
+| **Change** | How freely the motif is altered | How often something in the pattern moves |
+| **Ending** | **Arrive** comes home. **Dodge, then arrive** turns away first. **Leave open** stops one step from home | Stops |
+| **The four** | Builds up, Climbs, Answers, Threes | One note turns, Slips, Fills in, Threes |
+
+Rests are part of the motif, including one at the start, and so is its rhythm. A phrase sometimes keeps the rhythm and changes the tune. Dotted rhythms and triplets stay whole, and keep their place against the beat. Loops count in eighths or sixteenths, so a motif with triplets works in Narrative, but in Pattern only **Threes** is offered.
+
+**Threes** spaces the motif's notes and rests three eighths apart, so they pull against the beat. 
+
+A pattern needs a pulse. A phrase doesn't: without one it's written in free time.
+
+Behind a phrase there are a few hundred tries. The app drops any with awkward leaps the motif didn't ask for or more than one high point, and keeps the ones that set up a habit and break it once. That's a rule of thumb, not taste. Once an idea is in the score it's yours: **Try another** won't replace it.
 
 ### Let the app fill some in
 

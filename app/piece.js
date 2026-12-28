@@ -31,6 +31,7 @@ const blankPiece = () => ({
       d: 120,
       pulse: [{ at: 0, bpm: null }],
       pcs: [0, 2, 3, 5, 7, 9, 10],
+      home: 0,
       col: 0,
       note: '',
     },

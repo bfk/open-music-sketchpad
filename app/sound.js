@@ -192,7 +192,7 @@ const playSample = (e, w, off) => {
 };
 const planPlayback = (from, only) => {
   const q = [];
-  for (const e of only ? [only] : piece.ev) {
+  for (const e of only ? [only].flat() : piece.ev) {
     const L = partById(e.lane);
     if (!L || (L.mute && !only) || e.t + e.d <= from) continue;
     const p = (t, f) => {
@@ -301,6 +301,7 @@ const showPlaying = on => {
   $('play').setAttribute('aria-label', on ? 'Pause' : 'Play');
   $('play').classList.toggle('on', on);
 };
+/* only: one thing to hear alone, or a list of them. They needn't be in the piece. */
 const startPlaying = async (from, only) => {
   stopPlaying();
   const c = startAudio(),
@@ -321,7 +322,7 @@ const startPlaying = async (from, only) => {
   playedFrom = from;
   hearingOne = !!only;
   audioStart = c.currentTime + 0.12;
-  playUntil = only ? only.t + only.d + 0.4 : totalTime();
+  playUntil = only ? Math.max(...[only].flat().map(e => e.t + e.d)) + 0.4 : totalTime();
   playing = true;
   showPlaying(true);
   playNext();

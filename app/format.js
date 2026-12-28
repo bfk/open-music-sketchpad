@@ -13,6 +13,8 @@
   const bpm = x => x === null || (num(x) && x >= 20 && x <= 240);
   const maybe = f => x => x === undefined || f(x),
     LINES = x => [1, 2, 3, 5].includes(x);
+  const METER = x => /^\d+\/(2|4|8|16)$/.test(x),
+    isMotif = x => !!x && str(x.abc) && Number.isInteger(x.home) && x.home >= 0 && x.home < 12 && maybe(METER)(x.meter);
   const KINDS = ['pitch', 'keys', 'perc', 'voice', 'tape'],
     CLEFS = ['treble', 'alto', 'bass', ''],
     SHAPES = ['swell', 'cresc', 'dim', 'flat'];
@@ -39,7 +41,7 @@
     },
     staff: {
       abc: str,
-      meter: x => /^\d+\/(2|4|8|16)$/.test(x),
+      meter: METER,
       bars: x => Number.isInteger(x) && x > 0,
       lines: maybe(LINES),
       heads: maybe(x => x === 'x'),
@@ -61,6 +63,7 @@
     if (!Array.isArray(p.ev)) o.push('No list of events.');
     if (o.length) return o;
     if (p.video !== undefined && !Clips.place(p.video)) o.push('The video should be owner/repo/folder.');
+    if (p.motif !== undefined && !isMotif(p.motif)) o.push('The motif needs its notes and a home note.');
     const ids = new Set(),
       once = (id, what) => {
         if (!str(id) || !id) o.push(`${what} has no id.`);
@@ -89,6 +92,8 @@
         o.push(`Section ${s.name}: starts.`);
       if (!Array.isArray(s.pcs) || !s.pcs.every(x => Number.isInteger(x) && x >= 0 && x < 12))
         o.push(`Section ${s.name}: pitches.`);
+      if (!maybe(x => Number.isInteger(x) && s.pcs?.includes(x))(s.home)) o.push(`Section ${s.name}: home note.`);
+      if (!maybe(x => ['pattern', 'narrative'].includes(x))(s.style)) o.push(`Section ${s.name}: style.`);
       if (!Number.isInteger(s.col) || s.col < 0 || s.col > 7) o.push(`Section ${s.name}: colour.`);
     }
     const lanes = new Set(p.lanes.map(l => l.id)),

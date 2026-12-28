@@ -81,6 +81,7 @@ const storyKit = (D, h, T, root, choice) => {
         d,
         pulse: Array.isArray(bpm) ? bpm.map(([u, b]) => ({ at: round1(u * d), bpm: b })) : [{ at: 0, bpm }],
         pcs: pcs.map(x => (x + root) % 12),
+        ...(pcs.includes(0) ? { home: root } : {}),
         col,
         note,
         ...more,
@@ -301,6 +302,7 @@ const makeDraft = h => {
         d: Math.max(5, d),
         pulse: [{ at: 0, bpm: null }],
         pcs: [...pcs],
+        ...(pcs.includes(root) ? { home: root } : {}),
         col: i % 8,
         note: '',
       });

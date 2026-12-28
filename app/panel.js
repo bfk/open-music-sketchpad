@@ -284,7 +284,7 @@ const showPanel = () => {
           areaField('i-abc', 'ABC text', e.abc, 'autocapitalize="off" autocorrect="off" spellcheck="false"') +
             `<p class="hint">A is an eighth note, A2 a quarter, z a rest. ^F sharp, _B flat, [CEG] a chord, (3ABc a triplet, !pp! a dynamic, !>! an accent, !fermata!, !&lt;(! to !&lt;)! a crescendo, "Pick one" words above.</p>`,
         ) +
-        `<div class="acts"><button id="i-match">Add staves to match in empty parts</button></div>`;
+        `<div class="acts"><button id="i-match">Add staves to match in empty parts</button>${R ? '' : `<button id="i-motif">Use ${N[noteEditor.i] && noteEditor.i < N.length - 1 ? 'up to this note' : 'this'} as the motif</button>`}</div>`;
     }
     if (e.type === 'loop') {
       const m = loopMeetings(e, 3600).filter(t => t > 0.01),
@@ -594,6 +594,7 @@ const showPanel = () => {
           showMessage("That file wouldn't decode as audio");
         }
       };
+    if ($('i-motif')) $('i-motif').onclick = () => takeMotif(E());
     if ($('hear'))
       $('hear').onclick = () => {
         startPlaying(E().t, E());
@@ -638,6 +639,7 @@ const showPanel = () => {
         "The notes this section draws on. Generated material uses them, and so does playback of held tones and clouds. Notes you've already chosen don't change.",
       ) +
       `<div class="piano">${PITCH_NAMES.map((n, k) => `<button data-pc="${k}" aria-pressed="${s.pcs.includes(k)}">${n}</button>`).join('')}</div>` +
+      homeField(s) +
       pickField(
         's-col',
         'Colour',
@@ -659,6 +661,7 @@ const showPanel = () => {
           )
         : '') +
       sectionVideo(sectionSpans()[i]) +
+      motifFold(s) +
       fold(
         's-gen',
         'Generate material',
@@ -698,8 +701,10 @@ const showPanel = () => {
       makeEdit(() => {
         const q = Q();
         q.pcs = on ? [...q.pcs, k] : q.pcs.filter(z => z !== k);
+        if (!q.pcs.includes(q.home)) delete q.home;
       });
       b.setAttribute('aria-pressed', on);
+      refreshPanel();
     };
     $('s-open').onchange = x => {
       const on = x.target.checked;
@@ -718,6 +723,7 @@ const showPanel = () => {
       refreshPanel();
     };
     bindSectionVideo(sectionSpans()[i]);
+    bindMotif(s.id);
     const starts = f => {
       makeEdit(() => {
         const q = Q(),
@@ -810,6 +816,8 @@ const showPanel = () => {
         d: 60,
         pulse: [{ at: 0, bpm: Q().pulse.at(-1).bpm }],
         pcs: [...Q().pcs],
+        ...(Q().home === undefined ? {} : { home: Q().home }),
+        ...(Q().style ? { style: Q().style } : {}),
         col: (Q().col + 1) % 8,
         note: '',
       });
