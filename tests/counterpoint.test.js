@@ -84,3 +84,20 @@ test('a note held into a clash usually steps down out of it', () => {
   let down = 0, other = 0; for (let s = 1; s < 25; s++) for (const [abc, id, , more] of TUNES.slice(0, 4)) { const { got, lead } = ask(abc, id, { [id === 'p1' ? 'p2' : 'p1']: 'counter' }, more, s); for (const v of got) { const p = C.sung(v.parts[0].v); p.forEach((n, i) => { const next = p[i + 1]; if (!next || next.t !== n.t + n.len) return; const hit = lead.find(q => q.m !== null && q.t > n.t && q.t < n.t + n.len && C.weight(q.t, M4) >= .5 && [1, 2, 6].includes(Math.abs(q.m - n.m) % 12)); if (!hit) return; const d = next.m - n.m; if (d < 0 && d >= -2) down++; else other++; }); } }
   assert.ok(down > other, `${down} down, ${other} otherwise`);
 });
+/* how often the bass has each pitch class on a downbeat, given as a measure number */
+const under = (abc, m, more, id = 'p2') => { const n = {}; let all = 0; for (let s = 1; s < 17; s++) for (const v of ask(abc, id, { p4: 'bass' }, more, s).got) { const x = C.at(v.parts[0].v, (m - 1) * (more.mt || M4).bar); if (!x || x.m === null) continue; all++; n[x.m % 12] = (n[x.m % 12] || 0) + 1; } return (...pcs) => pcs.reduce((a, p) => a + (n[p] || 0), 0) / all; };
+test('a phrase that opens at home has home under it, whichever of its notes it starts on', () => {
+  for (const abc of ['c2 d2 e2 c2 | d2 B2 c4 | e2 f2 g4 | d8 | c8', 'e4 d2 c2 | d4 G4 | e4 f4 | g8 | c8', 'G4 c2 e2 | d8 | G4 c2 e2 | c8']) { const b = under(abc, 1, WHITE); assert.ok(b(0, 4) > .85, `${abc} ${b(0, 4)}`); assert.ok(b(5) < .1, `${abc} F ${b(5)}`); }
+  const b = under(BENT, 1, DORIAN, 'p1'); assert.ok(b(9) > .7, `${b(9)}`); assert.ok(b(2) < .1);
+  assert.ok(under(TUNES[0][0], 1, { pcs: DARK })(2) > .7); // one long note, in Phrygian
+});
+test('a phrase that opens somewhere else is believed', () => {
+  const four = under("f2 a2 c'2 a2 | g4 e4 | d4 B4 | c8", 1, WHITE), five = under('G2 B2 d2 f2 | e4 c4 | d4 B4 | c8', 1, WHITE);
+  assert.ok(four(5, 9) > .85 && four(0) < .1, `${four(5, 9)}`); assert.ok(five(7, 11) > .85 && five(0) < .1, `${five(7, 11)}`);
+});
+test('notes on their way somewhere are told from the ones they join', () => {
+  const pass = (abc, mt = M4) => C.marked(C.line(N.parse(abc, mt.bar)), mt).filter(n => n.pass).map(n => n.t);
+  assert.deepEqual(pass('A3 B c B | A6', DORIAN.mt), [36, 60]); // both Bs, not the c between them
+  assert.deepEqual(pass('c2 e2 g2 e2 | c8'), []); // leaps
+  assert.deepEqual(pass('c2 z2 d2 z2 | e8'), []); // nothing next to them
+});

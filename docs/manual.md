@@ -144,6 +144,8 @@ Behind a phrase there are a few hundred tries. The app drops any with awkward le
 
 Once you have a line on a staff, the app can write parts to go against it. Your line leads. There's no chord plan: each new part listens to the ones already there, and the harmony is what they add up to.
 
+The bass expects a phrase to open at home, and gives home a small head start everywhere else. If your line opens by spelling another chord, it goes with that. Quick notes that only step between two others count for less, both in what the harmony seems to be and in what clashes.
+
 1. **Tap the staff** and open **Write the other parts**. If the section has no home note, choose one.
 2. **Give each empty part a job**, or leave it alone.
 3. **Look at the cadences.** These are the places where your line seems to come to rest. For each, choose **Resolve**, **Open** or **Pass by**.
