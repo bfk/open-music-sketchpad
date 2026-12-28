@@ -22,6 +22,8 @@ Optional fields:
 - A `loop` that fills in or empties (`unfold` is `build`, `thin` or `arch`) can have `next`: `"free"` if players move to the next line when they like, or `"cue"` if the conductor signals. Without it, they count repeats.
 - A section's `open: true` means it lasts until the conductor moves on, and `d` is a rough length. An event with `go: true` lasts until then too.
 - `video` on the piece says where its clips are, and `clip` on a `cue` names the one it starts. See [Video](#video).
+- A section's `home` is the pitch class it settles on, one of its `pcs`. Its `style` is `"narrative"` or `"pattern"`. Both are only for building from the motif.
+- `motif` on the piece is the composer's motif: `abc`, the `home` pitch class it was written around, and `meter` if it isn't 4/4. For example, `{"abc":"D4 F2 _E2","home":2}`.
 - A section's `starts` gives the seconds by which a part starts it late, or early if negative, by part `id`.
 
 Pitches are concert pitch. In lines, held tones and clouds, height runs from 0 at the top of the part's range to 1 at the bottom. Audio isn't stored: a sample keeps only its name.
