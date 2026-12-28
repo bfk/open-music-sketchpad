@@ -22,3 +22,6 @@ test('it says what it needs first', async () => {
   let p = await start({ home: null }); assert.match(await p.see('#c-missing'), /home note/); await p.choose('#c-home', '2'); assert.equal(await p.ask('piece.sections[0].home'), 2); assert.equal(await p.see('#c-missing'), null); await p.close();
   p = await start({ free: true }); assert.match(await p.see('#c-missing'), /pulse/); await p.close(); p = await start({ abc: '' }); assert.match(await p.see('#c-missing'), /Write a line/); await p.fine(); await p.close();
 });
+test('every part given a job is written or accounted for, and says what it is', async () => {
+  const p = await start({ abc: 'A3 B ^c B | F2 e3 d ^F2 | D4 A4 | G2 A2 _B4 | A4 G4 | D8' }); await p.click('#c-go'); const said = await p.ask("[...document.querySelectorAll('#side .offer ul')].map(u=>u.innerText)"); assert.equal(said.length, 3); for (const t of said) { for (const n of ['Part 1', 'Part 3', 'Part 4']) assert.match(t, new RegExp(n)); assert.match(t, /echo, .* later, following \d+ of your 6 measures|couldn’t echo/); } await p.fine(); await p.close();
+});

@@ -153,14 +153,16 @@ Once you have a line on a staff, the app can write parts to go against it. Your 
 |---|---|
 | **Counterline** | Moves when your line holds, and holds or rests when it moves |
 | **Bass** | Slow. Goes home where a cadence resolves |
-| **Echo** | Comes in later with your opening, higher or lower, then goes its own way |
+| **Echo** | Follows your line phrase by phrase, coming in later and usually higher or lower. The start of each phrase is exact. Later notes may move a step to fit |
 | **Together** | Your rhythm, with other notes |
 
 **Movement** is how many notes the parts have. **Clashes** is how freely they rub against each other. Clashes are mostly reached and left by step, whichever you choose.
 
 **To try one part again,** delete its staff, tap your line and come back. The new one listens to the parts you kept. Parts that aren't notes on a staff, such as loops and held notes, aren't listened to.
 
-The parts keep to the section's pitches, avoid moving in parallel fifths and octaves, and have no eighth notes against a line that has none, unless you choose **Busy**. The section needs a pulse, or the players couldn't line up.
+If your line bends the mode, such as a C♯ in A Dorian, the other parts keep out of its way. An echo at the octave bends too.
+
+Otherwise the parts keep to the section's pitches, avoid moving in parallel fifths and octaves, and have no eighth notes against a line that has none, unless you choose **Busy**. The section needs a pulse, or the players couldn't line up.
 
 ### Let the app fill some in
 

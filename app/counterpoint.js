@@ -1,7 +1,7 @@
 /* Writes other parts against a line you've written. Pure functions, no DOM.
    The lines lead. There's no chord plan: each part is written in turn, listening to all the ones already there, and harmony is what they add up to.
    The only fixed points are the cadences, where you say whether things resolve.
-   A line is a list of {t, len, m, trip}: start and length in ticks, and a pitch, or null for a rest. */
+   A line is a list of {t, len, m, st, trip}: start and length in ticks, and a pitch, or null for a rest. st is the staff step it's written on, if it's known. */
 (function (root) {
   const N = typeof module !== 'undefined' && module.exports ? require('./notation.js') : root.Notation;
   const mod = (a, n) => ((a % n) + n) % n;
@@ -9,7 +9,7 @@
   const JOBS = [
     ['counter', 'Counterline', 'Moves when your line holds'],
     ['bass', 'Bass', 'Slow, and goes home at the cadences'],
-    ['echo', 'Echo', 'Comes in later with your opening'],
+    ['echo', 'Echo', 'Follows your line, coming in later'],
     ['together', 'Together', 'Your rhythm, other notes'],
     ['none', 'Leave alone', ''],
   ];
@@ -22,7 +22,14 @@
     for (const n of notes) {
       const m = n.p.length ? N.midi(n.p.at(-1)) : null;
       if (tied && m !== null && out.at(-1).m === m && !n.trip && !out.at(-1).trip) out.at(-1).len += n.len;
-      else out.push({ t, len: n.len, m, ...(n.trip ? { trip: n.trip } : {}) });
+      else
+        out.push({
+          t,
+          len: n.len,
+          m,
+          ...(m === null ? {} : { st: n.p.at(-1).st }),
+          ...(n.trip ? { trip: n.trip } : {}),
+        });
       tied = !!n.tie;
       t += n.len;
     }
@@ -200,6 +207,7 @@
       settled = restful(pcs, home),
       slots = o.slots.filter(n => n.m !== null),
       ladder = [],
+      bent = o.bent || [],
       mid = (lane.lo + lane.hi) / 2 + (bass ? -2 : 0),
       wide = (lane.hi - lane.lo) / 2;
     if (!slots.length) return { v: o.slots, cost: 0 };
@@ -219,15 +227,20 @@
         cad = cads.find(c => c.how !== 'pass' && n.t <= c.t && end > c.t),
         lands = cad && n.t === cad.t,
         next = [];
-      const fixed = n.fix !== undefined ? [n.fix] : ladder;
-      for (const p of fixed) {
+      /* an echo's note may move by a step where it doesn't fit, unless it's one of the first few */
+      const near =
+        n.fix === undefined
+          ? ladder
+          : [n.fix, ladder.findLast(m => m < n.fix), ladder.find(m => m > n.fix)].slice(0, n.sure ? 1 : 3);
+      for (const p of near) {
+        if (p === undefined) continue;
         // what this pitch costs whatever came before it
         const rubs = heard.map(h => {
           const all = h.filter(x => x !== null),
             low = Math.min(p, ...all);
           return all.reduce((s, x) => s + rub(p, x, low, sparse), 0) * care;
         });
-        let c = 0;
+        let c = n.fix === undefined || p === n.fix ? 0 : 2.4;
         for (let i = 1; i < rubs.length; i++) c += rubs[i] * (0.25 + 0.3 * weight(times[i], mt));
         others.forEach((q, i) => {
           const x = heard[0][i];
@@ -238,6 +251,12 @@
         });
         if (w >= 0.8 && heard[0].some(x => x !== null && x % 12 === p % 12) && !lands) c += 0.5; // a new pitch says more than a doubled one
         c += 0.7 * ((p - mid) / wide) ** 2;
+        // where the lead bends a note, the unbent one is wrong beside it, and odd in the same measure
+        for (const b of bent)
+          if (p % 12 === b.not) {
+            if (n.t < b.end && b.t < end) c += 6;
+            else if (Math.floor(n.t / mt.bar) === Math.floor(b.t / mt.bar)) c += 1.5;
+          }
         if (cad) {
           const pc = p % 12;
           if (cad.how === 'resolve')
@@ -323,53 +342,89 @@
     for (let s = beam[0]; s.up; s = s.up) ps.unshift(s.m);
     let i = 0;
     return {
-      v: o.slots.map(({ fix, ...n }) => (n.m === null ? n : { ...n, m: ps[i++] })),
+      v: o.slots.map(({ fix, sure, ...n }) => (n.m === null ? n : { ...n, m: ps[i++] })),
       cost: beam[0].cost / slots.length,
     };
   };
 
   /* ---------- one part, and all of them ---------- */
-  /* the lead's opening, coming in later and moved by steps, wherever it fits best */
-  const echoing = (o, lead, end) => {
-    const { mt, pcs, home, lane, cads, r } = o,
+  /* Where the lead bends the mode: a note on a letter the section has, but raised or lowered. not is the pitch the section would have there. */
+  const bends = (lead, pcs) => {
+    const on = N.lettering(pcs);
+    return sung(lead)
+      .filter(n => n.st !== undefined && !pcs.includes(n.m % 12) && on[mod(n.st, 7)] !== null)
+      .map(n => ({
+        t: n.t,
+        end: n.t + n.len,
+        not: mod(N.midi({ st: n.st, ac: on[mod(n.st, 7)] }), 12),
+        by: n.m - N.midi({ st: n.st, ac: on[mod(n.st, 7)] }),
+      }));
+  };
+  /* The lead's phrases, as places to start echoing from: the opening, after each cadence, and at least every four measures */
+  const phrases = (lead, cads, end, mt) => {
+    const first = sung(lead)[0].t,
+      out = [first - mod(first, mt.bar)];
+    const add = t => t - out.at(-1) >= mt.bar * 2 && end - t >= mt.bar * 2 && out.push(t);
+    for (const c of [...cads, { t: end, len: 0 }]) {
+      const t = c.t + c.len + mod(-c.t - c.len, mt.bar); // the next downbeat
+      while (t - out.at(-1) > mt.bar * 5) out.push(out.at(-1) + mt.bar * 4);
+      add(t);
+    }
+    return out;
+  };
+  /* One phrase of the lead, coming in later and moved by steps, wherever it fits best. was is how the phrase before it went. */
+  const echoing = (o, lead, from, until, end, was) => {
+    const { mt, pcs, home, lane, r } = o,
       F = [...new Set(pcs.map(p => mod(p - home, 12)))].sort((a, b) => a - b),
       n = F.length,
-      step = m => {
-        const x = m - home,
-          i = F.indexOf(mod(x, 12));
-        return i < 0 ? null : Math.floor(x / 12) * n + i;
-      },
+      bent = bends(lead, pcs),
       pitch = k => home + 12 * Math.floor(k / n) + F[mod(k, n)],
-      start = sung(lead)[0].t,
-      from = start - mod(start, mt.bar),
-      firstRest = cads.find(c => c.t > start + mt.bar),
-      long = Math.min(
-        firstRest ? firstRest.t + firstRest.len - from : Infinity,
-        mt.bar * 3,
-        Math.max(mt.bar, (end - from) * 0.5),
-      );
+      /* a pitch as a step of the section, and how far it's bent from it. One the section has no letter for goes to the nearest there is. */
+      step = q => {
+        const b = bent.find(z => z.t === q.t),
+          m = q.m - (b?.by || 0),
+          x = m - home;
+        let i = F.indexOf(mod(x, 12));
+        if (i < 0) i = F.reduce((a, f, j) => (Math.abs(f - mod(x, 12)) < Math.abs(F[a] - mod(x, 12)) ? j : a), 0);
+        return { k: Math.floor(x / 12) * n + i, by: b?.by || 0 };
+      };
     let best = null;
-    for (const late of [mt.bar / 2, mt.bar, mt.bar * 2]) {
-      if (late % 12 || from + late + mt.bar > end) continue;
-      const bit = slice(lead, from, Math.min(from + long, end - late), from + late);
-      if (
-        groups(bit).some(
-          g => g.length > 1 && Math.floor(g[0].t / mt.bar) !== Math.floor((g.at(-1).t + g.at(-1).len - 1) / mt.bar),
+    /* as much of the phrase as will go in, and never less than a measure */
+    for (let long = Math.min(until - from, mt.bar * 4); long >= mt.bar && !(best && best.s < 1.6); long -= mt.bar) {
+      for (const late of new Set([mt.bar, mt.bar * 2, mt.beats.length % 2 ? 0 : mt.bar / 2])) {
+        if (!late || late > until - from || from + late + mt.bar > end) continue;
+        const src = slice(lead, from, Math.min(from + long, end - late)),
+          bit = src.map(q => ({ ...q, t: q.t + late }));
+        if (
+          groups(bit).some(
+            g => g.length > 1 && Math.floor(g[0].t / mt.bar) !== Math.floor((g.at(-1).t + g.at(-1).len - 1) / mt.bar),
+          )
         )
-      )
-        continue;
-      if (sung(bit).length < 2) continue;
-      for (let by = -3 * n; by <= 3 * n; by++) {
-        const slots = bit.map(q =>
-            q.m === null ? q : { ...q, fix: step(q.m) === null ? null : pitch(step(q.m) + by) },
-          ),
-          ps = slots.filter(q => q.m !== null).map(q => q.fix);
-        if (ps.some(p => p === null || p < lane.lo || p > lane.hi)) continue;
-        const got = sing({ ...o, slots, r: () => 0.5 }),
-          // the plainest answers are the clearest: at the octave, then a fourth or fifth away
-          kin = mod(by, n) === 0 ? 0 : n === 7 && [3, 4].includes(mod(by, n)) ? 0.25 : 0.6,
-          s = got.cost + kin + (late === mt.bar ? 0 : 0.25) + r() * 0.5;
-        if (!best || s < best.s) best = { s, slots, late, by, upTo: bit.at(-1).t + bit.at(-1).len };
+          continue;
+        if (sung(bit).length < 2) continue;
+        const ks = src.map(q => (q.m === null ? null : step(q)));
+        for (let by = -3 * n; by <= 3 * n; by++) {
+          const whole = mod(by, n) === 0,
+            // at the octave the bends come too. Anywhere else they'd be other notes, so the section's are used.
+            slots = bit.map(({ st, ...q }, i) =>
+              q.m === null
+                ? q
+                : { ...q, fix: pitch(ks[i].k + by) + (whole ? ks[i].by : 0), sure: sung(bit.slice(0, i)).length < 4 },
+            ),
+            ps = slots.filter(q => q.m !== null).map(q => q.fix);
+          if (ps.some(p => p < lane.lo || p > lane.hi)) continue;
+          const got = sing({ ...o, slots, r: () => 0.5 }),
+            // the plainest answers are the clearest: at the octave, then a fourth or fifth away, a measure later, the same way each time
+            kin = whole ? 0 : n === 7 && [3, 4].includes(mod(by, n)) ? 0.25 : 0.8,
+            s =
+              got.cost +
+              kin +
+              (late === mt.bar ? 0 : 0.35) +
+              (was && (was.late !== late || was.by !== by) ? 0.7 : 0) +
+              (1 - long / Math.min(until - from, mt.bar * 4)) * 2 +
+              r() * 0.4;
+          if (!best || s < best.s) best = { s, slots, late, by, long, upTo: bit.at(-1).t + bit.at(-1).len };
+        }
       }
     }
     return best;
@@ -385,29 +440,31 @@
       };
     let slots,
       note = null;
-    if (job === 'together') slots = lead.map(({ fix, ...n }) => ({ ...n, m: n.m === null ? null : 0 }));
+    if (job === 'together') slots = lead.map(({ fix, st, ...n }) => ({ ...n, m: n.m === null ? null : 0 }));
     else if (job === 'bass') slots = finish(cads.reduce((v, c) => arrive(v, c.t), slowly(cads, end, mt, busy, r)));
     else if (job === 'echo') {
-      const e = echoing(o, lead, end);
-      if (!e) return null;
-      const after = Math.min(e.upTo, stop);
-      slots = [
-        ...(e.slots[0].t ? [{ t: 0, len: e.slots[0].t, m: null }] : []),
-        ...slice(e.slots, 0, stop),
-        ...(after < stop
-          ? answering(
-              lead,
-              others.map(q => q.v),
-              after,
-              stop,
-              mt,
-              busy,
-              r,
-            )
-          : []),
-      ];
+      const starts = phrases(lead, cads, end, mt),
+        voices = others.map(q => q.v);
+      let now = 0,
+        was = null,
+        follows = 0;
+      slots = [];
+      starts.forEach((from, i) => {
+        const e = echoing(o, lead, from, starts[i + 1] ?? end, stop, was);
+        if (!e || e.slots[0].t < now) return;
+        const t = e.slots[0].t;
+        if (t > now) slots.push(...(was ? answering(lead, voices, now, t, mt, busy, r) : [{ t: 0, len: t, m: null }]));
+        slots.push(...e.slots);
+        follows += e.long;
+        now = e.upTo;
+        was = e;
+        note ??= { late: e.late, by: e.by };
+      });
+      if (note) note.follows = Math.round(follows / mt.bar);
+      // nowhere to echo at all: it answers instead, and says so
+      else note = { instead: 'counter' };
+      if (now < stop) slots.push(...answering(lead, voices, now, stop, mt, busy, r));
       slots = finish(slots);
-      note = { late: e.late, by: e.by };
     } else {
       slots = answering(
         lead,
@@ -430,8 +487,9 @@
      o: lead, others: lines already there [{id, v}], parts [{id, lo, hi, job}] from the top down with every part's id in order, mt, pcs, home, cads, busy, clash.
      Each version is {cost, parts: [{id, job, v, note}]}. */
   const ORDER = ['bass', 'echo', 'counter', 'together'];
-  const write = (o, r = Math.random, tries = 10, want = 3) => {
-    const end = Math.max(...o.lead.map(n => n.t + n.len)),
+  const write = (o0, r = Math.random, tries = 10, want = 3) => {
+    const o = { ...o0, bent: bends(o0.lead, o0.pcs) },
+      end = Math.max(...o.lead.map(n => n.t + n.len)),
       row = id => o.order.indexOf(id),
       todo = o.parts.filter(p => ORDER.includes(p.job)).sort((a, b) => ORDER.indexOf(a.job) - ORDER.indexOf(b.job)),
       all = [];

@@ -108,7 +108,13 @@ const tellPart = (p, e, lead) => {
         : p.note.late === M.bar
           ? 'a measure'
           : `${p.note.late / M.bar} measures`);
-  return `<li><b>${esc(partById(p.id).name)}</b> ${Counterpoint.JOBS.find(j => j[0] === p.job)[1].toLowerCase()}${late ? `, ${late} later` : ''}. ${c.together} of its ${c.notes} notes start with yours.</li>`;
+  const bars = Math.ceil((lead.at(-1).t + lead.at(-1).len) / M.bar),
+    what = p.note?.instead
+      ? 'couldn’t echo this line, so it’s a counterline'
+      : late
+        ? `echo, ${late} later, following ${p.note.follows} of your ${bars} measures`
+        : Counterpoint.JOBS.find(j => j[0] === p.job)[1].toLowerCase();
+  return `<li><b>${esc(partById(p.id).name)}</b> ${what}. ${c.together} of its ${c.notes} notes start with yours.</li>`;
 };
 
 const counterFold = e => {
@@ -154,7 +160,7 @@ const counterFold = e => {
                 )}</div>`,
             )
             .join('')}</div>` +
-          `<p class="tip"><b>Counterline</b> moves when yours holds. <b>Bass</b> is slow and goes home at the cadences. <b>Echo</b> comes in later with your opening. <b>Together</b> shares your rhythm.</p>`
+          `<p class="tip"><b>Counterline</b> moves when yours holds. <b>Bass</b> is slow and goes home at the cadences. <b>Echo</b> follows your line, coming in later. <b>Together</b> shares your rhythm.</p>`
         : '') +
       (taken.length && free.length
         ? `<p class="tip">They’ll listen to ${esc(taken.map(l => l.name).join(' and '))} too, where there are notes on a staff.</p>`
@@ -206,7 +212,12 @@ const counterFold = e => {
       list
         .map(
           (q, i) =>
-            `<div class="offer"><p><b>Version ${i + 1}</b></p>${linesPicture(lead, q.parts)}<ul>${q.parts.map(p => tellPart(p, e, lead)).join('')}</ul><div class="acts tight"><button class="sound" data-c-hear="${i}" aria-label="Hear version ${i + 1}">Hear it</button><button data-c-use="${i}" aria-label="Use version ${i + 1}">Use this</button></div></div>`,
+            `<div class="offer"><p><b>Version ${i + 1}</b></p>${linesPicture(lead, q.parts)}<ul>${q.parts.map(p => tellPart(p, e, lead)).join('')}${free
+              .filter(l => jobs[l.id] !== 'none' && !q.parts.some(p => p.id === l.id))
+              .map(l => `<li><b>${esc(l.name)}</b> is missing. Nothing in its range fits.</li>`)
+              .join(
+                '',
+              )}</ul><div class="acts tight"><button class="sound" data-c-hear="${i}" aria-label="Hear version ${i + 1}">Hear it</button><button data-c-use="${i}" aria-label="Use version ${i + 1}">Use this</button></div></div>`,
         )
         .join('') +
       `<div class="acts"><button id="i-match" ${free.length ? '' : 'disabled'}>Just add empty staves</button></div>`,
