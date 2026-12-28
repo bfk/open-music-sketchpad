@@ -132,7 +132,7 @@ A motif is a few notes that the whole piece can share. You write it, and the app
 | **Ending** | **Arrive** comes home. **Dodge, then arrive** turns away first. **Leave open** stops one step from home | Stops |
 | **The four** | Builds up, Climbs, Answers, Threes | One note turns, Slips, Fills in, Threes |
 
-Rests are part of the motif, including one at the start, and so is its rhythm. A phrase sometimes keeps the rhythm and changes the tune.
+Rests are part of the motif, including one at the start, and so is its rhythm. A phrase sometimes keeps the rhythm and changes the tune. Dotted rhythms and triplets stay whole, and keep their place against the beat. Loops count in eighths or sixteenths, so a motif with triplets works in Narrative, but in Pattern only **Threes** is offered.
 
 **Threes** spaces the motif's notes and rests three eighths apart, so they pull against the beat. 
 

@@ -113,7 +113,7 @@ const motifFold = s => {
       'Motif',
       piece.motif?.abc || '',
       'placeholder="D4 F2 _E2" autocapitalize="off" autocorrect="off" spellcheck="false"',
-      'A few notes that the whole piece can share, as ABC text: A is an eighth note, A2 a quarter, z a rest, ^F sharp, _B flat. Or write it on a staff, then choose <b>Use as the motif</b> in its settings.',
+      'A few notes that the whole piece can share, as ABC text: A is an eighth note, A2 a quarter, z a rest, A3 B a dotted rhythm, (3ABc a triplet, ^F sharp, _B flat. Or write it on a staff, then choose <b>Use as the motif</b> in its settings.',
     ) +
       (piece.motif
         ? `<p>Written around ${PITCH_NAMES[piece.motif.home]}. Each section moves it into its own pitches.</p>`
@@ -160,6 +160,9 @@ const motifFold = s => {
         : '') +
       `<div class="acts"><button id="m-go" class="go" ${missing ? 'disabled' : ''}>${ideas.length ? 'Show others' : 'Show ideas'}</button></div>` +
       (missing ? `<p id="m-missing">${missing}</p>` : '') +
+      (!missing && pattern && Motif.read(piece.motif).some(n => n.len % 6)
+        ? '<p>Loops count in eighths or sixteenths, so your triplets can’t go in one yet. Only Threes is offered.</p>'
+        : '') +
       ideas
         .map(
           (q, i) =>
@@ -188,7 +191,8 @@ const firstPitch = abc => {
 /* The motif from a staff: all of it, or as far as the note that's selected */
 const takeMotif = e => {
   const all = parsedStaff(e).n,
-    N = noteEditor.i >= 0 ? all.slice(0, noteEditor.i + 1) : all,
+    upTo = i => (all[i + 1]?.trip === 2 ? upTo(i + 1) : i + 1), // the whole of a triplet
+    N = noteEditor.i >= 0 ? all.slice(0, upTo(noteEditor.i)) : all,
     plain = N.map(({ p, len, trip, tie }) => ({ p, len, ...(trip ? { trip } : {}), ...(tie ? { tie } : {}) })),
     abc = Notation.write(plain, meterOf(e).bar);
   if (setMotif(abc, sectionOf(e).s.home ?? firstPitch(abc), e.meter))

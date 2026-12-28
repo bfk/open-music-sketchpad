@@ -16,12 +16,15 @@
     for (const n of src) {
       const top = n.p.at(-1),
         m = top ? N.midi(top) : null;
-      if (tied && out.at(-1).m === m) out.at(-1).len += n.len;
-      else out.push({ m, len: n.len });
+      if (tied && out.at(-1).m === m) {
+        if (n.trip || out.at(-1).trip) out.knot = true;
+        out.at(-1).len += n.len;
+      } else out.push({ m, len: n.len, ...(n.trip ? { trip: n.trip } : {}) });
       tied = !!n.tie;
     }
-    const first = out.findIndex(n => n.m !== null),
-      wait = out.splice(0, Math.max(0, first)).reduce((a, n) => a + n.len, 0) % M.bar;
+    let first = out.findIndex(n => n.m !== null);
+    while (out[first]?.trip === 2) first--; // a triplet can start with a rest
+    const wait = out.splice(0, Math.max(0, first)).reduce((a, n) => a + n.len, 0) % M.bar;
     if (wait) out.unshift({ m: null, len: wait });
     out.bad = src.bad;
     return out;
@@ -31,6 +34,10 @@
     const a = read(q),
       sung = a.filter(n => n.m !== null);
     if (a.bad.length) return `A motif can't use ${a.bad.join(' ')}`;
+    if (a.knot) return 'A motif can’t tie into or out of a triplet';
+    const trips = a.filter(n => n.trip);
+    if (trips.some((n, i) => (i % 3 ? n.trip !== 2 || n.len !== trips[i - 1].len : n.trip !== 1)) || trips.length % 3)
+      return 'A triplet needs three equal notes or rests';
     if (sung.length < 2) return 'A motif needs at least two notes';
     if (sung.length > LONGEST) return `Keep a motif to ${LONGEST} notes or fewer`;
     return '';
@@ -45,8 +52,8 @@
   const DEGREE = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
   const fit = (q, F) => {
     let was = null;
-    const out = read(q).map(({ m, len }) => {
-      if (m === null) return { k: null, len };
+    const out = read(q).map(({ m, ...n0 }) => {
+      if (m === null) return { k: null, ...n0 };
       const x = m - q.home,
         r = mod(x, 12),
         n = F.length;
@@ -59,7 +66,7 @@
       let k = Math.floor(x / 12) * n + i;
       if (was && was.m !== m && (m > was.m ? k <= was.k : k >= was.k)) k = was.k + Math.sign(m - was.m);
       was = { m, k };
-      return { k, len };
+      return { k, ...n0 };
     });
     // count from the home note the motif itself touches, or the nearest one if it never does
     const ks = out.filter(n => n.k !== null).map(n => n.k),
@@ -76,14 +83,30 @@
       const a = sung(g)[0].k;
       return g.map(n => ({ ...n, k: n.k === null ? null : 2 * a - n.k }));
     },
+    /* a triplet is never split: these work on whole notes and whole triplets */
+    units = g => g.reduce((a, n) => (n.trip === 2 && a.length ? a.at(-1).push(n) : a.push([n]), a), []),
     head = (g, q) => {
       let c = 0;
-      return g.filter(n => (n.k === null ? c < q : ++c <= q));
+      return units(g)
+        .filter(u => {
+          const on = c < q;
+          c += sung(u).length;
+          return on;
+        })
+        .flat();
     },
-    tail = (g, q) => {
-      const c = sung(g).length;
-      let i = 0;
-      return g.filter(n => (n.k !== null && i++, i > c - q));
+    /* the end of a motif, still falling where it did against the beat: a short note before a long one stays before it */
+    tail = (g, q, unit) => {
+      let c = sung(g).length;
+      const o = units(g)
+          .filter(u => {
+            const on = c <= q;
+            c -= sung(u).length;
+            return on || c < q;
+          })
+          .flat(),
+        early = mod(length(g) - length(o), unit);
+      return early ? [{ k: null, len: early }, ...o] : o;
     },
     /* everything three eighths long, rests too, so that it runs across the beat */
     threes = g => g.map(n => ({ k: n.k, len: 36 })),
@@ -101,16 +124,19 @@
     const over = mod(length(g), unit),
       more = unit - over;
     if (!over) return g;
-    if (airy && g.at(-1).k !== null) return [...g, { k: null, len: more }];
+    if ((airy && g.at(-1).k !== null) || g.at(-1).trip) return [...g, { k: null, len: more }];
     return [...g.slice(0, -1), { ...g.at(-1), len: g.at(-1).len + more }];
   };
   const cut = (g, len) => {
     const o = [];
     let t = 0;
-    for (const n of g) {
+    for (const u of units(g)) {
       if (t >= len) break;
-      o.push({ ...n, len: Math.min(n.len, len - t) });
-      t += n.len;
+      const n = u[0],
+        fits = length(u) <= len - t;
+      if (fits) o.push(...u);
+      else o.push({ k: n.trip ? null : n.k, len: len - t });
+      t += length(u);
     }
     return o;
   };
@@ -154,7 +180,7 @@
           ? [
               near,
               { k: pick([2, -2, 3, 5]), len: rest },
-              ...cut(pad(move(tail(M, 2), side), unit), bar),
+              ...cut(pad(move(tail(M, 2, unit), side), unit), bar),
               near,
               { k: 0, len: rest },
             ]
@@ -177,7 +203,7 @@
         if (o.length === 1) o.push(o[0]);
         return [...o, whole, move(vary(whole), climb())];
       },
-      rise: () => [whole, move(whole, climb()), move(pad(tail(M, Math.max(2, count >> 1)), unit), climb())],
+      rise: () => [whole, move(whole, climb()), move(pad(tail(M, Math.max(2, count >> 1), unit), unit), climb())],
       answer: () => [whole, move(pad(invert(M), bar), pick([0, 2, 4])), move(vary(whole), climb())],
       threes: () => [whole, move(pad(threes(M), unit), climb())],
     }[plan]();
@@ -186,7 +212,7 @@
     const add = g => {
       const q = cut(g, room - t);
       // cutting can leave a sliver of a note, so the one before takes its time
-      if (q.length > 1 && q.at(-1).len < 24 && q.length < g.length + 1 && length(g) > room - t)
+      if (q.length > 1 && !q.some(n => n.trip) && q.at(-1).len < 24 && q.length < g.length + 1 && length(g) > room - t)
         q.at(-2).len += q.pop().len;
       out.push(...q);
       t += length(q);
@@ -204,7 +230,7 @@
         plan === 'threes' && kind < 0.45
           ? pad(threes(M), unit)
           : change && kind < 0.25 + 0.2 * change
-            ? pad(tail(M, Math.max(2, count >> 1)), unit)
+            ? pad(tail(M, Math.max(2, count >> 1), unit), unit)
             : whole;
       add(move(vary(g), at));
     }
@@ -280,6 +306,16 @@
     );
   };
 
+  /* a triplet can't be written across a barline */
+  const inBars = (g, bar) => {
+    let t = 0;
+    return units(g).every(u => {
+      const from = t;
+      t += length(u);
+      return !u[0].trip || Math.floor(from / bar) === Math.floor((t - 1) / bar);
+    });
+  };
+
   /* the octave that puts a phrase nearest the middle of a part, or null if it won't go in at all */
   const seat = (ks, F, home, L) => {
     let best = null,
@@ -318,8 +354,12 @@
               o.home,
               o.lane,
             ),
-            score = ms && judge(g, ms, own, loose);
-          if (score !== null) all.push({ score, notes: g.map((n, j) => ({ m: ms[j], len: n.len })) });
+            score = ms && inBars(g, mt.bar) ? judge(g, ms, own, loose) : null;
+          if (score !== null)
+            all.push({
+              score,
+              notes: g.map((n, j) => ({ m: ms[j], len: n.len, ...(n.trip ? { trip: n.trip } : {}) })),
+            });
         }
       }
       all.sort((a, b) => b.score - a.score);
@@ -334,7 +374,7 @@
         bars: o.bars,
         notes: best.notes,
         abc: N.write(
-          best.notes.map(n => ({ p: n.m === null ? [] : [N.plain(n.m)], len: n.len })),
+          best.notes.map(({ m, ...n }) => ({ p: m === null ? [] : [N.plain(m)], ...n })),
           mt.bar,
         ),
       });
@@ -356,7 +396,8 @@
     return { steps: Math.max(3, t), on, notes, ...(fine ? { unit: 16 } : {}) };
   };
   /* Four loops made from the motif, for a stretch of so many quarter notes. Each is a list of loops played one after another,
-     {q: quarters from the start, long: quarters, and a loop's own fields}. change: 0 to 2, how often something happens. */
+     {q: quarters from the start, long: quarters, and a loop's own fields}. change: 0 to 2, how often something happens.
+     Loops count in eighths or sixteenths, so a motif with triplets only gets Threes, which has a rhythm of its own. */
   const loops = (o, r = Math.random) => {
     const F = field(o.pcs, o.home),
       M = fit(o.motif, F),
@@ -369,7 +410,8 @@
       change = o.change ?? 1,
       out = [];
     if (!ms) return out;
-    const plain = asLoop(M, ms),
+    const square = M.every(n => n.len % 6 === 0),
+      plain = asLoop(M, ms),
       /* a place every three eighths for each note and rest, up to five */
       few = ms.slice(0, 5),
       cross = {
@@ -441,7 +483,7 @@
       threes: () => turning(cross, [2, 3, 4][change]),
     };
     for (const [id, name, about] of PATTERN) {
-      const list = made[id]();
+      const list = square || id === 'threes' ? made[id]() : null;
       if (list) out.push({ id, name, about, list });
     }
     return out;

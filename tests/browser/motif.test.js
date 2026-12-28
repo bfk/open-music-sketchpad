@@ -31,3 +31,8 @@ test('a motif can come from a staff, as far as the note chosen', async () => {
   const p = await page(); const tune = "piece.ev.find(e=>e.type==='staff'&&e.lane==='p2')"; await choose(p, `{k:'ev',id:${tune}.id}`); const before = await p.ask(tune + '.abc');
   await p.ask('(()=>{noteEditor.i=2;showPanel()})()'); await p.click('#i-motif'); assert.deepEqual(await p.ask('Motif.read(piece.motif).map(n=>n.m)'), [62, 65, 63]); assert.equal(await p.ask('piece.motif.home'), 2); assert.equal(await p.ask(tune + '.abc'), before); await p.fine(); await p.close();
 });
+test('a triplet in the motif is engraved as one, and a pattern says what it cannot do', async () => {
+  const p = await page(); await ready(p, 4, 'narrative'); await p.fill('#m-abc', '(3DF_E D2 z2'); await p.click('#m-go'); assert.equal(await p.ask("document.querySelectorAll('.offer').length"), 4); await p.click('[data-use="0"]');
+  assert.ok(await p.ask("piece.ev.find(e=>e.lane==='p1'&&e.type==='staff'&&e.t<sectionSpans()[4].e&&e.t>=sectionSpans()[4].t-.01).abc.includes('(3')")); await p.ask("setLevel('notes',sectionSpans()[4].t)"); await p.wait(200);
+  await inside(p, 1); await p.choose('#s-home', '2'); await p.click('#m-style [value=pattern]'); assert.match(await p.see('#s-motif'), /triplets can’t go in one yet/); await p.fine(); await p.close();
+});

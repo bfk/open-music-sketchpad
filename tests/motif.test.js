@@ -69,6 +69,20 @@ test('rests are part of the motif', () => {
   }
   const s = [0, 1, 0, 1, 0, 1, 0]; assert.ok(Motif.surprise(s, [24, 24, 24, 24, 24, 96]).at(-1) > Motif.surprise(s, Array(6).fill(24)).at(-1)); // a late note is a surprise, even the right one
 });
+test('dotted rhythms and triplets are written as they were heard', () => {
+  const TRIPS = ['(3DF_E D2 z2', '(3D2 F2 _E2 D4', 'z (3DzF _E3 D', 'D2 (3F_ED (3zFD _E2'], DOTS = ['D3 F _E4', 'D3/ F/ _E2 z F', 'D F3 _E4'];
+  for (const abc of [...TRIPS, ...DOTS]) for (let s = 1; s < 5; s++) for (const ending of ['arrive', 'dodge', 'open']) {
+    const m = { abc, home: 2 }, a = make({ motif: m, ending, change: s % 3 }, s); assert.equal(Motif.problem(m), ''); assert.equal(a.length, 4, abc);
+    for (const q of a) {
+      const back = N.parse(q.abc); assert.deepEqual(back.map(n => [n.p[0] ? N.midi(n.p[0]) : null, n.len, n.trip]), q.notes.map(n => [n.m, n.len, n.trip]), q.abc);
+      let t = 0; back.forEach((n, i) => { if (n.trip === 1) { assert.ok(back[i + 1]?.trip === 2 && back[i + 2]?.trip === 2 && back[i + 3]?.trip !== 2, q.abc); assert.equal(Math.floor(t / 96), Math.floor((t + 3 * n.len - 1) / 96), q.abc); } t += n.len; }); assert.equal(t, 8 * 96);
+      if (TRIPS.includes(abc)) assert.ok(back.some(n => n.trip), q.abc);
+    }
+  }
+  for (let s = 1; s < 8; s++) for (const q of make({ motif: { abc: 'D3 F _E4', home: 2 } }, s).filter(q => q.id !== 'threes')) { let t = 0; for (const n of q.notes) { if (n.m !== null && n.len === 12) assert.equal(t % 48, 36, q.abc); t += n.len; } } // the short note stays just before the beat
+  assert.match(Motif.problem({ abc: '(3DF', home: 2 }), /three/); assert.match(Motif.problem({ abc: 'D2- (3DFE', home: 2 }), /tie/);
+  assert.deepEqual(Motif.loops({ motif: { abc: TRIPS[0], home: 2 }, pcs: DARK, home: 2, lane, quarters: 80 }, dice()).map(q => q.id), ['threes']); // not squared off into something else
+});
 test('nothing is offered where nothing fits', () => {
   assert.deepEqual(Motif.loops({ motif, pcs: DARK, home: 2, lane, quarters: 3 }), []); assert.deepEqual(make({ lane: { lo: 60, hi: 63 } }), []);
 });
