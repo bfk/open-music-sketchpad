@@ -152,14 +152,20 @@
       ends = [
         { t: fin, len: sub.last.len, m: note.m, how: C.restful(pcs, home).includes(note.m % 12) ? 'resolve' : 'pass' },
       ];
-    /* while an entry has moved the whole mode, everyone goes with it */
-    const away = [];
+    /* while an entry has moved the whole mode, everyone goes with it, and with whatever the subject does to it */
+    const away = [],
+      bent = [];
     entries.forEach((e, i) => {
-      if (e.how === 'mode' || e.level === home) return;
-      const scale = pcs.map(p => mod(p + e.level - home, 12));
+      const own = lead.filter(n => n.t >= e.at && n.t < upto(i)),
+        far = e.how !== 'mode' && e.level !== home,
+        scale = far ? pcs.map(p => mod(p + e.level - home, 12)) : pcs,
+        altered = C.excursions(own, scale, mt);
+      bent.push(...C.bends(own, scale));
       for (let t = e.at; t < upto(i); t += mt.bar) {
-        const here = C.sung(C.marked(lead, mt)).filter(n => n.t < t + mt.bar && n.t + n.len > t);
-        if (here.length)
+        const x = altered.find(q => q.t === t),
+          here = C.sung(C.marked(own, mt)).filter(n => n.t < t + mt.bar && n.t + n.len > t);
+        if (x) away.push(x);
+        else if (far && here.length)
           away.push({
             t,
             end: t + mt.bar,
@@ -169,8 +175,7 @@
           });
       }
     });
-    away.push(...C.excursions(lead, pcs, mt).filter(x => !away.some(a => a.t === x.t)));
-    const base = { lead, mt, pcs, home, cads: ends, clash, busy, bent: C.bends(lead, pcs), away, r };
+    const base = { lead, mt, pcs, home, cads: ends, clash, busy, bent, away, r };
     base.says = C.harmony(base, away);
     const hears = (id, voices) =>
         voices.filter(q => q.id !== id && q.v.length).map(q => ({ v: C.marked(q.v, mt), above: row(q.id) < row(id) })),
@@ -192,17 +197,24 @@
         room = b && b.at + sub.last.t - a.over;
       let tune = null;
       if (b && room >= mt.bar / 2) {
-        const against = { v: C.marked(b.v, mt).map(n => ({ ...n, flip: true })), above: row(b.id) < row(a.id) },
-          slots = landing(C.answering(b.v, [], a.over, b.over, mt, busy, r), b.at + sub.last.t).filter(
-            n => n.t >= a.over,
-          ),
-          got = C.sing({
-            ...base,
-            lane: lane(a.id),
-            job: 'counter',
-            others: [against],
-            slots: [...fixed(a.v), ...slots],
-          });
+        const against = { v: C.marked(b.v, mt).map(n => ({ ...n, flip: true })), above: row(b.id) < row(a.id) };
+        /* several, and the one with the best shape for what it costs. The smoothest is seldom the one you'd remember. */
+        let got = null;
+        for (let i = 0; i < 6; i++) {
+          const slots = landing(C.answering(b.v, [], a.over, b.over, mt, busy, r), b.at + sub.last.t).filter(
+              n => n.t >= a.over,
+            ),
+            x = C.sing({
+              ...base,
+              bold: bold[clash],
+              lane: lane(a.id),
+              job: 'counter',
+              others: [against],
+              slots: [...fixed(a.v), ...slots],
+            }),
+            s = x && x.cost + plainness(x.v.filter(n => n.t >= a.over)) * bold[clash];
+          if (x && (!got || s < got.s)) got = { ...x, s };
+        }
         if (got) {
           const v = got.v.filter(n => n.t >= a.over),
             home0 = later(back(v, b, o), -b.at);
@@ -269,6 +281,7 @@
           got = C.sing({
             ...base,
             lane: lane(e.id),
+            bold: bold[clash] / 2,
             job: lowest ? 'bass' : 'counter',
             others: hears(e.id, voices),
             slots: [...fixed(voices[i].v), ...slots],
@@ -317,6 +330,22 @@
     }
     return out;
   };
+  /* how free a line is to leap, for few, some and many clashes */
+  const bold = [0.4, 0.8, 1];
+  /* What makes a line easy to forget: staying in a small space, never leaping, or coming back to its highest note. 0 is good. */
+  const plainness = line => {
+    const ms = C.sung(line).map(n => n.m);
+    if (ms.length < 4) return 0;
+    const top = Math.max(...ms),
+      span = top - Math.min(...ms),
+      leaps = ms.filter((m, i) => i && Math.abs(m - ms[i - 1]) > 4).length;
+    return (
+      Math.max(0, 9 - span) * 0.12 +
+      Math.max(0, span - 16) * 0.12 +
+      (leaps ? 0 : 0.35) +
+      (ms.filter(m => m === top).length - 1) * 0.15
+    );
+  };
   /* rests before a part comes in, a measure at a time */
   const waiting = (to, mt) => Array.from({ length: to / mt.bar }, (_, i) => ({ t: i * mt.bar, len: mt.bar, m: null }));
   /* the opposite of moved: a line written against an entry, as it would be against the subject at home */
@@ -336,7 +365,7 @@
     });
   };
 
-  const api = { WAYS, subject, awayFrom, moved, plan, rubs, overlaps, write };
+  const api = { plainness, WAYS, subject, awayFrom, moved, plan, rubs, overlaps, write };
   if (node) module.exports = api;
   else root.Fugue = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -261,7 +261,7 @@
         next = [],
         away = (o.away || []).find(x => n.t >= x.t && n.t < x.end),
         says = (o.says || []).find(x => n.t >= x.t && n.t < x.end),
-        ladder = rungs(away ? away.at(n.t) : pcs);
+        ladder = rungs(says?.at ? says.at(n.t) : away ? away.at(n.t) : pcs);
       /* an echo's note may move by a step where it doesn't fit, unless it's one of the first few. Even those give way to a note the lead has altered. */
       const near =
         n.fix === undefined
@@ -303,7 +303,7 @@
           if (Math.abs(p - x) > 24) c += 0.6;
         });
         if (!bass && w >= 0.8 && heard[0].some(x => x !== null && x % 12 === p % 12) && !lands) c += 0.5; // a new pitch says more than a doubled one
-        c += 0.7 * ((p - mid) / wide) ** 2;
+        c += (o.bold ? 0.35 : 0.7) * ((p - mid) / wide) ** 2;
         // each pitch is worth what it would be under every likely chord. So a clear line gets a clear bass, and an
         // unclear one gets notes that the likely chords share, and nobody settles it.
         if (says?.readings.length && n.fix === undefined) {
@@ -339,8 +339,9 @@
               a = Math.abs(d),
               ease = gap ? 0.5 : 1;
             if (a > 12 && n.fix === undefined) continue;
-            // the line itself
+            // the line itself. A bold one is freer to leap, and is pushed to go somewhere
             x +=
+              (o.bold && a > 2 && a !== 6 && a <= 12 ? 1 - o.bold * 0.6 : 1) *
               (a === 0
                 ? bass
                   ? 0.9
@@ -361,7 +362,8 @@
                             : 1.2
                           : a === 12
                             ? 1.6
-                            : 3) * ease;
+                            : 3) *
+              ease;
             const e = s.a === null ? 0 : s.m - s.a;
             if (Math.abs(e) >= 5 && a > 2) x += Math.sign(e) === Math.sign(d) ? 2.5 : 0.6;
             if (Math.abs(e) >= 5 && a && a <= 2 && Math.sign(e) !== Math.sign(d)) x -= 0.4;
@@ -431,7 +433,7 @@
   /* The chords a measure of the lead could be. Triads and sevenths: anything further is a line on its way somewhere, not a chord.
      A reading is as good as the share of the measure it explains, with something for its root being heard, and something off for a seventh,
      so that a seventh has to be sung to count. Each is {root, kind, pcs, w}, best first, and the w add up to 1.
-     clear is how far ahead the best root is of any other, 0 to 1. Near 0, the line hasn't said. lean gives a root a head start. */
+     fit is the share of it that the best one explains. clear is how far ahead the best root is of any other, 0 to 1. Near 0, the line hasn't said. lean gives a root a head start. */
   const KINDS = [
     ['major', [0, 4, 7]],
     ['minor', [0, 3, 7]],
@@ -465,14 +467,14 @@
           (pcs.length > 3 ? (heard[pcs[3]] ? 0.1 : 0.25) : kind === 'diminished' ? 0.15 : 0); // more often the top of a seventh chord
         all.push({ root, kind, pcs, s });
       }
-    if (!all.length) return { readings: [], clear: 0 };
+    if (!all.length) return { readings: [], clear: 0, fit: 0 };
     all.sort((a, b) => b.s - a.s);
     const sum = all.reduce((x, q) => x + Math.exp((q.s - all[0].s) / 0.08), 0),
       readings = all.map(({ s, ...q }) => ({ ...q, w: Math.exp((s - all[0].s) / 0.08) / sum })).filter(q => q.w > 0.03),
       roots = Array(12).fill(0);
     for (const q of readings) roots[q.root] += q.w;
     const [first, second] = [...roots].sort((a, b) => b - a);
-    return { readings, clear: first - second };
+    return { readings, clear: first - second, fit: all[0].pcs.reduce((x, p) => x + heard[p], 0) / total };
   };
   /* Where the lead goes when it leaves the mode. Each measure with a bent note has a scale of its own: the section's, with the lead's
      version of any letter it has changed, there or in the measures next to it that bend too. A list of {t, end, bent, at, readings, clear},
@@ -506,6 +508,45 @@
       return { t: from, end, bent, at: scaleAt, ...read(here, from, end, bent, all, mt) };
     });
   };
+  /* A measure that no one chord explains may be several, changing by the half or by the beat. The pieces it falls into, or null to leave it whole.
+     scaleAt is what the lead makes of the section's pitches at a place. */
+  const pieces = (here, whole, from, mt, pcs, scaleAt, pull) => {
+    if (whole.fit >= 0.8) return null;
+    const half = mt.bar / 2,
+      cuts = [[half, half], mt.beats].filter((q, i) => q.length > 1 && (i || mt.beats.length % 2 === 0));
+    let best = null;
+    for (const lens of cuts) {
+      let t = from;
+      const out = lens.map(len => {
+        const a = t,
+          b = (t += len),
+          v = here.filter(n => n.t < b && n.t + n.len > a),
+          q = v.length ? read(v, a, b, [], new Set([...scaleAt(a), ...pcs]), mt) : { readings: [], clear: 0, fit: 0 };
+        return { t: a, end: b, ...q, pull, kinds: new Set(v.map(n => n.m % 12)).size };
+      });
+      if (out.some(q => !q.readings.length || q.kinds < 2)) continue;
+      const fit = out.reduce((x, q) => x + q.fit, 0) / out.length;
+      if (fit >= whole.fit + 0.15 && (!best || fit > best.fit + 0.1)) best = { fit, out };
+    }
+    return (
+      best &&
+      best.out.map(({ kinds, ...q }) => {
+        // the pitches to choose from there: the line's own, with whatever the chord needs in place of what it rules out
+        const need = q.clear > 0.3 ? q.readings[0].pcs : [],
+          at = t => {
+            const on = scaleAt(t),
+              more = need.filter(p => !on.includes(p));
+            return [
+              ...on.filter(
+                p => pcs.includes(p) || need.includes(p) || !more.some(x => [1, 11].includes(mod(x - p, 12))),
+              ),
+              ...more,
+            ];
+          };
+        return { ...q, at };
+      })
+    );
+  };
   /* What each measure of the lead could be, for the whole line: its excursions, and the measures in the mode read the same way.
      Home has a small head start, and a good one where a phrase begins, since that's where a phrase says where it is. The line can still
      say otherwise. In the mode this pulls less, because there the lines lead. */
@@ -523,7 +564,7 @@
         x = away.find(q => q.t === from),
         here = v.filter(n => n.t < to && n.t + n.len > from),
         begins = starts.includes(k);
-      if (x) out.push({ ...x, pull: 1 });
+      if (x) out.push(...(pieces(here, x, from, mt, pcs, x.at, 1) || [{ ...x, pull: 1 }]));
       else if (here.length) {
         const q = read(here, from, to, [], new Set(pcs), mt, root => (root === home ? (begins ? 0.25 : 0.06) : 0));
         // a field with no chords in it still has a home
@@ -535,7 +576,12 @@
             clear: 0.7,
             pull: 0.7,
           });
-        else out.push({ t: from, end: to, ...q, pull: begins ? 1.1 : 0.7 });
+        else
+          out.push(
+            ...((!begins && pieces(here, q, from, mt, pcs, () => pcs, 0.7)) || [
+              { t: from, end: to, ...q, pull: begins ? 1.1 : 0.7 },
+            ]),
+          );
       }
     }
     return out;
@@ -622,7 +668,13 @@
       note = null;
     if (job === 'together') slots = lead.map(({ fix, st, ...n }) => ({ ...n, m: n.m === null ? null : 0 }));
     else if (job === 'bass')
-      slots = finish(cads.reduce((v, c) => arrive(v, c.t), undecided(slowly(cads, end, mt, busy, r), o.away, mt, r)));
+      slots = finish(
+        // it moves where a cadence does, and where the chord changes inside a measure
+        [...cads.map(c => c.t), ...o.says.filter(x => x.t % mt.bar).map(x => x.t)].reduce(
+          arrive,
+          undecided(slowly(cads, end, mt, busy, r), o.away, mt, r),
+        ),
+      );
     else if (job === 'echo') {
       const starts = phrases(lead, cads, end, mt),
         voices = others.map(q => q.v);
@@ -766,7 +818,12 @@
       }
       return p;
     };
-    return v.map(n => ({ p: n.m === null ? [] : [spell(n.m)], len: n.len, ...(n.trip ? { trip: n.trip } : {}) }));
+    /* a note that came from somewhere keeps the letter it was written on */
+    const own = n => {
+      const ac = n.st === undefined ? 9 : n.m - N.midi({ st: n.st, ac: 0 });
+      return Math.abs(ac) <= 1 ? { st: n.st, ac } : spell(n.m);
+    };
+    return v.map(n => ({ p: n.m === null ? [] : [own(n)], len: n.len, ...(n.trip ? { trip: n.trip } : {}) }));
   };
 
   const api = {

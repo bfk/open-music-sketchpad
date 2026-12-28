@@ -101,3 +101,8 @@ test('notes on their way somewhere are told from the ones they join', () => {
   assert.deepEqual(pass('c2 e2 g2 e2 | c8'), []); // leaps
   assert.deepEqual(pass('c2 z2 d2 z2 | e8'), []); // nothing next to them
 });
+test('a measure that changes chord by the half or the beat is read that way', () => {
+  const said = abc => { const lead = C.line(N.parse(abc)), o = { lead, ...WHITE, mt: M4, cads: [] }; return C.harmony(o, C.excursions(lead, WHITE.pcs, M4)).map(q => [q.t, name(q)]); };
+  assert.deepEqual(said('c8 | _a/ _e/ c/ _A/ g/ d/ _B/ G/ ^f/ d/ c/ =A/ ^G/ ^F/ E').slice(1), [[96, '8 major'], [120, '7 minor'], [144, '2 7'], [168, '4 major']]);
+  assert.deepEqual(said('c2 e2 g2 e2 | c e g c B d f B | c8').map(q => q[0]), [0, 96, 144, 192]); assert.equal(said('c2 e2 g2 e2 | f2 a2 c2 a2 | c8').length, 3); // one chord is still one chord
+});

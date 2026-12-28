@@ -50,3 +50,16 @@ test('it says where the subject rubs against itself', () => {
   const o = setting(['4/4', [0, 2, 4, 5, 7, 9, 11], 0, 'c4 e4 | d4 f4 | e4 c4 | c4']), x = F.overlaps(o.sub, o); assert.deepEqual([...new Set(x.map(q => q.bar))], [1, 2]); const home = x.find(q => q.bar === 1 && q.level === 0); assert.deepEqual(home.at, [96, 144, 192]); // d on c, f on e, and e on d
   assert.equal(F.subject(C.line(N.parse('z8')), N.meter('4/4')), null);
 });
+/* two of BK's own: one that sits in its mode, and one that hardly settles anywhere */
+const OWN = [['4/4', [2, 4, 5, 7, 9, 11, 0], 7, 'G G/ A/ B G d g g/ f/ e/ d/ | c/ d/ e/ c/ B/ c/ d/ B/ A F D2'], ['4/4', [2, 4, 5, 7, 9, 11, 0], 9, 'A B c A _B2 c d | _e c f4 e d | c2 G2 c d e2 | _a/ _e/ c/ _A/ g/ d/ _B/ G/ ^f/ d/ c/ =A/ ^G/ ^F/ E']];
+test('a chromatic entry is spelled as the subject is, letter for letter', () => {
+  const o = setting(OWN[1]); assert.match(abc(F.moved(o.sub.v, 4, 'key', o), o), /_e'\/ _b\/ g\/ _e\/ .*\^d\/ \^c\/ B \|$/); assert.match(abc(o.sub.v, o), /_a\/ .*\^G\/ \^F\/ E \|$/);
+});
+test('the others follow an entry’s altered notes when the mode has moved', () => {
+  const o = setting(OWN[1]); o.plan = o.plan.map(e => (e.level === 4 ? { ...e, how: 'key' } : e)); // on E, the subject's B♭ is an F natural where the moved mode has F♯
+  for (const q of F.write(o, dice())) { const e = entry(q, o.plan[1], o), at = C.sung(e).filter(n => n.m % 12 === 5); assert.ok(at.length); for (const n of at) for (const v of q.voices) for (const z of C.sung(v.v)) { const t = n.t + 384; if (z.t < t + n.len && t < z.t + z.len) assert.notEqual(z.m % 12, 6, `${v.id} at ${z.t}`); } }
+});
+test('the countersubject goes somewhere, even with few clashes', () => {
+  for (const [T, least] of [[OWN[0], 8], [OWN[1], 6.5]]) for (const clash of [0, 1, 2]) { let span = 0, n = 0; for (let s = 1; s < 5; s++) for (const q of F.write(setting(T, { clash }), dice(s))) { const v = q.voices.find(x => x.id === 'p2'), b = v.blocks.find(x => x.kind === 'counter'), ms = C.sung(v.v).filter(x => x.t >= b.from && x.t < b.to).map(x => x.m); span += Math.max(...ms) - Math.min(...ms); n++; } assert.ok(span / n > least, `${span / n}`); }
+  const plain = a => F.plainness(C.line(N.parse(a))); assert.ok(plain('c2 d2 c2 d2 | c2 B2 c2 d2') > plain('c2 g2 f2 e2 | d2 a2 G2 c2') + .5);
+});

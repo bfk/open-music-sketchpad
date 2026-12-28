@@ -144,7 +144,7 @@ Behind a phrase there are a few hundred tries. The app drops any with awkward le
 
 Once you have a line on a staff, the app can write parts to go against it. Your line leads. There's no chord plan: each new part listens to the ones already there, and the harmony is what they add up to.
 
-The bass expects a phrase to open at home, and gives home a small head start everywhere else. If your line opens by spelling another chord, it goes with that. Quick notes that only step between two others count for less, both in what the harmony seems to be and in what clashes.
+The bass expects a phrase to open at home, and gives home a small head start everywhere else. If your line opens by spelling another chord, it goes with that. Where your line changes chord inside a measure, the bass can too. Quick notes that only step between two others count for less, both in what the harmony seems to be and in what clashes.
 
 1. **Tap the staff** and open **Write the other parts**. If the section has no home note, choose one.
 2. **Give each empty part a job**, or leave it alone.
@@ -189,7 +189,7 @@ In the first two, an entry on the fifth answers a fifth near the start of the su
 
 To begin with, entries take turns between home and one other note: the fifth, if it can hold a chord of its own in the section's pitches, and otherwise the fourth. So a subject in E Phrygian is answered on A.
 
-As the second part enters, the first goes on with a **countersubject**, which then goes against each later entry. It's written to work above and below the subject, and each version says whether it does. **Where it overlaps itself** tells you how the subject sounds against itself if a part comes in early.
+As the second part enters, the first goes on with a **countersubject**, which then goes against each later entry. It's written to work above and below the subject, and each version says whether it does. It's chosen for its shape as well as its fit, so it will leap, and more so with more **Clashes**. **Where it overlaps itself** tells you how the subject sounds against itself if a part comes in early.
 
 ### Let the app fill some in
 
