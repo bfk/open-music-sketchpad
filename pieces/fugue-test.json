@@ -17,6 +17,6 @@
   {"id":"6sho87t","name":"A","d":600,"pulse":[{"at":0,"bpm":90}],"pcs":[2,4,5,7,9,11,0],"home":7,"col":3,"note":""}
  ],
  "ev": [
-  {"id":"k4witby","type":"staff","lane":"p1","t":26.667,"d":8,"abc":"G G/ A/ B G d g | g/ f/ e/ d/ c/ d/ e/ c/ B/ c/ d/ B/ A F D2","meter":"4/4","bars":3,"fill":3}
+  {"id":"k4witby","type":"staff","lane":"p1","t":0,"d":8,"abc":"G G/ A/ B G d g | g/ f/ e/ d/ c/ d/ e/ c/ B/ c/ d/ B/ A F D2","meter":"4/4","bars":3,"fill":3}
  ]
 }
