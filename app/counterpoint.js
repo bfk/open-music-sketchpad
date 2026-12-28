@@ -276,7 +276,17 @@
         const rubs = sounding.map(h => {
           const all = h.filter(Boolean),
             low = Math.min(p, ...all.map(x => x.m));
-          return all.reduce((s, x) => s + rub(p, x.m, low, sparse) * (x.pass ? 0.3 : 1), 0) * care;
+          return (
+            all.reduce((s, x) => {
+              let c = rub(p, x.m, low, sparse);
+              if (x.flip) {
+                // this part will be used on the other side of that one too, so it has to work there
+                const over = p + 12 * Math.ceil(Math.abs(p - x.m) / 12 || 1) * (p < x.m ? 1 : -1);
+                c = Math.max(c, rub(over, x.m, Math.min(over, x.m), sparse));
+              }
+              return s + c * (x.pass ? 0.3 : 1);
+            }, 0) * care
+          );
         });
         let hung = 0; // what a note held over from before costs when the others move under it
         let c = n.fix === undefined || p === n.fix ? 0 : 2.4;
@@ -775,6 +785,11 @@
     compare,
     notes,
     rub,
+    sing,
+    answering,
+    bends,
+    read,
+    harmony,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Counterpoint = api;

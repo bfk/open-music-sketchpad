@@ -169,6 +169,28 @@ The bass expects a phrase to open at home, and gives home a small head start eve
 
 Everywhere else the parts keep to the section's pitches, avoid moving in parallel fifths and octaves, and have no eighth notes against a line that has none, unless you choose **Busy**. The section needs a pulse, or the players couldn't line up.
 
+### Start a fugue
+
+A fugue starts with one tune, the subject, and each part brings it in by turns. The app plans and writes that opening. What comes after it is still up to you.
+
+1. **Write a subject** on a staff, up to 8 measures, then tap the staff and open **Start a fugue**. The section needs a pulse and a home note.
+2. **Look at the plan.** There's a row for each part and a block for each entry, marked with the note that home becomes. Tap a block to change when it comes in and on what, or to leave that part out. An entry that starts before the last one has finished overlaps it.
+3. **Tap Show versions.** **Hear it** plays one. **Use this** writes it, carrying on from your own notes.
+
+Every entry keeps the subject's rhythm exactly. How the pitches get to a new note is your choice:
+
+| How it gets there | What happens |
+| --- | --- |
+| **Stay in the mode** | The subject bends to fit the section's pitches |
+| **Move the mode** | The whole mode goes along, and the other parts with it, so the music changes key |
+| **Exact** | The same, with no exceptions. It's offered only where it would be different |
+
+In the first two, an entry on the fifth answers a fifth near the start of the subject with home, as fugues usually do.
+
+To begin with, entries take turns between home and one other note: the fifth, if it can hold a chord of its own in the section's pitches, and otherwise the fourth. So a subject in E Phrygian is answered on A.
+
+As the second part enters, the first goes on with a **countersubject**, which then goes against each later entry. It's written to work above and below the subject, and each version says whether it does. **Where it overlaps itself** tells you how the subject sounds against itself if a part comes in early.
+
 ### Let the app fill some in
 
 Open **Generate material**, choose a texture and how full it should be, then tap **Generate**. It only fills parts that are empty in that section. **Try another** replaces what was generated, but never anything you drew or changed.

@@ -1,0 +1,52 @@
+const test = require('node:test'), assert = require('node:assert');
+const F = require('../app/fugue.js'), C = require('../app/counterpoint.js'), N = require('../app/notation.js');
+const dice = (s = 7) => () => ((s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x6d2b79f5 | 0), ((s ^ (s >>> 14)) >>> 0) / 4294967296);
+const parts = [['p1', 67, 88], ['p2', 57, 77], ['p3', 45, 65], ['p4', 36, 57]].map(([id, lo, hi]) => ({ id, lo, hi })), ids = parts.map(p => p.id);
+/* subjects in different modes and meters, none of them made to fit */
+const TUNES = [
+  ['4/4', [0, 2, 3, 5, 7, 8, 10], 0, 'z c/ =B/ c G _A c/ =B/ c d | G c/ =B/ c d F/ G/ _A2 G/ F/ | _E4'], // Bach, the Well-Tempered Clavier, book 1, C minor
+  ['3/4', [9, 11, 0, 2, 4, 6, 7], 9, 'A3 B c B | A2 e3 d | c z B A ^F2 | E4'], ['4/4', [5, 7, 9, 11, 0, 2, 4], 5, 'F2 A c3 B2 | z A G3 e d2 | c4'],
+  ['4/4', [4, 5, 7, 9, 11, 0, 2], 4, 'E3 F G2 z B | A3 c F2 G F | E4'], ['6/8', [7, 9, 11, 0, 2, 4, 5], 7, 'G3 d2 f | z e c A2 B | G3'],
+  ['4/4', [0, 2, 4, 5, 7, 9, 11], 0, 'c2 z G A3 c | B2 f3 e d2 | c4'], ['4/4', [2, 7, 9, 0], 2, 'D3 A z G D2 | c3 A G2 z2 | D4'],
+];
+const setting = ([m, pcs, home, abc], more = {}) => { const mt = N.meter(m), line = C.line(N.parse(abc, mt.bar)), sub = F.subject(line, mt), o = { line, mt, pcs, home, parts, busy: 1, clash: 1 }; return { ...o, sub, plan: F.plan(sub, { pcs, home, own: 'p2', ids }), ...more }; };
+const abc = (v, o) => N.write(C.notes(v, o.pcs, v), o.mt.bar), rhythm = v => C.sung(v).map(n => [n.t, n.len]);
+/* the entry as it was written: it starts where the plan says, and lasts as long as the subject */
+const entry = (q, e, o) => { const from = e.bar * o.mt.bar; return q.voices.find(v => v.id === e.id).v.filter(n => n.t >= from && n.t < from + o.sub.end).map(n => ({ ...n, t: n.t - from })); };
+
+test("Bach's own answer to his subject", () => {
+  const o = setting(TUNES[0]); assert.equal(abc(F.moved(o.sub.v, 7, 'key', o), o), N.write(N.parse('z g/ ^f/ g c _e g/ f/ g a | d g/ ^f/ g a c/ d/ _e2 d/ c/ | _B4'), 96).trim());
+  assert.equal(C.sung(F.moved(o.sub.v, 7, 'exact', o))[3].m % 12, 2); // with no exceptions the G goes to D
+});
+test('the answer goes to the fifth where that can hold a chord, and otherwise to the fourth', () => {
+  const white = [0, 2, 4, 5, 7, 9, 11]; assert.deepEqual([0, 2, 4, 5, 7, 9].map(h => F.awayFrom(white, h)), [7, 9, 9, 0, 2, 4]); // Ionian to Aeolian: only Phrygian takes the fourth
+  assert.equal(F.awayFrom(white, 11), 4); assert.equal(F.awayFrom([2, 7, 9, 0], 2), 7); assert.equal(F.awayFrom([0, 4, 8], 0), 0);
+});
+test('every entry has the subject’s exact rhythm and comes in as planned, in any mode', () => {
+  for (const T of TUNES) for (const how of F.WAYS) { const o = setting(T); o.plan = o.plan.map(e => (e.level === o.home ? e : { ...e, how })); const got = F.write(o, dice()); assert.ok(got.length, T[3]);
+    for (const q of got) for (const e of o.plan) { const v = entry(q, e, o), want = e.bar ? F.moved(o.sub.v, e.level, e.how, o) : o.sub.v; assert.deepEqual(rhythm(v), rhythm(want), `${T[3]} ${how} ${e.id}`); const d = C.sung(v)[0].m - C.sung(want)[0].m; assert.equal(d % 12, 0); assert.deepEqual(C.sung(v).map(n => n.m - d), C.sung(want).map(n => n.m)); } }
+});
+test('nobody else leaves the mode while the entries stay in it, and everyone gets to the end', () => {
+  for (const T of TUNES) { const o = setting(T); for (const q of F.write(o, dice())) { assert.equal(q.bars, o.sub.every * 3 + Math.ceil(o.sub.end / o.mt.bar)); const end = o.sub.every * 3 * o.mt.bar + o.sub.last.t;
+    for (const v of q.voices) { const e = o.plan.find(x => x.id === v.id); assert.equal(C.sung(v.v).at(-1).t, end, v.id); let t = 0; for (const n of v.v) { assert.equal(n.t, t); t += n.len; }
+      for (const n of C.sung(v.v)) if (n.t >= e.bar * o.mt.bar + o.sub.end && T !== TUNES[0]) assert.ok(o.pcs.includes(n.m % 12), `${T[3]} ${v.id} at ${n.t}`); } } }
+});
+test('an entry that moves the mode takes the others with it', () => {
+  const o = setting(TUNES[5]); o.plan = o.plan.map(e => (e.level ? { ...e, level: 2, how: 'key' } : e)); const D = o.pcs.map(p => (p + 2) % 12); let sharp = 0;
+  for (const q of F.write(o, dice())) for (const v of q.voices) for (const n of C.sung(v.v)) if (n.t >= 192 && n.t < 384 && !(v.id === 'p2' && n.t === 192)) { // your last note is held as it comes in
+      assert.ok(D.includes(n.m % 12), `${v.id} at ${n.t}`); if ([1, 6].includes(n.m % 12)) sharp++; } assert.ok(sharp);
+});
+test('entries can overlap, two parts are enough, and there may be no room for a countersubject', () => {
+  const o = setting(TUNES[1]); o.plan = o.plan.map((e, i) => ({ ...e, bar: i })); const got = F.write(o, dice()); assert.ok(got.length); for (const q of got) { assert.equal(q.counter, null); for (const e of o.plan) assert.deepEqual(rhythm(entry(q, e, o)), rhythm(o.sub.v)); }
+  const two = setting(TUNES[2]); two.plan = two.plan.slice(0, 2); for (const q of F.write(two, dice())) { assert.equal(q.voices.length, 2); assert.ok(q.counter); }
+});
+test('the countersubject comes back, and seldom needs changing', () => {
+  let of = 0, moved = 0, turned = 0, n = 0; for (const T of TUNES) for (let s = 1; s < 4; s++) for (const q of F.write(setting(T), dice(s))) { n++; of += q.counter.of; moved += q.counter.moved; turned += q.counter.turned; } assert.ok(of > n * 4); assert.ok(moved / of < .12, `${moved} of ${of}`); assert.ok(turned / n < .8, `${turned / n}`);
+});
+test('hardly any parallel fifths or octaves', () => {
+  let par = 0, n = 0; for (const T of TUNES) for (let s = 1; s < 4; s++) for (const q of F.write(setting(T), dice(s))) { n++; q.voices.forEach((a, i) => q.voices.slice(i + 1).forEach(b => (par += C.compare(a.v, b.v).perfect))); } assert.ok(par / n < .4, `${par / n}`);
+});
+test('it says where the subject rubs against itself', () => {
+  const o = setting(['4/4', [0, 2, 4, 5, 7, 9, 11], 0, 'c4 e4 | d4 f4 | e4 c4 | c4']), x = F.overlaps(o.sub, o); assert.deepEqual([...new Set(x.map(q => q.bar))], [1, 2]); const home = x.find(q => q.bar === 1 && q.level === 0); assert.deepEqual(home.at, [96, 144, 192]); // d on c, f on e, and e on d
+  assert.equal(F.subject(C.line(N.parse('z8')), N.meter('4/4')), null);
+});
