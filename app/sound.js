@@ -4,6 +4,7 @@ let audio,
   reverb,
   liveNodes = [],
   playTimer,
+  followFrame,
   audioStart = 0,
   playedFrom = 0,
   playUntil = 0,
@@ -40,6 +41,26 @@ const startAudio = () => {
   const d = noise.getChannelData(0);
   for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   return audio;
+};
+/* Start the sound, and say whether it's really going. A phone or tablet can take the sound away (a call, another app, a locked screen) and
+   leave a clock that never starts again and never says so. Then the only cure is a new one. */
+const clockRuns = async c => {
+  const t = c.currentTime;
+  c.resume().catch(() => {}); // this may never answer, so watch the clock instead
+  for (let i = 0; i < 40; i++) {
+    if (c.state === 'running' && c.currentTime > t) return true;
+    await new Promise(ok => setTimeout(ok, 15));
+  }
+  return false;
+};
+const wakeAudio = async () => {
+  const c = startAudio();
+  if (await clockRuns(c)) return true;
+  if (audio === c) {
+    c.close().catch(() => {});
+    audio = null;
+  }
+  return clockRuns(startAudio());
 };
 const frequency = m => 440 * 2 ** ((m - 69) / 12);
 const trackNode = (n, g) => {
@@ -289,6 +310,7 @@ const planPlayback = (from, only) => {
   return q.sort((a, b) => a.t - b.t);
 };
 const playNext = () => {
+  if (audio.state !== 'running') return stopPlaying(); // something else has taken the sound
   const now = playedFrom + audio.currentTime - audioStart;
   while (playQueue.length && playQueue[0].t < now + 0.5) {
     const q = playQueue.shift(),
@@ -304,9 +326,10 @@ const showPlaying = on => {
 /* only: one thing to hear alone, or a list of them. They needn't be in the piece. */
 const startPlaying = async (from, only) => {
   stopPlaying();
-  const c = startAudio(),
-    mine = ++playRequest;
-  await c.resume();
+  const mine = ++playRequest,
+    awake = await wakeAudio();
+  if (mine !== playRequest) return;
+  if (!awake) return showMessage('The sound didn’t start. Try once more');
   if (from >= totalTime() - 0.5) from = 0;
   if (!only && videoOn()) {
     waiting = true;
@@ -321,18 +344,19 @@ const startPlaying = async (from, only) => {
   playQueue = planPlayback(from, only);
   playedFrom = from;
   hearingOne = !!only;
-  audioStart = c.currentTime + 0.12;
+  audioStart = audio.currentTime + 0.12;
   playUntil = only ? Math.max(...[only].flat().map(e => e.t + e.d)) + 0.4 : totalTime();
   playing = true;
   showPlaying(true);
   playNext();
   if (playing) {
     playTimer = setInterval(playNext, 120);
-    requestAnimationFrame(followPlayhead);
+    followFrame = requestAnimationFrame(followPlayhead);
   }
 };
 const stopPlaying = () => {
   clearInterval(playTimer);
+  cancelAnimationFrame(followFrame);
   playRequest++;
   playing = waiting = false;
   playQueue = [];
@@ -363,7 +387,7 @@ const followPlayhead = () => {
     w = visibleWidth();
   if (!dragging && !pinch && (x > w * (viewLevel === 'section' ? 1 : 0.9) || x < 0) && screenMap.W > w + 4)
     showTime(playhead);
-  requestAnimationFrame(followPlayhead);
+  followFrame = requestAnimationFrame(followPlayhead);
 };
 $('play').onclick = () => (playing || waiting ? stopPlaying() : startPlaying(playhead));
 /* Back goes to the start of this section, or to the one before if it has only just begun */
