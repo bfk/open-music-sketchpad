@@ -195,12 +195,12 @@ In cells and loops, join notes with a plus sign to play them together: `C4+E4+G4
 
 Draw with the **Notes** tool, or tap a staff you already have. Then, in the panel:
 
-1. **Tap where you want a note.** Anything that isn't a note is a rest already, so you can start on any beat. The marks under the staff are the beats.
-2. **Slide up or down before you lift** to get the pitch right. Its name is above the staff, clear of your finger.
+1. **Tap where you want a note.** Anything that isn't a note is a rest already, so you can start on any beat. The ruler under the staff marks the beats and numbers the measures.
+2. **Slide before you lift** to get it right: up or down for the pitch, sideways for the beat. Its name is above the staff, clear of your finger.
    Tapping and sliding keep to the section's [pitch field](#sections). In D Phrygian, the E line gives you E♭. In a section with only D, G, A and C, you land on one of those.
 3. **Then shape it.** The buttons change the note that's highlighted, and the one you've just added always is. There's nothing to choose first. The next note starts out the same length.
 
-**To change a note,** tap anywhere between it and the next one. Hold and slide to move it. The arrows step from note to note, rests included. Swipe sideways to move along the staff.
+**To change a note,** tap anywhere between it and the next one. Slide it up or down to change its pitch, or sideways to another beat if there's a rest with room for it. The arrows step from note to note, rests included. To move along a long passage, swipe the ruler.
 
 **The rest of the music stays where it is** when you change a note. A shorter note leaves a rest. A longer one takes time from what follows, and the app says so if that covers a note. A note you tap in is cut short if there isn't room for all of it.
 

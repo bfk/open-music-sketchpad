@@ -21,6 +21,7 @@ test('a tap finds the note there, or a place in the rest', () => {
 test('silence keeps the place, closing up does not, and room can be made', () => {
   assert.equal(put(P.silence(read('A2 B2 c4'), 1)), 'A2 z2 c4 |'); assert.equal(put(P.silence(read('A2- A2 c4'), 1)), 'A2 z2 c4 |'); assert.equal(put(P.closeUp(read('A2 B2 c4'), 1)), 'A2 c4'); assert.equal(put(P.makeRoom(read('A2 B2 c4'), 1, 24)), 'A2 z2 B2 c4'); assert.equal(P.closeUp(read('A2'), 0).i, -1);
 });
+test('an emptied place joins the rests around it', () => { assert.equal(put(P.vacate(read('z2 A2 c4'), 1, M)), 'z4 c4 |'); assert.equal(put(P.vacate(read('A2 c2 z4'), 0, M)), 'z2 c2 z4 |'); assert.equal(put(P.vacate(read('(3ABc d2'), 1, M)), '(3A z c d2'); });
 test('a triplet is made from a note, filled in, and taken apart', () => {
   let q = P.turnTriplet(read('A z z2 c4'), 0, 12, M); assert.equal(put(q), '(3A z z z2 c4 |'); assert.equal(put(P.resizeTriplet(q.notes, 1, 24, M)), '(3A2 z2 z2 c4 |'); assert.equal(P.resizeTriplet(q.notes, 1, 24, M).i, 1);
   assert.equal(put(P.turnTriplet(read('(3ABc d2'), 2, 12, M)), 'A z d2'); assert.equal(P.turnTriplet(read('z6 A2'), 1, 24, M), null); assert.equal(put(P.silence(read('(3ABc d2'), 1)), '(3A z c d2');

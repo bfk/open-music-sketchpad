@@ -37,7 +37,7 @@ const showNoteEditor = E => {
     L = partById(e.lane),
     g = 14,
     bot = 124,
-    H = 216,
+    H = 208,
     R = roughLines(e, L),
     clef = R ? 'treble' : L.clef,
     { n: N } = parsedStaff(e),
@@ -63,6 +63,19 @@ const showNoteEditor = E => {
     W = x0 + fill * wide + 24;
   v.setAttribute('width', W);
   v.setAttribute('height', H);
+  /* the ruler: beats and measure numbers, and the place to swipe along a long passage */
+  {
+    const bar = $('ed-bar');
+    let marks = '',
+      names = '';
+    for (let m = 0; m < fill; m++) {
+      for (let b = 0, t = 0; b < mt.beats.length; t += mt.beats[b++])
+        marks += `M${round1(X(m * M + t))} 0v${b ? 6 : 12}`;
+      if (!free) names += `<text x="${round1(X(m * M) + 6)}" y="20">${m + 1}</text>`;
+    }
+    bar.setAttribute('width', W);
+    bar.innerHTML = `<path class="beats" d="${marks}" stroke="var(--mute)" stroke-width="1.500"/>${names}`;
+  }
   const box = v.parentElement,
     say = html => ($('ed-now').innerHTML = html);
   /* draw some notes, with one of them lit */
@@ -70,16 +83,11 @@ const showNoteEditor = E => {
     const me = { ...e, abc: Notation.write(n, M), t: 0, fix: tp, free, fill, bars: fill, d: fill * M * tp },
       at = Places.starts(n),
       q = n[sel];
-    let beats = '';
-    for (let m = 0; m < fill; m++)
-      for (let b = 0, t = 0; b < mt.beats.length; t += mt.beats[b++])
-        beats += `M${round1(X(m * M + t))} ${bot + 6 * g}v5`;
     v.innerHTML =
       `<rect width="${W}" height="${H}" fill="transparent"/>` +
       (q
         ? `<rect class="lit" x="${round1(X(at[sel]) - left)}" y="4" width="${round1(X(at[sel] + q.len - 1) - X(at[sel]) + perTick)}" height="${H - 8}" rx="6"/>`
         : '') +
-      `<path class="beats" d="${beats}" stroke="var(--mute)" stroke-width="1.500"/>` +
       (R ? '' : symbolAt(clef, 6, bot, g / 250, 'var(--ink)')) +
       drawStaff(me, map, SCREEN, x0, bot, L, 'var(--ink)', { g, clef, bare: 1, sel, fill });
     say(q ? describeNote(e, q, at[sel], R) : tapHint());
@@ -154,10 +162,22 @@ const showNoteEditor = E => {
     return { st: best, ac: accidental(t, best) };
   };
   let press = null;
-  const pressed = y => {
+  /* What the notes would be with the finger where it is now. A finger never slides quite straight, so a little drift is ignored:
+     up and down has to be meant to change the pitch, and sideways to change the beat. */
+  const pressed = (px, py) => {
     const n = copy(),
-      { hit, st0, y0, pi } = press;
+      { st0, x0: fromX, y0, pi } = press,
+      dx = px - fromX,
+      dy = py - y0,
+      y = Math.abs(dy) > Math.abs(dx) * 0.3 ? py : y0,
+      along = Math.abs(dx) > Math.max(10, Math.abs(dy) * 0.75) ? dx : 0;
+    let { hit } = press;
     if (hit.i === undefined) {
+      // a new note goes to whichever rest the finger is over, and waits at the last one while it's over a note
+      const over = along ? Places.find(N, tickAt(fromX + along), noteEditor.len, mt) : hit;
+      if (over.i === undefined) press.last = over;
+      hit = press.last || hit;
+
       return Places.put(n, hit.t, [{ p: [snapTo(hit.t, stepAt(y))], len: hit.len }], mt);
     }
     const q = n[hit.i];
@@ -190,35 +210,51 @@ const showNoteEditor = E => {
     const by = Math.abs(y0 - y) < 6 ? 0 : (y0 - y) / (g / 2),
       w = q.p[pi],
       { st, ac } = by ? snapTo(Places.starts(n)[hit.i], st0 + by) : w;
-    if (st === w.st) return { notes: n, i: hit.i, pi, changed: false };
-    w.st = st;
-    w.ac = ac;
-    q.p = q.p.sort((a, b) => a.st - b.st).filter((z, k, a) => z === w || !a.some(o => o === w && o.st === z.st));
-    return { notes: n, i: hit.i, pi: q.p.indexOf(w), changed: true };
+    const higher = st !== w.st;
+    if (higher) {
+      w.st = st;
+      w.ac = ac;
+      q.p = q.p.sort((a, b) => a.st - b.st).filter((z, k, a) => z === w || !a.some(o => o === w && o.st === z.st));
+    }
+    // sideways, to a rest with room for all of it. Its own place counts as one.
+    const at = Places.starts(n)[hit.i],
+      empty = Places.vacate(n, hit.i, mt);
+    if (!along) press.last = null;
+    else if (!q.trip) {
+      const cell = Math.min(24, q.len) * perTick,
+        f = Places.find(empty, tickAt(X(at) + along - left + cell / 2), q.len, mt);
+      if (f.i === undefined && f.len === q.len) press.last = f;
+    }
+    const to = press.last?.t ?? at,
+      moved = to === at ? { notes: n, i: hit.i } : Places.put(empty, to, [q], mt);
+    return { ...moved, pi: q.p.indexOf(w), changed: higher || to !== at };
   };
   v.onpointerdown = x => {
     if (x.button || press) return;
     const b = v.getBoundingClientRect(),
       y = x.clientY - b.top,
-      hit = Places.find(N, tickAt(x.clientX - b.left), noteEditor.len, mt),
+      px = x.clientX - b.left,
+      hit = Places.find(N, tickAt(px), noteEditor.len, mt),
       p = N[hit.i]?.p || [],
       pi = Math.max(
         0,
         p.reduce((a, z, k) => (Math.abs(z.st - stepAt(y)) < Math.abs(p[a].st - stepAt(y)) ? k : a), 0),
       );
-    press = { id: x.pointerId, hit, y0: y, pi, st0: p[pi]?.st, now: null };
+    press = { id: x.pointerId, hit, x0: px, y0: y, pi, st0: p[pi]?.st, now: null, last: null };
     try {
       v.setPointerCapture(x.pointerId);
     } catch {}
-    press.now = pressed(y);
+    press.now = pressed(px, y);
     draw(press.now.notes, press.now.i);
   };
   v.onpointermove = x => {
     if (press?.id !== x.pointerId) return;
-    press.now = pressed(x.clientY - v.getBoundingClientRect().top);
+    const b = v.getBoundingClientRect();
+    press.now = pressed(x.clientX - b.left, x.clientY - b.top);
     draw(press.now.notes, press.now.i);
   };
-  v.onpointerup = x => {
+  /* If the system takes the finger away, what was on the screen is kept. Undo is there if it wasn't meant. */
+  v.onpointerup = v.onpointercancel = x => {
     if (press?.id !== x.pointerId) return;
     const q = press.now;
     press = null;
@@ -227,12 +263,6 @@ const showNoteEditor = E => {
     if (q.changed === false) redo();
     else edit(() => q.notes);
   };
-  /* swiping along the staff scrolls it, so nothing was meant */
-  v.onpointercancel = () => {
-    press = null;
-    draw(N, noteEditor.i);
-  };
-
   $('ed-back').onclick = () => {
     noteEditor.i = noteEditor.i < 0 ? N.length - 1 : Math.max(0, noteEditor.i - 1);
     noteEditor.pi = 0;
