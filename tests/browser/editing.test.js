@@ -115,3 +115,14 @@ test('the buttons along the top never run into each other, and the title stays r
   }
   await p.close();
 });
+test('taps and slides keep to the section, and the buttons can leave it', async () => {
+  const p = await app.page(); await staff(p, ''); const field = q => p.ask(`makeEdit(()=>{piece.sections[0].pulse=[{at:0,bpm:60}];piece.sections[0].pcs=[${q}];delete piece.sections[0].home;piece.ev[0].abc='';fixStaff(piece.ev[0])}),noteEditor.i=-1,showPanel()`);
+  await field('2,3,5,7,9,10,0'); await tapStaff(p, 0, 30); assert.equal(await abc(p), '_E2'); await p.click('[data-e=nat]'); assert.equal(await abc(p), 'E2'); await tapStaff(p, 1, 30); assert.equal(await abc(p), 'E2 E2'); await tapStaff(p, 4, 30); assert.equal(await abc(p), 'E2 E2 z4 | _E2'); // the measure remembers, and the next one starts afresh
+  await p.click('[data-e=up]'); assert.match(await now(p), /F4/); await p.click('[data-e=down]'); assert.match(await now(p), /E♭4/);
+  await field('2,7,9,0'); await tapStaff(p, 0, 30.2); assert.equal(await abc(p), 'D2'); await tapStaff(p, 1, 31); assert.equal(await abc(p), 'D2 G2'); await p.click('[data-e=down]'); assert.equal(await abc(p), 'D2 F2');
+  const [x, y] = await onStaff(p, 0, 29); await p.mouse('mouseMoved', x, y, { button: 'none' }); await p.mouse('mousePressed', x, y); const seen = []; for (let k = 1; k <= 8; k++) { await p.mouse('mouseMoved', x, y - 7 * k, { buttons: 1 }); seen.push((await now(p)).split(/\s/)[0]); } await p.mouse('mouseReleased', x, y - 56); assert.deepEqual([...new Set(seen)], ['D4', 'G4', 'A4', 'C5', 'D5']);
+  await field(''); await tapStaff(p, 0, 30); assert.equal(await abc(p), 'E2'); await p.fine(); await p.close();
+});
+test('a blank piece starts on the white notes', async () => {
+  const p = await app.page(); await blank(p); assert.deepEqual(await p.ask('[piece.sections[0].pcs.slice().sort((a,b)=>a-b),piece.sections[0].home]'), [[0, 2, 4, 5, 7, 9, 11], 2]); await p.close();
+});

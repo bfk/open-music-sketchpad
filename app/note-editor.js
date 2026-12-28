@@ -127,29 +127,43 @@ const showNoteEditor = E => {
   };
 
   /* ---------- a finger on the staff: press, slide to the pitch, lift ---------- */
-  const stepAt = y => clamp(BOTTOM_LINE[clef] + Math.round((bot - y) / (g / 2)), 14, 56),
-    level = st => (R ? Notation.LINES[R][Notation.level(st, R)] : clamp(st, 14, 56));
-  /* what a sharp or flat earlier in the measure has already done to this line */
-  const already = (t, st) => {
-    let ac = 0;
+  const stepAt = y => clamp(BOTTOM_LINE[clef] + (bot - y) / (g / 2), 14, 56), // not rounded, so that it's clear which line is nearer
+    sp = tickTimes(e),
+    /* what each line means in the section a place belongs to. Naturals, if it has no pitches of its own. */
+    lettersAt = t => {
+      const { pcs } = sectionAt(e.t + sp(t), e.lane).s;
+      return Notation.lettering(pcs.length ? pcs : [0, 2, 4, 5, 7, 9, 11]);
+    };
+  /* The accidental for a line: whatever the measure has already said about it, or else the section's */
+  const accidental = (t, st) => {
+    if (R) return 0;
+    let ac = lettersAt(t)[st % 7] ?? 0;
     Places.starts(N).forEach((s, k) => {
       if (s < t && Math.floor(s / M) === Math.floor(t / M)) for (const z of N[k].p) if (z.st === st) ac = z.ac;
     });
-    return R ? 0 : ac;
+    return ac;
+  };
+  /* The nearest note that belongs in the section. Buttons can go anywhere from there. */
+  const snapTo = (t, st) => {
+    if (R) return { st: Notation.LINES[R][Notation.level(Math.round(st), R)], ac: 0 };
+    const on = lettersAt(t);
+    let best = Math.round(st),
+      bd = Infinity;
+    for (let q = 14; q <= 56; q++)
+      if (on[q % 7] !== null && Math.abs(q - st) < bd) ((best = q), (bd = Math.abs(q - st)));
+    return { st: best, ac: accidental(t, best) };
   };
   let press = null;
   const pressed = y => {
     const n = copy(),
       { hit, st0, y0, pi } = press;
     if (hit.i === undefined) {
-      const st = level(stepAt(y));
-      return Places.put(n, hit.t, [{ p: [{ st, ac: already(hit.t, st) }], len: hit.len }], mt);
+      return Places.put(n, hit.t, [{ p: [snapTo(hit.t, stepAt(y))], len: hit.len }], mt);
     }
     const q = n[hit.i];
     if (!q.p.length || noteEditor.chord) {
-      const st = level(stepAt(y)),
-        k = q.p.findIndex(z => z.st === st),
-        ac = already(Places.starts(n)[hit.i], st);
+      const { st, ac } = snapTo(Places.starts(n)[hit.i], stepAt(y)),
+        k = q.p.findIndex(z => z.st === st);
       if (k < 0 && q.p.length < 8 && (!q.p.length || R !== 1)) {
         q.p.push({ st, ac });
         q.p.sort((a, b) => a.st - b.st);
@@ -173,12 +187,12 @@ const showNoteEditor = E => {
       };
     }
     // a note already there moves by as far as the finger does, and a tap leaves it alone
-    const by = Math.abs(y0 - y) < 6 ? 0 : Math.round((y0 - y) / (g / 2)),
+    const by = Math.abs(y0 - y) < 6 ? 0 : (y0 - y) / (g / 2),
       w = q.p[pi],
-      st = level(st0 + by);
+      { st, ac } = by ? snapTo(Places.starts(n)[hit.i], st0 + by) : w;
     if (st === w.st) return { notes: n, i: hit.i, pi, changed: false };
     w.st = st;
-    w.ac = already(Places.starts(n)[hit.i], st);
+    w.ac = ac;
     q.p = q.p.sort((a, b) => a.st - b.st).filter((z, k, a) => z === w || !a.some(o => o === w && o.st === z.st));
     return { notes: n, i: hit.i, pi: q.p.indexOf(w), changed: true };
   };
@@ -271,7 +285,7 @@ const showNoteEditor = E => {
           z.st = R
             ? Notation.LINES[R][clamp(Notation.level(z.st, R) + (k === 'up' ? 1 : -1), 0, R - 1)]
             : clamp(z.st + (k === 'up' ? 1 : -1), 14, 56);
-          z.ac = 0;
+          z.ac = accidental(Places.starts(N)[i], z.st);
         }
       }
       if (q.p.length > 1) {

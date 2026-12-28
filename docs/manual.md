@@ -197,6 +197,7 @@ Draw with the **Notes** tool, or tap a staff you already have. Then, in the pane
 
 1. **Tap where you want a note.** Anything that isn't a note is a rest already, so you can start on any beat. The marks under the staff are the beats.
 2. **Slide up or down before you lift** to get the pitch right. Its name is above the staff, clear of your finger.
+   Tapping and sliding keep to the section's [pitch field](#sections). In D Phrygian, the E line gives you E♭. In a section with only D, G, A and C, you land on one of those.
 3. **Then shape it.** The buttons change the note that's highlighted, and the one you've just added always is. There's nothing to choose first. The next note starts out the same length.
 
 **To change a note,** tap anywhere between it and the next one. Hold and slide to move it. The arrows step from note to note, rests included. Swipe sideways to move along the staff.
@@ -209,7 +210,8 @@ Draw with the **Notes** tool, or tap a staff you already have. Then, in the pane
 | **Close up** | Takes the note out, and everything after it comes earlier |
 | **Make room** | Puts a rest before the note, and everything after it goes later |
 | **Triplet** | Makes the note the first of three. Tap the two rests to fill them in. Again to undo it |
-| **Up**, **Down** | Move it a step |
+| **Up**, **Down** | Move it to the next line or space, whether or not the section uses it |
+| **♭**, **♮**, **♯** | Override the section. That line keeps it for the rest of the measure |
 
 ### Chords
 

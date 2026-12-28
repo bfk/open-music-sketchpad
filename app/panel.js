@@ -239,7 +239,7 @@ const showPanel = () => {
       h +=
         `<div class="now"><p id="ed-now" aria-live="polite"></p><button id="ed-back" aria-label="Note before" ${N.length ? '' : 'disabled'}>${CHEVRON}</button><button id="ed-on" aria-label="Note after" ${N.length ? '' : 'disabled'}>${CHEVRON}</button></div>` +
         `<div class="strip"><svg id="ed" class="art"></svg></div>` +
-        `<div><h3 class="does">${c ? (sings ? 'This note' : 'This rest') : 'Next note'}</h3><div class="keys">${ds.map(q => `<button data-len="${q[0]}" aria-pressed="${noteEditor.len === q[0]}" aria-label="${q[1]}">${noteIcon(q[0])}</button>`).join('')}${
+        `<div><div class="lab"><h3 class="does">${c ? (sings ? 'This note' : 'This rest') : 'Next note'}</h3>${R ? '' : hintButton('Pitches', 'x')}</div>${R ? '' : hintText('Pitches', 'Tapping and sliding keep to this section’s pitch field. <b>♭ ♮ ♯</b>, <b>Up</b> and <b>Down</b> can take a note outside it.')}<div class="keys">${ds.map(q => `<button data-len="${q[0]}" aria-pressed="${noteEditor.len === q[0]}" aria-label="${q[1]}">${noteIcon(q[0])}</button>`).join('')}${
           c
             ? key('dot', 'Dot', noteEditor.dot, c.trip || noteEditor.len < 12 ? 'disabled' : '') +
               key('trip', 'Triplet', c.trip) +

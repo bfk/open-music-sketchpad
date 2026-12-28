@@ -8,6 +8,37 @@
     TACC = [0, 1, 0, -1, 0, 0, 1, 0, -1, 0, -1, 0];
   const plain = m => ({ st: 7 * Math.floor(m / 12 - 1) + TSTEP[m % 12], ac: TACC[m % 12] });
 
+  /* What each line and space means in a set of pitch classes: for C to B, 0, 1 or -1, or null where none of them is written there.
+     Up to seven are spelled on letters of their own where they can be, so D♭ major has a G♭ and not two kinds of F. */
+  const lettering = pcs => {
+    const set = [...new Set(pcs)].sort((a, b) => a - b),
+      out = Array(7).fill(null);
+    let best = null,
+      bd = Infinity;
+    const go = (i, on, cost) => {
+      if (cost >= bd) return;
+      if (i === set.length) {
+        best = [...on];
+        bd = cost;
+        return;
+      }
+      for (let l = 0; l < 7; l++)
+        for (const ac of [0, -1, 1])
+          if (on[l] === null && (NAT[l] + ac + 12) % 12 === set[i]) {
+            on[l] = ac;
+            const same = TSTEP[set[i]] === l;
+            go(i + 1, on, cost + (ac ? 1 : 0) + (same ? 0 : 0.1));
+            on[l] = null;
+          }
+    };
+    if (set.length <= 7) go(0, out, 0);
+    if (best) return best;
+    // more pitches than letters: naturals first, then the usual spelling
+    for (const pc of set) if (!TACC[pc]) out[TSTEP[pc]] = 0;
+    for (const pc of set) if (TACC[pc]) out[TSTEP[pc]] ??= TACC[pc];
+    return out;
+  };
+
   const meter = s => {
     const q = String(s).match(/^(\d{1,2})\/(2|4|8|16)$/);
     if (!q || !+q[1]) return null;
@@ -456,6 +487,7 @@
     instruments,
     natural,
     plain,
+    lettering,
     meter,
     parse,
     write,
