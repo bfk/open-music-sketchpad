@@ -160,9 +160,12 @@ Once you have a line on a staff, the app can write parts to go against it. Your 
 
 **To try one part again,** delete its staff, tap your line and come back. The new one listens to the parts you kept. Parts that aren't notes on a staff, such as loops and held notes, aren't listened to.
 
-If your line bends the mode, such as a C♯ in A Dorian, the other parts keep out of its way. An echo at the octave bends too.
+**Where your line leaves the mode,** the panel lists the measures and the chord your line seems to spell out in each. In A Dorian, a line that rises through B♭, C, D, E♭ and F is in B♭ major for that measure.
 
-Otherwise the parts keep to the section's pitches, avoid moving in parallel fifths and octaves, and have no eighth notes against a line that has none, unless you choose **Busy**. The section needs a pulse, or the players couldn't line up.
+- **Go with it** lets the other parts use your altered notes there, and the bass leans towards that chord.
+- **Stay in the mode** keeps them to the section's pitches, out of the way of yours. An echo at the octave still copies your altered notes.
+
+Everywhere else the parts keep to the section's pitches, avoid moving in parallel fifths and octaves, and have no eighth notes against a line that has none, unless you choose **Busy**. The section needs a pulse, or the players couldn't line up.
 
 ### Let the app fill some in
 

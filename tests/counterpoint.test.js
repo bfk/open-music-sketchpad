@@ -11,8 +11,8 @@ test('parts keep to the section and their own range, and end when the line does'
   for (const [abc, id, jobs, more] of TUNES) for (const busy of [0, 1, 2]) for (const clash of [0, 2]) {
     const { got, lead } = ask(abc, id, jobs, { ...more, busy, clash }), end = lead.at(-1).t + lead.at(-1).len; assert.ok(got.length, abc);
     for (const v of got) { assert.equal(v.parts.length, Object.keys(jobs).length); for (const p of v.parts) {
-      let t = 0; for (const n of p.v) { assert.equal(n.t, t); assert.ok(n.len > 0); t += n.len; if (n.m !== null) assert.ok(n.m >= LANES[p.id][0] && n.m <= LANES[p.id][1] && more.pcs.includes(n.m % 12)); } assert.equal(t, end);
-      const w = C.notes(p.v, more.pcs), bar = (more.mt || M4).bar, back = N.parse(N.write(w, bar), bar); assert.deepEqual(back.map(n => [n.p[0] ? N.midi(n.p[0]) : null, n.len, n.trip]), p.v.map(n => [n.m, n.len, n.trip])); // written as it was judged
+      let t = 0; for (const n of p.v) { assert.equal(n.t, t); assert.ok(n.len > 0); t += n.len; if (n.m !== null) assert.ok(n.m >= LANES[p.id][0] && n.m <= LANES[p.id][1] && (more.pcs.includes(n.m % 12) || lead.some(q => q.m !== null && q.m % 12 === n.m % 12)), `${p.job} ${n.m}`); } assert.equal(t, end);
+      const w = C.notes(p.v, more.pcs, lead), bar = (more.mt || M4).bar, back = N.parse(N.write(w, bar), bar); assert.deepEqual(back.map(n => [n.p[0] ? N.midi(n.p[0]) : null, n.len, n.trip]), p.v.map(n => [n.m, n.len, n.trip])); // written as it was judged
     } }
   }
 });
@@ -45,7 +45,7 @@ test('a line with notes from outside the mode is still echoed, and for most of i
   let exact = 0, all = 0; for (let s = 1; s < 5; s++) { const { got, lead } = ask(BENT, 'p1', { p2: 'counter', p3: 'echo', p4: 'bass' }, DORIAN, s); assert.equal(got.length, 3);
     for (const v of got) { assert.equal(v.parts.length, 3); const p = v.parts.find(q => q.job === 'echo'); assert.ok(p.note.follows >= 9, `follows ${p.note.follows}`); assert.equal(p.note.late % 72, 0); // on the beat it was on
       if (p.note.by % 7 === 0) { const oct = p.note.by / 7 * 12; for (const n of C.sung(lead).slice(0, 24)) { all++; if (C.sung(p.v).some(q => q.t === n.t + p.note.late && q.m === n.m + oct)) exact++; } } } }
-  assert.ok(all && exact / all > .7, `${exact} of ${all}`);
+  assert.ok(all && exact / all > .6, `${exact} of ${all}`); // it gives way where the line has since moved somewhere else
 });
 test('no part plays the plain note against a bent one', () => {
   const ALTERED = { 73: 0, 70: 11, 75: 4, 77: 6 }; for (let s = 1; s < 5; s++) { const { got, lead } = ask(BENT, 'p1', { p2: 'counter', p3: 'echo', p4: 'bass' }, DORIAN, s); for (const v of got) for (const p of v.parts) for (const n of C.sung(lead)) if (ALTERED[n.m] !== undefined) for (const q of C.sung(p.v)) if (q.t < n.t + n.len && n.t < q.t + q.len) assert.notEqual(q.m % 12, ALTERED[n.m], `${p.job} at ${n.t}`); }
@@ -54,3 +54,15 @@ test('an echo that will not go in becomes a counterline, and says so', () => {
   const { got } = ask('D4 a4 | D4 a4 | D4 a4 | D8', 'p2', { p1: 'echo' }); for (const v of got) assert.ok(v.parts[0].note);
   const mt = M4, lead = C.line(N.parse('D4 a4 | D4 a4 | D8')), o = { lead, leadId: 'p2', order, parts: [{ id: 'p1', lo: 67, hi: 74, job: 'echo' }], mt, pcs: DARK, home: 2, busy: 1, clash: 1, cads: C.cadences(lead, mt, { pcs: DARK, home: 2 }) }; for (const v of C.write(o, dice())) { assert.equal(v.parts[0].note.instead, 'counter'); assert.ok(C.sung(v.parts[0].v).length); }
 });
+test('where the line leaves the mode, its own notes give the scale and the chord', () => {
+  const lead = C.line(N.parse(BENT, 72)), x = C.excursions(lead, DORIAN.pcs, DORIAN.mt), by = Object.fromEntries(x.map(q => [q.t / 72 + 1, q])); assert.deepEqual(Object.keys(by), ['3', '5', '6', '10', '14']);
+  assert.deepEqual(by[5].at(by[5].t).sort((a, b) => a - b), [0, 2, 3, 5, 7, 9, 10]); assert.deepEqual(by[5].chord, [10, 2, 5]); // B♭ major, scale and chord
+  assert.deepEqual(by[6].chord, [0, 3, 7]); assert.ok(by[6].at(by[6].t).includes(10)); // C minor, with the B♭ carried over from the measure before
+  assert.deepEqual(by[14].chord, [10, 2, 5]); assert.ok(by[5].at(5 * 72 - 1).includes(4)); // and the E♮ at the end of measure 5 is believed
+  assert.deepEqual(C.excursions(C.line(N.parse(TUNES[0][0], 96)), DARK, M4), []);
+});
+test('the bass goes where the line goes, unless it is told to stay', () => {
+  const roots = follow => { let hit = 0, all = 0, out = 0; for (let s = 1; s < 9; s++) for (const v of ask(BENT, 'p1', { p2: 'counter', p4: 'bass' }, { ...DORIAN, follow }, s).got) { const b = v.parts.find(p => p.job === 'bass').v; for (const [m, pc] of [[5, 10], [6, 0], [14, 10]]) { all++; if (C.at(b, (m - 1) * 72).m % 12 === pc) hit++; } for (const p of v.parts) for (const n of C.sung(p.v)) if (!DORIAN.pcs.includes(n.m % 12)) { out++; assert.ok([3, 5, 6, 10, 14].includes(Math.floor(n.t / 72) + 1), `outside the mode at ${n.t}`); } } return [hit / all, out]; };
+  const [go, used] = roots(true), [stay, none] = roots(false); assert.ok(go > .7, `${go}`); assert.ok(stay < .3, `${stay}`); assert.ok(used > 0); assert.equal(none, 0);
+});
+test('altered notes are spelled as the line spells them', () => { const lead = C.line(N.parse('D4 ^G4 | _B4 A4')), w = C.notes([{ t: 0, len: 24, m: 44 }, { t: 24, len: 24, m: 58 }, { t: 48, len: 24, m: 50 }], [2, 4, 5, 7, 9, 11, 0], lead); assert.equal(N.write(w), '^G,,2 _B,2 D,2'); });

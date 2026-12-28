@@ -206,12 +206,15 @@
       care = [1.5, 1, 0.45][o.clash],
       settled = restful(pcs, home),
       slots = o.slots.filter(n => n.m !== null),
-      ladder = [],
       bent = o.bent || [],
       mid = (lane.lo + lane.hi) / 2 + (bass ? -2 : 0),
       wide = (lane.hi - lane.lo) / 2;
     if (!slots.length) return { v: o.slots, cost: 0 };
-    for (let m = lane.lo; m <= lane.hi; m++) if (pcs.includes(m % 12)) ladder.push(m);
+    const rungs = scale => {
+      const a = [];
+      for (let m = lane.lo; m <= lane.hi; m++) if (scale.includes(m % 12)) a.push(m);
+      return a;
+    };
     let beam = [{ cost: 0, m: null, a: null, b: null, hi: -1, lo: 999, owed: 0, up: null }];
     slots.forEach((n, k) => {
       const before = slots[k - 1],
@@ -226,7 +229,9 @@
         was = before ? others.map(q => at(q.v, before.t + before.len - 1)?.m ?? null) : null,
         cad = cads.find(c => c.how !== 'pass' && n.t <= c.t && end > c.t),
         lands = cad && n.t === cad.t,
-        next = [];
+        next = [],
+        away = (o.away || []).find(x => n.t >= x.t && n.t < x.end),
+        ladder = rungs(away ? away.at(n.t) : pcs);
       /* an echo's note may move by a step where it doesn't fit, unless it's one of the first few */
       const near =
         n.fix === undefined
@@ -251,6 +256,11 @@
         });
         if (w >= 0.8 && heard[0].some(x => x !== null && x % 12 === p % 12) && !lands) c += 0.5; // a new pitch says more than a doubled one
         c += 0.7 * ((p - mid) / wide) ** 2;
+        // away from the mode, the bass says where we are, and the others agree with it on the beat
+        if (away?.chord && n.fix === undefined) {
+          const i = away.chord.indexOf(p % 12);
+          c += (bass ? [1.4, -1.4, -0.2, 0.7][i + 1] : [0.5, -0.3, -0.3, -0.3][i + 1]) * (0.4 + 0.6 * w);
+        }
         // where the lead bends a note, the unbent one is wrong beside it, and odd in the same measure
         for (const b of bent)
           if (p % 12 === b.not) {
@@ -359,6 +369,49 @@
         not: mod(N.midi({ st: n.st, ac: on[mod(n.st, 7)] }), 12),
         by: n.m - N.midi({ st: n.st, ac: on[mod(n.st, 7)] }),
       }));
+  };
+  /* Where the lead goes when it leaves the mode. Each measure with a bent note has a scale of its own: the section's, with the lead's
+     version of any letter it has changed, there or in the measures next to it that bend too. And a chord: the major or minor triad in
+     that scale that the lead spells out best. A list of {t, end, bent, chord, at}, where at(t) is the scale at a place. */
+  const excursions = (lead, pcs, mt) => {
+    const on = N.lettering(pcs),
+      off = bends(lead, pcs),
+      v = sung(lead).filter(n => n.st !== undefined),
+      bars = [...new Set(off.map(b => Math.floor(b.t / mt.bar)))].sort((a, b) => a - b);
+    return bars.map(k => {
+      let a = k,
+        b = k;
+      while (bars.includes(a - 1)) a--;
+      while (bars.includes(b + 1)) b++;
+      const near = v.filter(n => n.t >= a * mt.bar && n.t < (b + 1) * mt.bar);
+      const scaleAt = t =>
+        on
+          .map((ac, letter) => {
+            // the nearest place the lead uses this letter decides which version it is
+            const said = near.filter(n => mod(n.st, 7) === letter),
+              far = n => (n.t > t ? n.t - t : Math.max(0, t - n.t - n.len + 1));
+            if (!said.length) return ac === null ? null : mod(N.midi({ st: letter, ac }), 12);
+            return said.reduce((x, n) => (far(n) < far(x) ? n : x)).m % 12;
+          })
+          .filter(p => p !== null);
+      const from = k * mt.bar,
+        end = from + mt.bar,
+        here = v.filter(n => n.t < end && n.t + n.len > from),
+        bent = [...new Set(off.filter(z => z.t >= from && z.t < end).map(z => mod(z.not + z.by, 12)))],
+        all = new Set([from, from + mt.bar / 2].flatMap(scaleAt)),
+        time = p =>
+          here.filter(n => n.m % 12 === p).reduce((x, n) => x + Math.min(end, n.t + n.len) - Math.max(from, n.t), 0);
+      let chord = null,
+        best = 0;
+      for (const root of all)
+        for (const third of [4, 3]) {
+          const c = [root, (root + third) % 12, (root + 7) % 12];
+          if (!c.every(p => all.has(p))) continue;
+          const s = c.reduce((x, p) => x + time(p) + (bent.includes(p) ? 12 : 0), 0) + (bent.includes(root) ? 6 : 0);
+          if (s > best) ((best = s), (chord = c));
+        }
+      return { t: from, end, bent, chord, at: scaleAt };
+    });
   };
   /* The lead's phrases, as places to start echoing from: the opening, after each cadence, and at least every four measures */
   const phrases = (lead, cads, end, mt) => {
@@ -484,11 +537,15 @@
   };
 
   /* Several versions of all the parts asked for, best first.
-     o: lead, others: lines already there [{id, v}], parts [{id, lo, hi, job}] from the top down with every part's id in order, mt, pcs, home, cads, busy, clash.
+     o: lead, others: lines already there [{id, v}], parts [{id, lo, hi, job}] from the top down with every part's id in order, mt, pcs, home, cads, busy, clash, and follow: false to keep the parts in the mode when the lead leaves it.
      Each version is {cost, parts: [{id, job, v, note}]}. */
   const ORDER = ['bass', 'echo', 'counter', 'together'];
   const write = (o0, r = Math.random, tries = 10, want = 3) => {
-    const o = { ...o0, bent: bends(o0.lead, o0.pcs) },
+    const o = {
+        ...o0,
+        bent: bends(o0.lead, o0.pcs),
+        away: o0.follow === false ? [] : excursions(o0.lead, o0.pcs, o0.mt),
+      },
       end = Math.max(...o.lead.map(n => n.t + n.len)),
       row = id => o.order.indexOf(id),
       todo = o.parts.filter(p => ORDER.includes(p.job)).sort((a, b) => ORDER.indexOf(a.job) - ORDER.indexOf(b.job)),
@@ -564,10 +621,16 @@
   };
 
   /* a line as written notes, spelled for the section */
-  const notes = (v, pcs) => {
-    const on = N.lettering(pcs);
+  const notes = (v, pcs, lead = []) => {
+    const on = N.lettering(pcs),
+      said = sung(lead).filter(n => n.st !== undefined && !pcs.includes(n.m % 12)); // spelled as the lead spells it
     const spell = m => {
-      const p = N.plain(m);
+      const p = N.plain(m),
+        as = said.find(n => (n.m - m) % 12 === 0);
+      if (as) {
+        const st = as.st + ((m - as.m) / 12) * 7;
+        return { st, ac: m - N.midi({ st, ac: 0 }) };
+      }
       for (const st of [p.st, p.st - 1, p.st + 1]) {
         const z = { st, ac: on[mod(st, 7)] };
         if (z.ac !== null && N.midi(z) === m) return z;
@@ -577,7 +640,7 @@
     return v.map(n => ({ p: n.m === null ? [] : [spell(n.m)], len: n.len, ...(n.trip ? { trip: n.trip } : {}) }));
   };
 
-  const api = { JOBS, line, sung, at, weight, cadences, restful, slice, write, compare, notes, rub };
+  const api = { JOBS, line, sung, at, weight, excursions, cadences, restful, slice, write, compare, notes, rub };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Counterpoint = api;
 })(typeof self !== 'undefined' ? self : this);
