@@ -106,3 +106,6 @@ test('a measure that changes chord by the half or the beat is read that way', ()
   assert.deepEqual(said('c8 | _a/ _e/ c/ _A/ g/ d/ _B/ G/ ^f/ d/ c/ =A/ ^G/ ^F/ E').slice(1), [[96, '8 major'], [120, '7 minor'], [144, '2 7'], [168, '4 major']]);
   assert.deepEqual(said('c2 e2 g2 e2 | c e g c B d f B | c8').map(q => q[0]), [0, 96, 144, 192]); assert.equal(said('c2 e2 g2 e2 | f2 a2 c2 a2 | c8').length, 3); // one chord is still one chord
 });
+test('a part takes the lead’s rhythm but never its letters', () => {
+  for (const [abc, id, , more] of TUNES.slice(0, 4)) for (let s = 1; s < 6; s++) for (const v of ask(abc, id, { [id === 'p4' ? 'p2' : 'p4']: 'bass', p3: id === 'p3' ? 'none' : 'counter' }, more, s).got) for (const p of v.parts) assert.ok(p.v.every(n => n.st === undefined));
+});

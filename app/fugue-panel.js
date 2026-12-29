@@ -1,6 +1,6 @@
 /* Starting a fugue from the notes on a staff, in that staff's settings. fugue.js does the work. The plan comes first and is yours to change;
    nothing goes into the score until you choose a version. */
-const fugueOptions = { busy: 1, clash: 1, key: '', plan: [], at: '' }; // at: the part whose entry is being changed
+const fugueOptions = { busy: 1, clash: 1, link: 2, key: '', plan: [], at: '' }; // link: measures in each, at: the part whose entry is being changed
 let fugueIdeas = null; // {key, list}
 const LONGEST_SUBJECT = 8; // measures
 
@@ -26,13 +26,17 @@ const fuguePlan = (e, sub) => {
     parts = fugueParts(e);
   if (fugueOptions.key !== key) {
     const ids = parts.filter(l => l.id === e.lane || clearFor(e, l, sub.every * 2)).map(l => l.id);
-    Object.assign(fugueOptions, { key, at: '', plan: Fugue.plan(sub, { ...o, own: e.lane, ids }) });
+    // the longest links there's room for
+    const room = Tempo.quarters(spans(), e.t, sectionAt(e.t, e.lane).e) * 24 + 1;
+    for (const link of [2, 1, 0]) {
+      Object.assign(fugueOptions, { key, at: '', link, plan: Fugue.plan(sub, { ...o, own: e.lane, ids, link }) });
+      if (fugueBars(e, sub, fugueOptions.plan) * o.mt.bar <= room) break;
+    }
   }
   fugueOptions.plan = fugueOptions.plan.filter(q => parts.some(l => l.id === q.id)).sort((a, b) => a.bar - b.bar);
   return fugueOptions.plan;
 };
-const fugueBars = (e, sub, plan) =>
-  Math.ceil((Math.max(...plan.map(q => q.bar)) * meterOf(e).bar + sub.end) / meterOf(e).bar - 1e-6);
+const fugueBars = (e, sub, plan) => Fugue.shape(sub, plan, fugueOptions.link, meterOf(e)).bars;
 
 const entryName = q => {
   const level = PITCH_NAMES[q.level];
@@ -47,7 +51,7 @@ const planPicture = (e, sub, plan, bars) => {
       const q = plan.find(q => q.id === l.id);
       return `<div><span>${esc(l.name)}</span><div class="track">${
         q
-          ? `<button data-entry="${l.id}" class="${q.bar ? '' : 'own'}" ${q.bar ? `aria-pressed="${fugueOptions.at === l.id}"` : 'disabled'} style="left:${pc(q.bar)}%;width:${pc(sub.end / bar)}%" aria-label="${esc(l.name)} ${entryName(q)}, from measure ${q.bar + 1}">${PITCH_NAMES[q.level]}</button>`
+          ? `<button data-entry="${l.id}" class="${q.bar ? '' : 'own'}" aria-pressed="${fugueOptions.at === l.id}" style="left:${pc(q.bar)}%;width:${pc(sub.end / bar)}%" aria-label="${esc(l.name)} ${entryName(q)}, from measure ${q.bar + 1}">${PITCH_NAMES[q.level]}</button>`
           : clearFor(e, l, bars)
             ? `<button data-enter="${l.id}" class="add" aria-label="Bring in ${esc(l.name)}">Bring in</button>`
             : '<small>Has notes already</small>'
@@ -57,7 +61,7 @@ const planPicture = (e, sub, plan, bars) => {
 };
 /* the settings for the block that's been tapped */
 const entryFields = (e, sub, plan) => {
-  const q = plan.find(q => q.id === fugueOptions.at && q.bar);
+  const q = plan.find(q => q.id === fugueOptions.at);
   if (!q) return plan.length > 1 ? '<p class="tip">Tap a block to change when it comes in, and on what.</p>' : '';
   const { pcs, home, line, mt } = fugueSetting(e),
     taken = plan.filter(x => x !== q).map(x => x.bar),
@@ -72,21 +76,24 @@ const entryFields = (e, sub, plan) => {
       ['exact', 'Exact'],
     ].filter(([k]) => k !== 'exact' || !same('key') || q.how === 'exact');
   return (
-    `<div class="entry"><p><b>${name}</b></p><div class="two"><div>${choiceField(
-      'f-bar',
-      'Comes in at measure',
-      q.bar,
-      Array.from({ length: until }, (_, i) => i + 1)
-        .filter(b => !taken.includes(b))
-        .map(b => [b, b + 1 + (b % sub.every ? ', overlapping' : '')]),
-    )}</div><div>${choiceField(
-      'f-level',
-      'Home becomes',
-      q.level,
-      [...pcs]
-        .sort((a, b) => mod12(a - home) - mod12(b - home))
-        .map(p => [p, PITCH_NAMES[p] + (p === home ? ' (home)' : '')]),
-    )}</div></div>` +
+    `<div class="entry"><p><b>${name}</b></p>` +
+    (!q.bar
+      ? ''
+      : `<div class="two"><div>${choiceField(
+          'f-bar',
+          'Comes in at measure',
+          q.bar,
+          Array.from({ length: until }, (_, i) => i + 1)
+            .filter(b => !taken.includes(b))
+            .map(b => [b, b + 1 + (plan.some(x => x !== q && Math.abs(x.bar - b) < sub.every) ? ', overlapping' : '')]),
+        )}</div><div>${choiceField(
+          'f-level',
+          'Home becomes',
+          q.level,
+          [...pcs]
+            .sort((a, b) => mod12(a - home) - mod12(b - home))
+            .map(p => [p, PITCH_NAMES[p] + (p === home ? ' (home)' : '')]),
+        )}</div></div>`) +
     (q.level === home
       ? ''
       : pickField(
@@ -96,7 +103,14 @@ const entryFields = (e, sub, plan) => {
           ways,
           '<b>Stay in the mode</b> bends the subject to fit the section’s pitches. <b>Move the mode</b> takes the whole mode along, so the music changes key for that entry. On the fifth, both let a fifth near the start be answered by home, as fugues usually do. <b>Exact</b> makes no exceptions.',
         )) +
-    `<div class="acts tight"><button id="f-out">Leave ${name} out</button></div></div>`
+    switchField(
+      'f-rest',
+      'Rest when it has nothing given',
+      q.rest,
+      'It plays its entry, the countersubject and the links, and is silent in between.',
+    ) +
+    (q.bar ? `<div class="acts tight"><button id="f-out">Leave ${name} out</button></div>` : '') +
+    '</div>'
   );
 };
 const mod12 = x => ((x % 12) + 12) % 12;
@@ -177,6 +191,17 @@ const fugueFold = e => {
     `<p class="tip">These notes are the subject. Each part brings it in, in its exact rhythm. ${bars} measures in all.</p>` +
       planPicture(e, sub, plan, bars) +
       entryFields(e, sub, plan) +
+      pickField(
+        'f-link',
+        'Links',
+        fugueOptions.link,
+        [
+          [0, 'None'],
+          [1, '1 measure'],
+          [2, '2 measures'],
+        ],
+        'Before the third entry and at the end, the parts pass the end of the subject between them, a beat apart. The last link closes on home. If you leave a gap anywhere else, that’s a link too.',
+      ) +
       pickField('f-busy', 'Movement', fugueOptions.busy, [
         [0, 'Still'],
         [1, 'Some'],
@@ -197,11 +222,12 @@ const fugueFold = e => {
         )
         .join('') +
       (list.length
-        ? '<p class="tip fuguekey"><i class="subject"></i> subject and answers <i class="counter"></i> countersubject <i class="free"></i> free</p>'
+        ? '<p class="tip fuguekey"><i class="subject"></i> subject, answers and links <i class="counter"></i> countersubject <i class="free"></i> free</p>'
         : ''),
   );
 };
-const ideasKey = (e, plan) => JSON.stringify([fugueOptions.key, plan, fugueOptions.busy, fugueOptions.clash]);
+const ideasKey = (e, plan) =>
+  JSON.stringify([fugueOptions.key, plan, fugueOptions.busy, fugueOptions.clash, fugueOptions.link]);
 
 /* A version as staves. The first keeps your own notes, marks and all, and goes on from there. */
 const fugueStaves = (e, q) => {
@@ -271,6 +297,15 @@ const bindFugue = E => {
   change('f-bar', v => (entry().bar = +v));
   change('f-level', v => (entry().level = +v));
   change('f-how', v => (entry().how = v));
+  change('f-link', v => {
+    // the entries from the third on move with it, but never onto the one before
+    const d = +v - fugueOptions.link,
+      q = fugueOptions.plan;
+    fugueOptions.link = +v;
+    const by = q.length > 2 ? Math.max(d, q[1].bar + 1 - q[2].bar) : 0;
+    for (const x of q.slice(2)) x.bar += by;
+  });
+  $('f-rest')?.addEventListener('change', x => again(() => (entry().rest = x.target.checked)));
   change('f-busy', v => (fugueOptions.busy = +v));
   change('f-clash', v => (fugueOptions.clash = +v));
   if ($('f-out'))
@@ -283,6 +318,7 @@ const bindFugue = E => {
         plan: fugueOptions.plan,
         busy: fugueOptions.busy,
         clash: fugueOptions.clash,
+        tail: fugueOptions.link,
       });
     fugueIdeas = { key: ideasKey(e, fugueOptions.plan), list };
     if (!list.length) showMessage('Nothing fits. Try other entries');

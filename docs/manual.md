@@ -189,7 +189,11 @@ In the first two, an entry on the fifth answers a fifth near the start of the su
 
 To begin with, entries take turns between home and one other note: the fifth or the fourth, whichever has the same kind of chord on it as home, or the fifth if both do. So major is answered on the fifth, and Mixolydian and Phrygian on the fourth.
 
-As the second part enters, the first goes on with a **countersubject**, which then goes against each later entry. It's written to work above and below the subject, and each version says whether it does. It's chosen for its shape as well as its fit, so it will leap, and more so with more **Clashes**. **Where it overlaps itself** tells you how the subject sounds against itself if a part comes in early.
+As the second part enters, the first goes on with a **countersubject**, which then goes against each later entry. It's written to work above and below the subject, and each version says whether it does. It's chosen for its shape as well as its fit, so it will leap, and more so with more **Clashes**. **Links** go before the third entry and at the end. The parts pass the last bit of the subject between them, a beat apart, moving by a step in each new measure, and the last link closes on home. If you leave a gap between two other entries, that becomes a link too. Choose **None** to have the entries follow each other directly and stop with the last one.
+
+Between the things it's given, a part plays freely. To have it rest there instead, tap its block and turn on **Rest when it has nothing given**.
+
+**Where it overlaps itself** tells you how the subject sounds against itself if a part comes in early.
 
 ### Let the app fill some in
 
