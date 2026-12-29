@@ -18,8 +18,8 @@ test("Bach's own answer to his subject", () => {
   const o = setting(TUNES[0]); assert.equal(abc(F.moved(o.sub.v, 7, 'key', o), o), N.write(N.parse('z g/ ^f/ g c _e g/ f/ g a | d g/ ^f/ g a c/ d/ _e2 d/ c/ | _B4'), 96).trim());
   assert.equal(C.sung(F.moved(o.sub.v, 7, 'exact', o))[3].m % 12, 2); // with no exceptions the G goes to D
 });
-test('the answer goes to the fifth where that can hold a chord, and otherwise to the fourth', () => {
-  const white = [0, 2, 4, 5, 7, 9, 11]; assert.deepEqual([0, 2, 4, 5, 7, 9].map(h => F.awayFrom(white, h)), [7, 9, 9, 0, 2, 4]); // Ionian to Aeolian: only Phrygian takes the fourth
+test('the answer goes to the fifth or the fourth, whichever has the same kind of chord as home', () => {
+  const white = [0, 2, 4, 5, 7, 9, 11]; assert.deepEqual([0, 2, 4, 5, 7, 9].map(h => F.awayFrom(white, h)), [7, 9, 9, 0, 0, 4]); // Ionian to Aeolian: Phrygian and Mixolydian take the fourth
   assert.equal(F.awayFrom(white, 11), 4); assert.equal(F.awayFrom([2, 7, 9, 0], 2), 7); assert.equal(F.awayFrom([0, 4, 8], 0), 0);
 });
 test('every entry has the subject’s exact rhythm and comes in as planned, in any mode', () => {
@@ -62,4 +62,11 @@ test('the others follow an entry’s altered notes when the mode has moved', () 
 test('the countersubject goes somewhere, even with few clashes', () => {
   for (const [T, least] of [[OWN[0], 8], [OWN[1], 6.5]]) for (const clash of [0, 1, 2]) { let span = 0, n = 0; for (let s = 1; s < 5; s++) for (const q of F.write(setting(T, { clash }), dice(s))) { const v = q.voices.find(x => x.id === 'p2'), b = v.blocks.find(x => x.kind === 'counter'), ms = C.sung(v.v).filter(x => x.t >= b.from && x.t < b.to).map(x => x.m); span += Math.max(...ms) - Math.min(...ms); n++; } assert.ok(span / n > least, `${span / n}`); }
   const plain = a => F.plainness(C.line(N.parse(a))); assert.ok(plain('c2 d2 c2 d2 | c2 B2 c2 d2') > plain('c2 g2 f2 e2 | d2 a2 G2 c2') + .5);
+});
+test('staying in the mode, an altered note is answered by the note it means', () => {
+  const o = setting(OWN[1]); assert.match(abc(F.moved(o.sub.v, 4, 'mode', o), o), /^e f g e f2 g a \| _b g/); // B♭ goes to F, and not to F♭
+});
+test('it ends on a chord the last notes ask for, and never on an augmented one', () => {
+  let right = 0, n = 0; for (const how of ['mode', 'key']) { const o = setting(OWN[1]); o.plan = o.plan.map(e => (e.level === 4 ? { ...e, how } : e)); for (let s = 1; s < 7; s++) for (const q of F.write(o, dice(s))) { const last = new Set(q.voices.map(v => C.sung(v.v).at(-1).m % 12)); n++; assert.ok(![...last].some(p => last.has((p + 4) % 12) && last.has((p + 8) % 12)), [...last].join()); if (last.has(11) && last.has(6)) right++; } } // it finishes D♯ C♯ B, so B major
+  assert.ok(right / n > .5, `${right} of ${n}`);
 });

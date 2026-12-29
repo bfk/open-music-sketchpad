@@ -303,6 +303,10 @@
           if (Math.abs(p - x) > 24) c += 0.6;
         });
         if (!bass && w >= 0.8 && heard[0].some(x => x !== null && x % 12 === p % 12) && !lands) c += 0.5; // a new pitch says more than a doubled one
+        /* three notes that agree in pairs can still make an augmented chord, which belongs nowhere */
+        for (let i = 0; i < heard.length; i++)
+          if ([4, 8].every(d => heard[i].some(x => x !== null && mod(x - p, 12) === d)))
+            c += i ? 0.8 * weight(times[i], mt) : 0.6 + 1.2 * w + (k === slots.length - 1 ? 3 : 0);
         c += (o.bold ? 0.35 : 0.7) * ((p - mid) / wide) ** 2;
         // each pitch is worth what it would be under every likely chord. So a clear line gets a clear bass, and an
         // unclear one gets notes that the likely chords share, and nobody settles it.
@@ -322,7 +326,12 @@
         for (const b of bent)
           if (p % 12 === b.not) {
             if (n.t < b.end && b.t < end) c += 6;
-            else if (Math.floor(n.t / mt.bar) === Math.floor(b.t / mt.bar)) c += 1.5;
+            // unless the chord has changed since, and this one needs it
+            else if (
+              Math.floor(n.t / mt.bar) === Math.floor(b.t / mt.bar) &&
+              !(says?.at && says.clear > 0.3 && says.readings[0].pcs.includes(p % 12))
+            )
+              c += 1.5;
           }
         if (cad) {
           const pc = p % 12;
@@ -521,7 +530,13 @@
         const a = t,
           b = (t += len),
           v = here.filter(n => n.t < b && n.t + n.len > a),
-          q = v.length ? read(v, a, b, [], new Set([...scaleAt(a), ...pcs]), mt) : { readings: [], clear: 0, fit: 0 };
+          said = new Set(v.map(n => n.m % 12)),
+          fifths = whole.bent?.length
+            ? [...said].filter(p => said.has((p + 3) % 12) || said.has((p + 4) % 12)).map(p => (p + 7) % 12)
+            : [], // where the line has left the mode, a third implies its fifth
+          q = v.length
+            ? read(v, a, b, [], new Set([...scaleAt(a), ...pcs, ...fifths]), mt)
+            : { readings: [], clear: 0, fit: 0 };
         return { t: a, end: b, ...q, pull, kinds: new Set(v.map(n => n.m % 12)).size };
       });
       if (out.some(q => !q.readings.length || q.kinds < 2)) continue;
@@ -564,7 +579,7 @@
         x = away.find(q => q.t === from),
         here = v.filter(n => n.t < to && n.t + n.len > from),
         begins = starts.includes(k);
-      if (x) out.push(...(pieces(here, x, from, mt, pcs, x.at, 1) || [{ ...x, pull: 1 }]));
+      if (x) out.push(...(pieces(here, x, from, mt, x.pcs || pcs, x.at, 1) || [{ ...x, pull: 1 }]));
       else if (here.length) {
         const q = read(here, from, to, [], new Set(pcs), mt, root => (root === home ? (begins ? 0.25 : 0.06) : 0));
         // a field with no chords in it still has a home
