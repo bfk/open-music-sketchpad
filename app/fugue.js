@@ -27,11 +27,15 @@
   };
 
   const scaleOf = (pcs, home) => [...new Set(pcs.map(p => mod(p - home, 12)))].sort((a, b) => a - b);
-  /* Where to go for the answer: the fifth, if it can hold a chord of its own in this set of pitches. If not the fourth, and then whatever there is. */
+  /* Where to go for the answer: the fifth or the fourth, whichever has the same kind of chord on it as home, and the fifth if both do. So a
+     Mixolydian subject is answered on the fourth, which is major too. Failing that, whichever can hold a chord, and then whatever there is. */
   const awayFrom = (pcs, home) => {
     const F = scaleOf(pcs, home),
-      firm = d => F.includes(d) && F.includes(mod(d + 7, 12));
-    return mod(home + ([7, 5].find(firm) ?? [7, 5].find(d => F.includes(d)) ?? 0), 12);
+      has = d => F.includes(mod(d, 12)),
+      firm = d => has(d) && has(d + 7),
+      kind = d => (firm(d) ? (has(d + 4) ? 'major' : has(d + 3) ? 'minor' : 'open') : ''),
+      two = [7, 5];
+    return mod(home + (two.find(d => kind(0) && kind(d) === kind(0)) ?? two.find(firm) ?? two.find(has) ?? 0), 12);
   };
 
   /* The line moved so that home becomes level. Octaves are chosen later. head: whether the start of it may be adjusted. */
@@ -64,7 +68,10 @@
       let i = F.indexOf(mod(x, 12));
       if (i < 0) i = F.reduce((a, f, j) => (Math.abs(f - mod(x, 12)) < Math.abs(F[a] - mod(x, 12)) ? j : a), 0);
       const k = Math.floor(x / 12) * n + i + by;
-      return { ...z, m: home + 12 * Math.floor(k / n) + F[mod(k, n)] + bend, ...s };
+      /* a note you've altered goes to its exact place, if that's on the same letter. Bending the new note as far would make an F♭ of a B♭. */
+      const plain = home + 12 * Math.floor(k / n) + F[mod(k, n)],
+        real = q.m + up;
+      return { ...z, m: !bend ? plain : Math.abs(real - plain) <= 1 ? real : plain + bend, ...s };
     });
   };
   const lift = (line, oct) =>
@@ -164,7 +171,7 @@
       for (let t = e.at; t < upto(i); t += mt.bar) {
         const x = altered.find(q => q.t === t),
           here = C.sung(C.marked(own, mt)).filter(n => n.t < t + mt.bar && n.t + n.len > t);
-        if (x) away.push(x);
+        if (x) away.push({ ...x, pcs: scale });
         else if (far && here.length)
           away.push({
             t,
