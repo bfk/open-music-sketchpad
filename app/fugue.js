@@ -17,13 +17,17 @@
   const subject = (line, mt) => {
     const v = C.sung(line);
     if (v.length < 2) return null;
-    const last = v.at(-1);
-    return {
-      v: line.filter(n => n.t <= last.t),
-      last,
-      end: last.t + last.len,
-      every: Math.max(1, Math.ceil(last.t / mt.bar)),
-    };
+    const last = v.at(-1),
+      end = last.t + last.len;
+    /* rest: where the other parts settle under its last note. That's on the beat, even if the note itself isn't. */
+    let rest = last.t;
+    if (C.weight(rest, mt) < 0.5) {
+      rest -= mod(rest, mt.bar);
+      for (const b of mt.beats)
+        if (rest + b <= last.t) rest += b;
+        else break;
+    }
+    return { v: line.filter(n => n.t <= last.t), last, end, rest, every: Math.max(1, Math.ceil(last.t / mt.bar)) };
   };
 
   const scaleOf = (pcs, home) => [...new Set(pcs.map(p => mod(p - home, 12)))].sort((a, b) => a - b);
@@ -94,14 +98,51 @@
     return { v: lift(line, best.o), out: best.out };
   };
 
-  /* To start with: your part, then its neighbors, home and away by turns, each as the one before finishes */
-  const plan = (sub, { pcs, home, own, ids }) => {
+  /* To start with: your part, then its neighbors, home and away by turns, each as the one before finishes. link: measures to leave before the
+     third, where it has to find its way home again. */
+  const plan = (sub, { pcs, home, own, ids, link = 0 }) => {
     const row = id => ids.indexOf(id),
       rest = ids.filter(id => id !== own).sort((a, b) => Math.abs(row(a) - row(own)) - Math.abs(row(b) - row(own))),
       away = awayFrom(pcs, home);
     return [own, ...rest]
       .slice(0, 4)
-      .map((id, i) => ({ id, bar: i * sub.every, level: i % 2 ? away : home, how: 'mode' }));
+      .map((id, i) => ({ id, bar: i * sub.every + (i > 1 ? link : 0), level: i % 2 ? away : home, how: 'mode' }));
+  };
+  /* How long it all is, and where nobody has the subject. A gap between entries is a link, and so are the measures in tail, after the last one.
+     They lead to one more, to finish in. All in measures. */
+  const shape = (sub, plan, tail, mt) => {
+    const e = [...plan].sort((a, b) => a.bar - b.bar),
+      last = e.at(-1).bar + sub.every,
+      links = e
+        .slice(1)
+        .map((q, i) => ({ from: e[i].bar + sub.every, to: q.bar }))
+        .filter(q => q.to > q.from);
+    if (tail) links.push({ from: last, to: last + tail, close: true });
+    return { links, bars: tail ? last + tail + 1 : Math.ceil((e.at(-1).bar * mt.bar + sub.end) / mt.bar) };
+  };
+  /* The bit of the subject to build links from: a couple of beats from near its end, with the most going on in them */
+  const cell = (sub, mt) => {
+    const long = mt.beats.length > 2 ? mt.beats[0] + mt.beats[1] : mt.bar,
+      starts = [];
+    for (let t = 0; t < sub.end; t += mt.bar) {
+      let p = t;
+      for (const b of mt.beats) (starts.push(p), (p += b));
+    }
+    let best = null;
+    for (const from of starts) {
+      if (from + long > Math.max(sub.end, long) || !C.sung(sub.v).some(n => n.t === from)) continue;
+      const v = sub.v.filter(n => n.t >= from && n.t < from + long).map(n => ({ ...n, t: n.t - from }));
+      if (v.at(-1).t + v.at(-1).len > long) v[v.length - 1] = { ...v.at(-1), len: long - v.at(-1).t };
+      const ms = C.sung(v).map(n => n.m);
+      if (ms.length < 2) continue;
+      const s =
+        Math.min(ms.length, 6) * 0.5 +
+        new Set(v.map(n => n.len)).size * 0.6 +
+        (ms.some((m, i) => i && Math.abs(m - ms[i - 1]) > 2) ? 0.5 : 0) +
+        (from / sub.end) * 2.5;
+      if (!best || s > best.s) best = { s, v, long };
+    }
+    return best;
   };
 
   /* Where two lines rub on the beats that matter, leaving out notes on their way through. deep: with the second an octave or more below. */
@@ -132,10 +173,11 @@
   };
 
   /* Several versions of the exposition, best first.
-     o: line (the subject's), parts [{id, lo, hi}] from the top down, plan [{id, bar, level, how}], mt, pcs, home, busy, clash.
-     The first in the plan is the subject as written. Each version is {cost, bars, voices: [{id, v, out, blocks}], counter: {turned, moved, of}}. */
-  const write = (o, r = Math.random, tries = 14, want = 3) => {
-    const { mt, pcs, home, busy = 1, clash = 1 } = o,
+     o: line (the subject's), parts [{id, lo, hi}] from the top down, plan [{id, bar, level, how, rest}], tail, mt, pcs, home, busy, clash.
+     The first in the plan is the subject as written. rest: a part is silent wherever it has nothing given to do.
+     Each version is {cost, bars, voices: [{id, v, out, blocks}], counter: {turned, moved, of}}. */
+  const write = (o, r = Math.random, tries = 10, want = 3) => {
+    const { mt, pcs, home, busy = 1, clash = 1, tail = 0 } = o,
       sub = subject(o.line, mt);
     if (!sub) return [];
     const row = id => o.parts.findIndex(p => p.id === id),
@@ -146,96 +188,116 @@
           const at = e.bar * mt.bar,
             // yours stays where you wrote it
             q = i ? seat(moved(sub.v, e.level, e.how, o), lane(e.id)) : { v: sub.v, out: 0 };
-          return { ...e, i, at, v: later(q.v, at), out: q.out, over: at + sub.end };
+          return { ...e, at, v: later(q.v, at), out: q.out, over: at + sub.end };
         }),
+      { bars, links } = shape(sub, o.plan, tail, mt),
       final = entries.at(-1),
-      fin = final.at + sub.last.t,
-      stop = fin + sub.last.len,
-      bars = Math.ceil(stop / mt.bar),
-      upto = i => entries[i + 1]?.at ?? bars * mt.bar,
-      /* whichever entry is newest is the one to listen to */
-      lead = entries.flatMap((e, i) => C.slice(e.v, e.at, upto(i))),
-      note = C.at(final.v, fin),
+      fin = tail ? (bars - 1) * mt.bar : final.at + sub.rest,
+      stop = tail ? bars * mt.bar : final.over,
+      lastNote = C.at(final.v, final.at + sub.last.t),
       ends = [
-        { t: fin, len: sub.last.len, m: note.m, how: C.restful(pcs, home).includes(note.m % 12) ? 'resolve' : 'pass' },
-      ];
-    /* while an entry has moved the whole mode, everyone goes with it, and with whatever the subject does to it */
-    const away = [],
-      bent = [];
-    entries.forEach((e, i) => {
-      const own = lead.filter(n => n.t >= e.at && n.t < upto(i)),
-        far = e.how !== 'mode' && e.level !== home,
-        scale = far ? pcs.map(p => mod(p + e.level - home, 12)) : pcs,
-        altered = C.excursions(own, scale, mt);
-      bent.push(...C.bends(own, scale));
-      for (let t = e.at; t < upto(i); t += mt.bar) {
-        const x = altered.find(q => q.t === t),
-          here = C.sung(C.marked(own, mt)).filter(n => n.t < t + mt.bar && n.t + n.len > t);
-        if (x) away.push({ ...x, pcs: scale });
-        else if (far && here.length)
-          away.push({
-            t,
-            end: t + mt.bar,
-            bent: [],
-            at: () => scale,
-            ...C.read(here, t, t + mt.bar, [], new Set(scale), mt, q => (q === e.level && t === e.at ? 0.15 : 0)),
-          });
+        {
+          t: fin,
+          len: stop - fin,
+          m: tail ? home : lastNote.m,
+          how: tail || C.restful(pcs, home).includes(lastNote.m % 12) ? 'resolve' : 'pass',
+        },
+      ],
+      /* whichever entry is newest is the one to listen to */
+      turns = entries.map((e, i) => ({
+        from: e.at,
+        to: Math.min(entries[i + 1]?.at ?? Infinity, (e.bar + sub.every) * mt.bar + (links.length ? 0 : mt.bar)),
+        v: e.v,
+        level: e.level,
+        far: e.how !== 'mode' && e.level !== home,
+      }));
+    /* What everyone goes by: the newest tune, its harmony, and where it leaves the mode. While an entry has moved the whole mode, they go with
+       it, and with whatever the subject does to it. */
+    const setting = turns => {
+      const lead = turns.flatMap(q => C.slice(q.v, q.from, q.to)).sort((a, b) => a.t - b.t),
+        away = [],
+        bent = [];
+      for (const q of turns) {
+        const own = lead.filter(n => n.t >= q.from && n.t < q.to),
+          scale = q.far ? pcs.map(p => mod(p + q.level - home, 12)) : pcs;
+        if (!C.sung(own).length) continue;
+        const altered = C.excursions(own, scale, mt);
+        bent.push(...C.bends(own, scale));
+        for (let t = q.from - mod(q.from, mt.bar); t < q.to; t += mt.bar) {
+          if (away.some(x => x.t === t)) continue;
+          const x = altered.find(z => z.t === t),
+            here = C.sung(C.marked(own, mt)).filter(n => n.t < t + mt.bar && n.t + n.len > t);
+          if (x) away.push({ ...x, pcs: scale });
+          else if (q.far && here.length)
+            away.push({
+              t,
+              end: t + mt.bar,
+              bent: [],
+              at: () => scale,
+              ...C.read(here, t, t + mt.bar, [], new Set(scale), mt, z => (z === q.level && t === q.from ? 0.15 : 0)),
+            });
+        }
       }
-    });
-    const base = { lead, mt, pcs, home, cads: ends, clash, busy, bent, away, r };
-    base.says = C.harmony(base, away);
-    const hears = (id, voices) =>
-        voices.filter(q => q.id !== id && q.v.length).map(q => ({ v: C.marked(q.v, mt), above: row(q.id) < row(id) })),
+      const base = { lead, mt, pcs, home, cads: ends, close: !!tail, clash, busy, bent, away, r };
+      return { ...base, says: C.harmony(base, away) };
+    };
+    const first = setting(turns),
+      bit = links.length ? cell(sub, mt) : null,
+      hears = (id, voices) =>
+        voices
+          .filter(q => q.id !== id && q.given.length)
+          .map(q => ({ v: C.marked(whole(q), mt), above: row(q.id) < row(id) })),
       fixed = v => v.map(({ st, ...n }) => (n.m === null ? n : { ...n, fix: n.m, sure: true })),
-      /* arrive with the entry's last note, and hold it as long */
-      landing = (v, t) => [...C.slice(v, 0, t).filter(n => n.t < t), { t, len: sub.last.len, m: 0 }],
+      /* settle with the entry, on the beat, and hold to its end */
+      landing = (v, t, end) => [...C.slice(v, 0, t).filter(n => n.t < t), { t, len: end - t, m: 0 }],
       all = [];
 
     for (let k = 0; k < tries; k++) {
-      const voices = entries.map(e => ({ id: e.id, out: e.out, v: e.v })),
-        blocks = entries.map((e, i) => [
-          { kind: i === 0 ? 'subject' : e.level === home ? 'subject' : 'answer', from: e.at, to: e.over },
-        ]);
+      /* given: what each part has been told to play, in pieces {kind, from, to, v}. The rest is filled in at the end. */
+      const voices = entries.map((e, i) => ({
+        id: e.id,
+        out: e.out,
+        given: [{ kind: i === 0 || e.level === home ? 'subject' : 'answer', from: e.at, to: e.over, v: e.v }],
+      }));
       let cost = 0,
         counter = null,
         failed = false;
       /* the countersubject: what the first part does against the second entry. It's kept, and goes against each later entry in turn. */
       const [a, b] = entries,
-        room = b && b.at + sub.last.t - a.over;
+        room = b && b.at + sub.rest - a.over;
       let tune = null;
       if (b && room >= mt.bar / 2) {
-        const against = { v: C.marked(b.v, mt).map(n => ({ ...n, flip: true })), above: row(b.id) < row(a.id) };
+        const against = { v: C.marked(b.v, mt).map(n => ({ ...n, flip: true })), above: row(b.id) < row(a.id) },
+          from = Math.max(a.over, b.at); // a link may come first
         /* several, and the one with the best shape for what it costs. The smoothest is seldom the one you'd remember. */
         let got = null;
         for (let i = 0; i < 6; i++) {
-          const slots = landing(C.answering(b.v, [], a.over, b.over, mt, busy, r), b.at + sub.last.t).filter(
-              n => n.t >= a.over,
+          const slots = landing(C.answering(b.v, [], from, b.over, mt, busy, r), b.at + sub.rest, b.over).filter(
+              n => n.t >= from,
             ),
             x = C.sing({
-              ...base,
+              ...first,
               bold: bold[clash],
               lane: lane(a.id),
               job: 'counter',
               others: [against],
               slots: [...fixed(a.v), ...slots],
             }),
-            s = x && x.cost + plainness(x.v.filter(n => n.t >= a.over)) * bold[clash];
+            s = x && x.cost + plainness(x.v.filter(n => n.t >= from)) * bold[clash];
           if (x && (!got || s < got.s)) got = { ...x, s };
         }
         if (got) {
-          const v = got.v.filter(n => n.t >= a.over),
-            home0 = later(back(v, b, o), -b.at);
-          tune = home0;
-          voices[0].v = [...a.v, ...v];
-          blocks[0].push({ kind: 'counter', from: a.over, to: b.over });
-          const low = Math.min(...C.sung(v).map(n => n.m)) - Math.max(...C.sung(b.v).map(n => n.m)),
+          const v = got.v.filter(n => n.t >= from),
+            ms = q => C.sung(q).map(n => n.m),
             // the same thing on the other side: above if it was below, and below if it was above
             turned = lift(
               v,
               against.above
-                ? Math.ceil(-low / 12)
-                : -Math.ceil((Math.max(...C.sung(v).map(n => n.m)) - Math.min(...C.sung(b.v).map(n => n.m))) / 12),
+                ? Math.ceil((Math.max(...ms(b.v)) - Math.min(...ms(v))) / 12)
+                : -Math.ceil((Math.max(...ms(v)) - Math.min(...ms(b.v))) / 12),
             );
+          tune = later(back(v, b, o), -b.at);
+          voices[0].given.push({ kind: 'counter', from, to: b.over, v });
           counter = { turned: rubs(b.v, turned, mt).at.length, straight: rubs(b.v, v, mt).at.length, moved: 0, of: 0 };
         }
       }
@@ -243,20 +305,18 @@
         for (let i = 1; i < entries.length - 1; i++) {
           const me = entries[i],
             next = entries[i + 1],
-            from = me.over - next.at;
-          const near = C.sung(me.v).at(-1).m,
+            near = C.sung(me.v).at(-1).m,
             q = later(seat(moved(tune, next.level, next.how, o, false), lane(me.id), near).v, next.at).filter(
-              n => n.t >= next.at + from,
+              n => n.t >= me.over,
             );
           if (!C.sung(q).length) continue;
           const slots = q.map(({ st, ...n }) => (n.m === null ? n : { ...n, fix: n.m })),
-            gap = slots[0].t > me.over ? [{ t: me.over, len: slots[0].t - me.over, m: null }] : [],
             got = C.sing({
-              ...base,
+              ...first,
               lane: lane(me.id),
               job: 'counter',
               others: hears(me.id, voices),
-              slots: [...fixed(me.v), ...gap, ...slots],
+              slots: [...fixed(me.v), ...slots],
             });
           if (!got) continue;
           const v = got.v.filter(n => n.t >= me.over);
@@ -264,53 +324,127 @@
             counter.of++;
             if (n.m !== C.sung(q)[j].m) counter.moved++;
           });
-          voices[i].v = [...me.v, ...v];
-          blocks[i].push({ kind: 'counter', from: me.over, to: next.over });
+          voices[i].given.push({ kind: 'counter', from: v[0].t, to: next.over, v });
         }
-      /* and then each is free until the end */
+      /* The links: a small stretto on the end of the subject. The parts take it up a beat apart, and in each new measure it moves by a step,
+         the same way every time. */
+      const also = [];
+      if (bit)
+        for (const l of links) {
+          const from = l.from * mt.bar,
+            to = l.to * mt.bar,
+            // whoever has just had the subject waits for the others
+            ready = entries.map((e, i) => i).filter(i => entries[i].at < from),
+            order = [...ready].sort((x, y) => entries[x].at - entries[y].at),
+            way = r() < 0.7 ? -1 : 1,
+            scale = scaleOf(pcs, home),
+            began = {};
+          for (let bar = from, round = 0; bar < to; bar += mt.bar, round++) {
+            let t = bar;
+            for (let j = 0; j < Math.min(order.length, mt.beats.length); j++) {
+              const i = order[(j + (order.length > mt.beats.length ? round : 0)) % order.length],
+                x = voices[i],
+                at = t;
+              t += mt.beats[j];
+              if (at + bit.long > to || x.given.some(g => g.from < at + bit.long && g.to > at)) continue;
+              const before = x.given.flatMap(g => C.sung(g.v)).filter(n => n.t < at),
+                near = before.length ? before.reduce((p, n) => (n.t > p.t ? n : p)).m : undefined,
+                levels = began[i] === undefined ? scale.map((_, d) => d) : [mod(began[i] + way * round, scale.length)];
+              let best = null;
+              for (const d of levels) {
+                const v = later(seat(moved(bit.v, mod(home + scale[d], 12), 'mode', o, false), lane(x.id), near).v, at),
+                  got = C.sing({
+                    ...first,
+                    r: () => 0.5,
+                    lane: lane(x.id),
+                    job: 'counter',
+                    others: hears(x.id, voices),
+                    slots: fixed(v),
+                  });
+                if (!got) continue;
+                const jump = near === undefined ? 0 : Math.abs(C.sung(v)[0].m - near),
+                  s = got.cost + Math.max(0, jump - 4) * 0.12 + r() * 0.5;
+                if (!best || s < best.s) best = { s, v, d };
+              }
+              if (!best) continue;
+              if (began[i] === undefined) began[i] = mod(best.d - way * round, scale.length);
+              x.given.push({ kind: 'link', from: at, to: at + bit.long, v: best.v });
+              also.push({ from: at, to: at + bit.long, v: best.v, level: home, far: false });
+            }
+          }
+        }
+      const base = also.length
+        ? setting([...turns, ...also.map((q, i) => ({ ...q, to: Math.min(q.to, also[i + 1]?.from ?? Infinity) }))])
+        : first;
+      /* and then whatever is still empty, until the end */
       entries.forEach((e, i) => {
-        const have = voices[i].v.at(-1),
-          from = have.t + have.len;
-        if (from >= fin) return;
+        const x = voices[i];
+        x.given.sort((p, q) => p.from - q.from);
         const lowest = entries.every(q => row(q.id) <= row(e.id)),
-          slots = landing(
-            C.answering(
-              lead,
-              hears(e.id, voices).map(q => q.v),
-              from,
-              stop,
-              mt,
-              busy,
-              r,
-            ),
-            fin,
-          ).filter(n => n.t >= from),
-          got = C.sing({
-            ...base,
-            lane: lane(e.id),
-            bold: bold[clash] / 2,
-            job: lowest ? 'bass' : 'counter',
-            others: hears(e.id, voices),
-            slots: [...fixed(voices[i].v), ...slots],
-          });
+          slots = [],
+          free = [];
+        let now = e.at;
+        const fill = to => {
+          if (to <= now) return;
+          const last = to === stop,
+            settle = last && now <= fin,
+            until = settle ? fin : to;
+          if (until > now)
+            slots.push(
+              ...(e.rest
+                ? [{ t: now, len: until - now, m: null }]
+                : C.answering(
+                    base.lead,
+                    hears(e.id, voices).map(q => q.v),
+                    now,
+                    until,
+                    mt,
+                    busy,
+                    r,
+                  )),
+            );
+          if (settle) slots.push({ t: fin, len: stop - fin, m: 0 });
+          if (!e.rest || settle) free.push({ kind: 'free', from: e.rest ? fin : now, to });
+        };
+        for (const g of x.given) {
+          fill(g.from);
+          slots.push(...fixed(g.v));
+          now = g.v.at(-1).t + g.v.at(-1).len;
+        }
+        if (e !== final || tail) fill(stop);
+        if (!free.length) return;
+        const got = C.sing({
+          ...base,
+          bold: bold[clash] / 2,
+          lane: lane(e.id),
+          job: lowest ? 'bass' : 'counter',
+          others: hears(e.id, voices),
+          slots,
+        });
         if (!got) return (failed = true);
         cost += got.cost;
-        voices[i].v = [...voices[i].v, ...got.v.filter(n => n.t >= from)];
-        blocks[i].push({ kind: 'free', from, to: stop });
+        // what was given stays exactly as it was, letters and all
+        const was = new Map(x.given.flatMap(g => g.v).map(n => [n.t, n]));
+        x.done = got.v.map(n => was.get(n.t) || n);
+        x.given.push(...free);
+        x.given.sort((p, q) => p.from - q.from);
       });
       if (failed) continue;
+      const full = voices.map((q, i) => ({
+        id: q.id,
+        out: q.out,
+        v: [...waiting(entries[i].at, mt), ...whole(q)],
+        blocks: q.given.map(({ kind, from, to }) => ({ kind, from, to })),
+      }));
       /* judged as a whole, by what you'd hear on the beats */
       let rough = 0;
-      voices.forEach((x, i) =>
-        voices
-          .slice(i + 1)
-          .forEach(y => ((rough += rubs(x.v, y.v, mt).at.length), (rough += C.compare(x.v, y.v).perfect * 1.5))),
+      full.forEach((x, i) =>
+        full.slice(i + 1).forEach(y => {
+          rough += rubs(x.v, y.v, mt).at.length + C.compare(x.v, y.v).perfect * 1.5;
+        }),
       );
-      const full = voices.map((q, i) => ({
-        ...q,
-        v: entries[i].at ? [...waiting(entries[i].at, mt), ...q.v] : q.v,
-        blocks: blocks[i],
-      }));
+      const last = new Set(full.map(q => C.sung(q.v).at(-1).m % 12));
+      if ([...last].some(p => last.has((p + 4) % 12) && last.has((p + 8) % 12))) rough += 20; // no ending on an augmented chord
       all.push({
         cost:
           cost / entries.length +
@@ -323,17 +457,34 @@
     }
     all.sort((x, y) => x.cost - y.cost);
     const out = [],
-      free = q =>
+      made = q =>
         q.voices.flatMap(p =>
           p.v
-            .filter(n => !p.blocks.some(b => b.kind !== 'counter' && b.kind !== 'free' && n.t >= b.from && n.t < b.to))
+            .filter(n => p.blocks.some(b => !['subject', 'answer'].includes(b.kind) && n.t >= b.from && n.t < b.to))
             .map(n => `${p.id} ${n.t} ${n.m}`),
         );
     for (const q of all) {
-      const mine = free(q);
-      if (!out.some(x => (s => mine.filter(n => s.has(n)).length / (mine.length || 1) > 0.6)(new Set(free(x)))))
-        out.push(q);
+      const mine = made(q),
+        like = x => {
+          const s = new Set(made(x));
+          return mine.filter(n => s.has(n)).length / (mine.length || 1) > 0.6;
+        };
+      if (!out.some(like)) out.push(q);
       if (out.length === want) break;
+    }
+    return out;
+  };
+  /* everything a part has so far, with rests where there's nothing yet */
+  const whole = q => {
+    if (q.done) return q.done;
+    const out = [];
+    for (const n of q.given
+      .filter(g => g.v)
+      .flatMap(g => g.v)
+      .sort((a, b) => a.t - b.t)) {
+      const now = out.length ? out.at(-1).t + out.at(-1).len : n.t;
+      if (n.t > now) out.push({ t: now, len: n.t - now, m: null });
+      out.push(n);
     }
     return out;
   };
@@ -372,7 +523,7 @@
     });
   };
 
-  const api = { plainness, WAYS, subject, awayFrom, moved, plan, rubs, overlaps, write };
+  const api = { plainness, WAYS, subject, awayFrom, moved, plan, shape, cell, rubs, overlaps, write };
   if (node) module.exports = api;
   else root.Fugue = api;
 })(typeof self !== 'undefined' ? self : this);

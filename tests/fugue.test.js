@@ -27,8 +27,8 @@ test('every entry has the subject’s exact rhythm and comes in as planned, in a
     for (const q of got) for (const e of o.plan) { const v = entry(q, e, o), want = e.bar ? F.moved(o.sub.v, e.level, e.how, o) : o.sub.v; assert.deepEqual(rhythm(v), rhythm(want), `${T[3]} ${how} ${e.id}`); const d = C.sung(v)[0].m - C.sung(want)[0].m; assert.equal(d % 12, 0); assert.deepEqual(C.sung(v).map(n => n.m - d), C.sung(want).map(n => n.m)); } }
 });
 test('nobody else leaves the mode while the entries stay in it, and everyone gets to the end', () => {
-  for (const T of TUNES) { const o = setting(T); for (const q of F.write(o, dice())) { assert.equal(q.bars, o.sub.every * 3 + Math.ceil(o.sub.end / o.mt.bar)); const end = o.sub.every * 3 * o.mt.bar + o.sub.last.t;
-    for (const v of q.voices) { const e = o.plan.find(x => x.id === v.id); assert.equal(C.sung(v.v).at(-1).t, end, v.id); let t = 0; for (const n of v.v) { assert.equal(n.t, t); t += n.len; }
+  for (const T of TUNES) { const o = setting(T); for (const q of F.write(o, dice())) { assert.equal(q.bars, o.sub.every * 3 + Math.ceil(o.sub.end / o.mt.bar)); const end = o.sub.every * 3 * o.mt.bar + o.sub.rest, last = o.plan.at(-1).id;
+    for (const v of q.voices) { const e = o.plan.find(x => x.id === v.id); if (v.id !== last) assert.equal(C.sung(v.v).at(-1).t, end, v.id); let t = 0; for (const n of v.v) { assert.equal(n.t, t); t += n.len; }
       for (const n of C.sung(v.v)) if (n.t >= e.bar * o.mt.bar + o.sub.end && T !== TUNES[0]) assert.ok(o.pcs.includes(n.m % 12), `${T[3]} ${v.id} at ${n.t}`); } } }
 });
 test('an entry that moves the mode takes the others with it', () => {
@@ -69,4 +69,21 @@ test('staying in the mode, an altered note is answered by the note it means', ()
 test('it ends on a chord the last notes ask for, and never on an augmented one', () => {
   let right = 0, n = 0; for (const how of ['mode', 'key']) { const o = setting(OWN[1]); o.plan = o.plan.map(e => (e.level === 4 ? { ...e, how } : e)); for (let s = 1; s < 7; s++) for (const q of F.write(o, dice(s))) { const last = new Set(q.voices.map(v => C.sung(v.v).at(-1).m % 12)); n++; assert.ok(![...last].some(p => last.has((p + 4) % 12) && last.has((p + 8) % 12)), [...last].join()); if (last.has(11) && last.has(6)) right++; } } // it finishes D♯ C♯ B, so B major
   assert.ok(right / n > .5, `${right} of ${n}`);
+});
+/* with links, which is how the app starts */
+const linked = (T, link = 2, more = {}) => { const o = setting(T); return { ...o, tail: link, plan: F.plan(o.sub, { pcs: o.pcs, home: o.home, own: 'p2', ids, link }), ...more }; };
+test('links go before the third entry and at the end, which is home', () => {
+  const o = linked(TUNES[5]); assert.deepEqual(o.plan.map(e => e.bar), [0, 2, 6, 8]); assert.deepEqual(F.shape(o.sub, o.plan, 2, o.mt), { links: [{ from: 4, to: 6 }, { from: 10, to: 12, close: true }], bars: 13 });
+  for (const T of [...TUNES, ...OWN]) { const o = linked(T), got = F.write(o, dice()); assert.ok(got.length, T[3]); for (const q of got) { const low = C.sung(q.voices.at(-1).v).at(-1); assert.equal(low.m % 12, o.home, T[3]); for (const v of q.voices) { const n = C.sung(v.v).at(-1); assert.equal(n.t, (q.bars - 1) * o.mt.bar); assert.ok(C.restful(o.pcs, o.home).includes(n.m % 12), `${T[3]} ends on ${n.m % 12}`); let t = 0; for (const n of v.v) { assert.equal(n.t, t, `${T[3]} ${v.id}`); t += n.len; } } for (const e of o.plan) assert.deepEqual(rhythm(entry(q, e, o)), rhythm(o.sub.v)); } }
+});
+test('a link is a stretto on the end of the subject, in its exact rhythm', () => {
+  for (const T of [...TUNES, ...OWN]) { const o = linked(T), bit = F.cell(o.sub, o.mt); assert.ok(bit, T[3]); for (const q of F.write(o, dice())) { const all = q.voices.flatMap(v => v.blocks.filter(b => b.kind === 'link').map(b => ({ ...b, v: v.v }))).sort((a, b) => a.from - b.from); assert.ok(all.length >= 4, `${T[3]} ${all.length}`);
+      for (const b of all) assert.deepEqual(rhythm(b.v.filter(n => n.t >= b.from && n.t < b.to).map(n => ({ ...n, t: n.t - b.from }))), rhythm(bit.v)); assert.ok(all.some((b, i) => i && b.from < all[i - 1].to), 'overlapping'); } }
+});
+test('nobody jumps on the last short note, or falls silent by accident', () => {
+  const o = linked(OWN[1], 0), late = o.sub.last.t % 96; assert.equal(late, 84); o.plan = o.plan.map((e, i) => ({ ...e, bar: [0, 2, 6, 8][i] })); // the second comes in early, so there's only half a countersubject
+  for (const q of F.write(o, dice())) for (const v of q.voices) { const e = o.plan.find(x => x.id === v.id); v.v.forEach((n, i) => { const own = v.blocks.some(b => ['subject', 'answer'].includes(b.kind) && n.t >= b.from && n.t < b.to); if (!own && n.t >= e.bar * 96) { assert.ok(n.m !== null || n.len < 96, `${v.id} is silent at ${n.t}`); if (v.v[i - 1]?.len >= 60) assert.notEqual(n.t % 96, 84, `${v.id} at ${n.t}`); } }); }
+});
+test('a part can be told to rest in between', () => {
+  const o = linked(TUNES[5]); o.plan[0].rest = true; for (const q of F.write(o, dice())) { const v = q.voices.find(x => x.id === 'p2'); assert.ok(v.v.some(n => n.m === null && n.len >= 96)); assert.ok(v.blocks.some(b => b.kind === 'counter') && v.blocks.some(b => b.kind === 'link')); assert.equal(C.sung(v.v).at(-1).t, (q.bars - 1) * 96); }
 });

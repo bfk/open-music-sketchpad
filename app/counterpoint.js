@@ -134,7 +134,10 @@
     for (let t = 0; t < end; t += mt.bar) own.push(slice(lead, t, t + mt.bar, 0));
     for (let t = from - mod(from, mt.bar); t < end; t += mt.bar) {
       const tries = [
-        ...own.filter(b => b.length > 1).map(b => b.map(n => ({ ...n, t: n.t + t, m: n.m === null ? null : 0 }))),
+        // the rhythm and nothing else, from measures the lead fills
+        ...own
+          .filter(b => b.length > 1 && b.reduce((a, n) => a + n.len, 0) === mt.bar)
+          .map(b => b.map(({ st, ...n }) => ({ ...n, t: n.t + t, m: n.m === null ? null : 0 }))),
         ...Array.from({ length: 10 }, () => looseBar(lead, t, mt, busy, r)),
       ];
       const want = [1.4, 2.4, 3.8][busy] * (mt.bar / 96);
@@ -151,6 +154,7 @@
             Math.abs(v.length - want) * 0.7 -
             (kept.some(k => sameRhythm(k, b)) ? 0.6 : 0) + // a rhythm that comes back holds a line together
             v.filter(n => ![96, 72, 48, 36, 24, 12, 18, 6, 8, 16].includes(n.len)).length * 0.9 + // nor lengths that need counting
+            v.filter((n, i) => n.len > 48 && (n.len % 24 || v[i + 1]?.len <= 12)).length * 1.8 + // nor a long wait for one short note
             r() * 1.2;
         if (s < bs) ((bs = s), (best = b));
       }
@@ -336,7 +340,15 @@
         if (cad) {
           const pc = p % 12;
           if (cad.how === 'resolve')
-            c += bass ? (pc === home ? 0 : settled.includes(pc) ? 3 : 6) : settled.includes(pc) ? 0 : 4;
+            c += bass
+              ? pc === home
+                ? 0
+                : (settled.includes(pc) ? 3 : 6) + (o.close ? 6 : 0)
+              : settled.includes(pc)
+                ? 0
+                : o.close
+                  ? 10
+                  : 4;
           else c += pc === home ? (bass ? 4 : 2) : 0;
         }
         c += (r() - 0.5) * 1.1;
