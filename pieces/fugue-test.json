@@ -19,10 +19,7 @@
   {"id":"4wd57cx","name":"Aeolian chorale","d":90,"pulse":[{"at":0,"bpm":60}],"pcs":[2,4,5,7,9,11,0],"home":9,"col":6,"note":""}
  ],
  "ev": [
-  {"type":"staff","t":0,"d":13.33,"meter":"4/4","id":"8su0ymu","lane":"p4","bars":5,"abc":"z8 | z8 | z8 | C, C,/ D,/ E, C, G, C C/ B,/ A,/ G,/ | F,/ G,/ A,/ F,/ E,/ F,/ G,/ E,/ D, B,, G,,2 |","fill":5},
-  {"id":"k4witby","type":"staff","lane":"p1","t":0,"d":13.33,"abc":"G G/ A/ B G d g g/ f/ e/ d/ | c/ d/ e/ c/ B/ c/ d/ B/ A F D2 | A3 B3 c2 | G8 | A6 B2 |","meter":"4/4","bars":5,"fill":5},
-  {"type":"staff","t":0,"d":13.33,"meter":"4/4","id":"my67gqg","lane":"p3","bars":5,"abc":"z8 | z8 | G, G,/ A,/ B, G, D G G/ F/ E/ D/ | C/ D/ E/ C/ B,/ C/ D/ B,/ A, F, D,2 | A,,3 B,,3 D,2 |","fill":5},
-  {"type":"staff","t":0,"d":13.33,"meter":"4/4","id":"nf5gwxi","lane":"p2","bars":5,"abc":"z8 | C C/ D/ E C G c c/ B/ A/ G/ | F/ G/ A/ F/ E/ F/ G/ E/ D B, G,2 | E3 F3 G2 | D6 D2 |","fill":5},
+  {"id":"k4witby","type":"staff","lane":"p1","t":0,"d":13.33,"abc":"G G/ A/ B G d g g/ f/ e/ d/ | c/ d/ e/ c/ B/ c/ d/ B/ A F D2","meter":"4/4","bars":5,"fill":5},
   {"type":"staff","t":182,"d":64,"meter":"4/4","id":"419vv9q","lane":"p3","bars":16,"abc":"z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | A, B, C A, _B,2 C D | _E C F4 E D | C2 G,2 C D E2 | _A/ _E/ C/ _A,/ G/ D/ _B,/ G,/ ^F/ D/ C/ =A,/ ^G,/ ^F,/ E, | G,,2 B,,2 C, E,3 | G,3 F, E,4 | B,, C, D,6 | G,4 E,3 G, |","fill":16},
   {"type":"staff","t":182,"d":64,"meter":"4/4","id":"fs7eko3","lane":"p2","bars":16,"abc":"z8 | z8 | z8 | z8 | E F G E _F2 G A | _B G c4 B A | G2 D2 G A B2 | _e/ _B/ G/ _E/ d/ A/ _F/ D/ ^c/ A/ G/ =E/ ^D/ ^C/ B, | C2 E2 G A3 | c3 B A4 | E F G6 | c4 _B3 c | B5 A3 | G4 C4 | D B,3 B4 | G4 A3 G |","fill":16},
   {"type":"staff","t":182,"d":64,"meter":"4/4","id":"lzw7nsu","lane":"p4","bars":16,"abc":"z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | z8 | E,, F,, G,, E,, _F,,2 G,, A,, | _B,, G,, C,4 B,, A,, | G,,2 D,,2 G,, A,, B,,2 | _E,/ _B,,/ G,,/ _E,,/ D,/ A,,/ _F,,/ D,,/ ^C,/ A,,/ G,,/ =E,,/ ^D,,/ ^C,,/ B,,, |","fill":16},
